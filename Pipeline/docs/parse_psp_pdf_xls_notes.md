@@ -76,3 +76,5 @@ From the report for 2026-08-05 NLDC renamed two rows of section A: "Demand Met d
 All three parsers (`file1`, `file2`, `file3`) now test for a shortage label ("shortage" or "shoratge", plus "peak") before the evening-peak label. The 96 days were re-parsed and only those 12 columns rewritten; old-format files parse exactly as before (checked on 2023-06-01 and 2026-08-04). Note the evening peak is now measured at 19:00 rather than 20:00, and `peak_shortage_*` from 2026-08-05 is the shortage at that evening peak.
 
 Why validation missed it: the values were zeros, not nulls, so the null-rate check did not fire.
+
+**2026-12-04:** section G heading became "Source-wise Generation" (hyphen added), so the XLS parsers skipped the table and the seven `gen_*_mu` columns were empty for 4 to 6 Dec. The match now ignores the hyphen and those days were refilled from the raw reports.

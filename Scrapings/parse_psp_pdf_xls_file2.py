@@ -718,7 +718,7 @@ def _xls_parse_mop_e(df):
     gen_header = None
     for i, row in df.iterrows():
         lbl = str(row.iloc[0]).strip().lower() if not pd.isna(row.iloc[0]) else ""
-        if "sourcewise generation" in lbl:
+        if "sourcewise generation" in lbl.replace("-", ""):  # "Source-wise" from 2026-12-04
             gen_header = i
             break
 
