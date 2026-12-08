@@ -21,7 +21,7 @@ Three changes in 2026 went unnoticed, all found by hand on 2026-11-10:
 
 ## The two checks
 
-**1. Label check.** Every text cell of every sheet in the new report is compared with `known_report_labels.json`. Numbers, times and dates are ignored, so what is left are row labels, column headers, entity names and footnotes. Any new sheet or any text never seen before is a finding. Removed labels are not reported here (they show up in the health check as an empty column or a missing entity).
+**1. Label check.** Every text cell of every sheet in the new report is compared with `known_report_labels.json`. Numbers, times and dates are ignored, so what is left are row labels, column headers, entity names and footnotes. Any new sheet or any text never seen before is a finding. Removed labels are not reported here (they show up in the health check as an empty column or a missing entity). PDF reports (some days are published only as PDF, such as 2026-11-23) have no cells and are skipped; the health check still runs for their day.
 
 **2. Column health.** The new data day is compared with the 30 days before it:
 - a column with values on at least 90% of those days is now empty (every column, all three datasets; for `study3_states` and `study2_scada` it is the share of entities or slots with a value);

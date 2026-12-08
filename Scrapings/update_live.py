@@ -341,10 +341,10 @@ def _parse_file_date(path: Path) -> date | None:
 DEFAULT_LOOKBACK_DAYS = 90
 
 
-def _dates_in_all_csvs() -> set[str]:
-    """ISO dates already present in study1_daily, study2_scada AND study3_states."""
+def _dates_in_all_csvs(paths=None) -> set[str]:
+    """ISO dates already present in all of `paths` (default: study1, study2 and study3)."""
     present = []
-    for path in (STUDY1_CSV, STUDY2_CSV, STUDY3_CSV):
+    for path in paths or (STUDY1_CSV, STUDY2_CSV, STUDY3_CSV):
         present.append(set(pd.read_csv(path, usecols=["date"])["date"].astype(str)))
     return set.intersection(*present)
 
@@ -394,6 +394,10 @@ def scan_and_parse(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> tuple[bool, bo
     in_window = [f for f in all_files if (d := _parse_file_date(f)) and d >= cutoff]
     present = _dates_in_all_csvs()
     raw_files = [f for f in in_window if _parse_file_date(f).isoformat() not in present]
+    # A PDF-only day has no 15-minute data, so once study1 and study3 have it
+    # there is nothing left to read; without this it is re-parsed on every scan.
+    done_pdf = _dates_in_all_csvs((STUDY1_CSV, STUDY3_CSV))
+    raw_files = [f for f in raw_files if not (f.suffix.lower() == ".pdf" and _parse_file_date(f).isoformat() in done_pdf)]
 
     if not raw_files:
         print(f"No unparsed raw files in Dataset/Raw/File3_Raw within the last {lookback_days} days "

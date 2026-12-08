@@ -83,7 +83,8 @@ def save_known(known: dict):
 def check_labels(path, known=None) -> list:
     """Findings for one report: new sheets and text never seen before."""
     known = load_known() if known is None else known
-    if not known:
+    # Some days are published only as PDF (2026-11-23), which has no cells to compare.
+    if not known or Path(path).suffix.lower() == ".pdf":
         return []
     findings = []
     for sheet, labels in report_labels(path).items():

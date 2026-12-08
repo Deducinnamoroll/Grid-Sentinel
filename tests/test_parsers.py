@@ -35,6 +35,7 @@ import pytest
 import parse_psp_pdf_xls_file2 as p2
 import parse_psp_states as ps
 import parse_psp_xls_pdf_file3 as p3
+import report_guard
 import study2_io
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -156,3 +157,27 @@ def test_append_study2_restores_day_exactly(monkeypatch, tmp_path):
     # new rows to the stored header, so this checks it fills them (and every
     # other slot column) exactly as the stored file has them.
     _append_roundtrip(monkeypatch, tmp_path, "study2_scada.csv", "STUDY2_CSV", "append_study2", "19.11.26_NLDC_PSP.xls")
+
+
+def test_label_check_skips_pdf_reports():
+    # 2026-11-23 was published only as PDF; reading it as Excel raised and
+    # turned every push-triggered run red with "GUARD ERROR".
+    assert report_guard.check_labels(RAW / "23.11.26_NLDC_PSP.pdf") == []
+
+
+def test_pdf_evening_peak_demand_is_not_the_shortage_row():
+    # The 2026-11-23 PDF prints "Shoratge (MW) during Evening Peak hr" under the
+    # demand row; it used to be stored as the demand.
+    row = p2.parse_file(str(RAW / "23.11.26_NLDC_PSP.pdf"))
+    assert row["evening_peak_demand_total_mw"] == 206472
+    assert row["peak_shortage_total_mw"] == 1512
+
+
+def test_scan_does_not_reparse_a_stored_pdf_day(monkeypatch, tmp_path, capsys):
+    import update_live
+
+    shutil.copy(RAW / "23.11.26_NLDC_PSP.pdf", tmp_path)
+    monkeypatch.setattr(update_live, "FILE3_RAW", tmp_path)
+    monkeypatch.setattr(update_live, "PROCESSED_FILES", [])
+    assert update_live.scan_and_parse(lookback_days=100000) == (False, False, False)
+    assert update_live.PROCESSED_FILES == []

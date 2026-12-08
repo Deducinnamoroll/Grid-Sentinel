@@ -107,12 +107,14 @@ def _pdf_regional_summary(tables):
             i = col_idx.get(r)
             return _to_float(row[i]) if i is not None and i < len(row) else None
 
-        if "eveningpeak" in label or "(at1900" in label or "(at19:00" in label:
-            for r in col_idx:
-                result[f"evening_peak_demand_{r.lower()}_mw"] = get(r)
-        elif "peakshortage" in label:
+        # Shortage first: NLDC's "Shoratge (MW) during Evening Peak hr" (sic) also
+        # contains "eveningpeak" and overwrote the demand row (2026-11-23 PDF).
+        if ("shortage" in label or "shoratge" in label) and "peak" in label:
             for r in col_idx:
                 result[f"peak_shortage_{r.lower()}_mw"] = get(r)
+        elif "eveningpeak" in label or "(at1900" in label or "(at19:00" in label:
+            for r in col_idx:
+                result[f"evening_peak_demand_{r.lower()}_mw"] = get(r)
         elif "energymet" in label and "shortage" not in label:
             for r in col_idx:
                 result[f"energy_met_{r.lower()}_mu"] = get(r)
