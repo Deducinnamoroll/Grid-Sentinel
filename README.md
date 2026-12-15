@@ -9,7 +9,7 @@ Built with Python, LightGBM, React and Recharts on public NLDC data, with GitHub
 **Live dashboard:** [grid-sentinel-vm.vercel.app](https://grid-sentinel-vm.vercel.app/)
 **Dataset on Kaggle:** [halcyonvector/india-power-grid-nldc-daily-psp-reports](https://www.kaggle.com/datasets/halcyonvector/india-power-grid-nldc-daily-psp-reports)
 
-![Overview tab: latest published grid status, generation mix and the historical explorer](docs/screenshots/overview.png)
+![Overview tab: header with the three data eras and update date, latest grid status and generation mix](docs/screenshots/overview.png)
 
 ![States tab: India map of energy by state over the last 365 days, with a ranking by region](docs/screenshots/states.png)
 
