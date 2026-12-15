@@ -113,6 +113,12 @@ from 1.1 s to 0.3 s and total blocking time roughly halved. The daily charts
 with a zoom strip (full history, corridor flows, frequency variation index)
 still plot every day of 4 to 8 years and are the slowest sections left.
 
+Switching tabs is a crossfade in which nothing moves (`useCrossfade` in
+`src/App.jsx`, 2026-12-15). The old tab fades out where it was on screen while
+the new one fades in already at its top. Before this, a switch made while
+scrolled down showed the middle of the new tab and then scrolled 1,000 to
+2,000 px up to its start, which looked like the content jumping.
+
 ### Phone layout
 
 Checked on 2026-11-23 at 320, 375, 768 and 1280 px wide with a headless Chrome

@@ -182,6 +182,57 @@ function Skeleton() {
 // charts never re-measure or redraw) but with no height and not painted.
 const HIDDEN = { height: 0, overflow: 'hidden', visibility: 'hidden', contain: 'layout paint' }
 
+// The tab being left, during the crossfade: laid over the new one and moved up
+// by the distance the page was scrolled, so it stays still on screen while it
+// fades. The clip stops that moved part from showing above the tab area.
+const leavingStyle = (shift) => ({
+  position: 'absolute',
+  insetInline: 0,
+  top: -shift,
+  zIndex: 10,
+  pointerEvents: 'none',
+  clipPath: `inset(${shift}px -100px 0 -100px)`,
+})
+
+// Switching tabs: the old tab fades out where it was while the new one fades
+// in already at its top. Scrolling smoothly to the top instead showed the
+// middle of the new tab first and then travelled 1,000 to 2,000 px, which read
+// as the content jumping (measured 2026-12-15).
+function useCrossfade(id, navAnchor) {
+  const [leaving, setLeaving] = useState(null)
+  const prev = useRef(id)
+  // Tracked here because by the time the effect below runs, a shorter new tab
+  // may already have made the browser clamp the scroll position.
+  const scrollY = useRef(0)
+  useEffect(() => {
+    const onScroll = () => (scrollY.current = window.scrollY)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Before paint, so the swap, the scroll and the overlay land in one frame.
+  useLayoutEffect(() => {
+    const from = prev.current
+    prev.current = id
+    if (!from || !id || from === id) return
+    const before = scrollY.current
+    // Where the tab bar sits exactly at its sticky position (top-3, 12 px).
+    const top = navAnchor.current.getBoundingClientRect().top + window.scrollY - 12
+    const after = Math.min(before, Math.round(top))
+    if (window.scrollY !== after) window.scrollTo({ top: after, behavior: 'instant' })
+    scrollY.current = after
+    setLeaving({ id: from, shift: before - after })
+    // Normally removed when its fade ends (onAnimationEnd). A timer matching
+    // the fade cut it short whenever building the new tab delayed the first
+    // frame, so this is only for when no animation runs (reduced motion).
+    const t = setTimeout(() => setLeaving(null), 1500)
+    return () => clearTimeout(t)
+  }, [id, navAnchor])
+
+  return [leaving, () => setLeaving(null)]
+}
+
 // A tab's content, skipped on re-render unless its component or data change.
 // Without this every switch re-rendered every kept tab's charts, which made
 // switching slower the more tabs had been visited (measured 2026-11-10).
@@ -206,13 +257,9 @@ function App() {
     if (shown) setVisited((v) => (v.some((x) => x.id === shown.id) ? v : [...v, shown]))
   }, [shown])
   const views = shown && !visited.some((v) => v.id === shown.id) ? [...visited, shown] : visited
-  // Alternates the reveal animation's name so it replays on every switch.
-  const [reveal, setReveal] = useState(0)
-  useEffect(() => {
-    if (shown) setReveal((n) => n + 1)
-  }, [shown?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [asOf, setAsOf] = useState(null)
   const navAnchor = useRef(null)
+  const [leaving, endLeaving] = useCrossfade(shown?.id, navAnchor)
 
   useEffect(() => {
     const onHash = () => setActive(tabFromHash())
@@ -241,9 +288,6 @@ function App() {
     // pushState rather than location.hash: no jump-to-anchor scroll.
     window.history.pushState(null, '', `#${id}`)
     setActive(id)
-    // If the reader is deep in a long tab, bring the new tab's top into view.
-    const top = navAnchor.current?.getBoundingClientRect().top ?? 0
-    if (top < 0) window.scrollBy({ top: top - 12, behavior: 'smooth' })
   }
 
   return (
@@ -263,19 +307,19 @@ function App() {
         )}
         {!shown && !error && <Skeleton />}
         {views.length > 0 && (
-          <div>
+          <div className="relative">
             {views.map((v) => {
               const on = v.id === shown?.id
+              const out = !on && leaving?.id === v.id
               return (
                 <TabActiveContext.Provider key={v.id} value={on}>
                   <div
                     role="tabpanel"
                     aria-hidden={!on}
                     inert={!on}
-                    style={on ? undefined : HIDDEN}
-                    className={on
-                      ? `${reveal % 2 ? 'tab-show-a' : 'tab-show-b'} flex flex-col gap-6 ${pending ? 'tab-dim' : 'tab-lit'}`
-                      : 'flex flex-col gap-6'}
+                    onAnimationEnd={out ? (e) => e.target === e.currentTarget && endLeaving() : undefined}
+                    style={on ? undefined : out ? leavingStyle(leaving.shift) : HIDDEN}
+                    className={`flex flex-col gap-6 ${on ? 'tab-in' : out ? 'tab-out' : ''}`}
                   >
                     <TabContent Component={v.Component} data={v.data} />
                   </div>
