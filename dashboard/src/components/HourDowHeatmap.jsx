@@ -13,13 +13,15 @@ function Grid({ title, hours, values, colorFrom, colorTo, formatter }) {
   }
 
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
+    <div className="min-w-0 rounded-2xl border border-white/8 bg-black/20 p-4">
       <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">{title}</div>
-      <div className="overflow-x-auto">
-        <div className="inline-grid gap-[2px]" style={{ gridTemplateColumns: `32px repeat(${hours.length}, 1fr)` }}>
+      {/* Cells shrink with the card (minmax(0, 1fr)), so the 24 columns fit a
+          phone instead of pushing past the card's edge. */}
+      <div>
+        <div className="grid w-full gap-[2px]" style={{ gridTemplateColumns: `28px repeat(${hours.length}, minmax(0, 1fr))` }}>
           <div />
           {hours.map((h) => (
-            <div key={h} className="text-center text-[10px] text-slate-600">
+            <div key={h} className="overflow-visible whitespace-nowrap text-center text-[10px] tabular-nums text-slate-600">
               {h % 3 === 0 ? h : ''}
             </div>
           ))}
@@ -30,7 +32,7 @@ function Grid({ title, hours, values, colorFrom, colorTo, formatter }) {
                 <div
                   key={`${i}-${j}`}
                   title={`${DOW_LABELS[i]} ${hours[j]}:00, ${formatter(v)}`}
-                  className="aspect-square min-w-[10px] rounded-[2px]"
+                  className="aspect-square rounded-[2px]"
                   style={{ background: cellColor(v) }}
                 />
               ))}
