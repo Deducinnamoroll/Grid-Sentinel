@@ -10,7 +10,7 @@ const GEN_MIX = [
   { name: 'Lignite', key: 'gen_lignite_mu', color: '#94a3b8' },
 ]
 
-export default function LiveStatus({ dailySlim }) {
+export default function LiveStatus({ dailySlim, summary }) {
   if (!dailySlim.length) {
     return (
       <SectionCard title="Live Grid Status" subtitle="Latest published NLDC daily figures.">
@@ -38,6 +38,13 @@ export default function LiveStatus({ dailySlim }) {
       subtitle="Latest published NLDC daily figures, updates once per day, not real-time."
       accent="sky"
     >
+      {summary?.sentences?.length > 0 && (
+        // A plain-English reading of the day, built in Pipeline/dashboard_insights.py
+        // from the same report: the first sentence leads, the rest follow quieter.
+        <p className="mb-6 max-w-3xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
+          <span className="text-slate-100">{summary.sentences[0]}</span> {summary.sentences.slice(1).join(' ')}
+        </p>
+      )}
       <StatGrid>
         <StatCard
           value={fmtMW(demand)}

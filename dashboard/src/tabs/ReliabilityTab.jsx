@@ -4,6 +4,7 @@ import {
   AreaChart, Area, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Brush,
 } from 'recharts'
 import DrawalPanel from '../components/DrawalPanel'
+import StressCalendar from '../components/StressCalendar'
 import { SectionCard, StatCard, StatGrid, ChartBox, ChartTooltip } from '../components/ui'
 import { AXIS, GRID, LEGEND, DATE_AXIS } from '../lib/chart'
 import { zipColumns } from '../lib/data'
@@ -114,6 +115,10 @@ export default function ReliabilityTab({ data }) {
           </div>
         </ChartBox>
       </SectionCard>
+
+      <LazyMount minHeight={560}>
+      {data.calendar && <StressCalendar calendar={data.calendar} />}
+      </LazyMount>
 
       <LazyMount minHeight={440}>
       <SectionCard title="Forced outages" subtitle="Generating capacity out of service on forced (unplanned) outage, monthly average of the daily figure, by region." accent="rose">

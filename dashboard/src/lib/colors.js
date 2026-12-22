@@ -32,6 +32,7 @@ export const RAMPS = {
   violet: ['#1e1838', '#c4b5fd'],
   amber: ['#2a1d0c', '#fcd34d'],
   emerald: ['#12302a', '#6ee7b7'],
+  rose: ['#2a1018', '#fda4af'],
 }
 export function sequentialRamp(name) {
   const [lo, hi] = RAMPS[name]

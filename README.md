@@ -32,6 +32,7 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - **A tested and falsified hypothesis**: ramp shocks do not precede frequency violations more often than chance. Reported as a dead end rather than left out.
 - **A methodology bug was found and fixed**: operating thresholds had been chosen on the test set, which inflated several operating-point metrics. They are now chosen on the validation set and the figures above are the corrected ones.
 - **Solar has moved the daily peak but not the shortage**: in winter the day's highest demand comes in solar hours on nearly every day, yet in 41 of 44 months since May 2023 more demand went unmet outside solar hours.
+- **Unserved demand peaked in 2022 and has returned in 2026**: 87 days in 2022 left 20 MU or more of demand unserved (6,530 MU over the year), against 2 days in 2025 and 36 so far in 2026.
 - **The live demand forecast averages about 2.9% error** over 121 logged forecasts (July to November 2026), scored daily against what actually happened.
 
 ---
@@ -39,7 +40,9 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 ## Features
 
 ### Overview
+- A plain-English summary of the latest day: the peak and how it compares with earlier days, the generation mix, any record set, time in the frequency band against the past year, and demand left unserved
 - Latest published peak demand, renewable share, time in the normal frequency band and generation mix
+- Records since 2019 for peak demand, energy, solar, wind and renewable share, plus the worst days for shortage and frequency, each with the days the record was broken and where the latest day ranks
 - A day on the grid: generation by source, demand and frequency every 15 minutes for any day since November 2024
 - Historical explorer from 2019 on, with the three research eras: ramp trend against renewable share (2019 to 2022) and corridor stress correlation (2023 to Oct 2024)
 
@@ -47,6 +50,7 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - India map coloured by energy, peak demand, growth against the prior year or shortage, with a ranking by region
 - The five regional grids: share of energy, growth, peaks and evening-peak shortage, with monthly history since 2019
 - Monthly trend for any state, UT or grid entity since 2019, plus entities that have no map shape (DVC, Railways, bulk consumers)
+- Two states compared head to head over the last 365 days, and month by month as actual values or indexed to 2019
 
 ### Power flows
 - Daily net energy over each inter-regional corridor since 2023, and the latest day's flows
@@ -58,6 +62,7 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - When the peak happens: the daily peak inside and outside solar hours, the shortage in each, and the hour the national peak was reached each month
 
 ### Reliability
+- A stress calendar: every day since 2019 as a stripe, a row per year, coloured by peak against that year's peak, time with frequency out of band, or demand left unserved
 - Time in each frequency band, frequency variation index, forced outages and energy not served, by region and by year
 - Grid discipline: each region's and state's over- and under-drawal against schedule
 

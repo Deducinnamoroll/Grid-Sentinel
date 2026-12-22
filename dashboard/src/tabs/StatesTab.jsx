@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import india from '@svg-maps/india'
 import StatePanel from '../components/StatePanel'
 import RegionsPanel from '../components/RegionsPanel'
+import CompareStates from '../components/CompareStates'
 import { SectionCard, ChartBox, Pills, Select, Empty, ChartTooltip } from '../components/ui'
 import { AXIS, GRID, DATE_AXIS } from '../lib/chart'
 import { zipColumns } from '../lib/data'
@@ -463,6 +464,9 @@ export default function StatesTab({ data }) {
       {data.regions && <RegionsPanel regions={data.regions} />}
       </LazyMount>
       <StateTrend data={data} selected={selected} onSelect={setSelected} />
+      <LazyMount minHeight={640}>
+      <CompareStates data={data} />
+      </LazyMount>
       <LazyMount minHeight={520}>
       <StatePanel study3Latest={snapshot} />
       </LazyMount>

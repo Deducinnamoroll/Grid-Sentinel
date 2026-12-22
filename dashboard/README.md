@@ -56,11 +56,11 @@ Live at [grid-sentinel-vm.vercel.app](https://grid-sentinel-vm.vercel.app/).
 
 | Tab | Data file | Panels |
 |---|---|---|
-| **Overview** | `overview.json` (~77 KB) | Live Grid Status and the latest day's generation mix; Historical Explorer (2019-present demand and RES share, Era 1 ramp trend, Era 2 corridor-stress correlation). |
-| **States** | `states.json` (~76 KB) | India choropleth (energy, peak demand, year-on-year growth or shortage over the last 365 days) with a ranked list; monthly trend for any state or grid entity since 2019; the latest-day state snapshot; non-state grid entities (DVC, Railways, bulk consumers). |
+| **Overview** | `overview.json` (~85 KB) | A plain-English summary of the latest day, Live Grid Status and the latest day's generation mix; records since 2019 (peak, energy, solar, wind, RES share, and the worst days for shortage and frequency) with each record's history; Historical Explorer (2019-present demand and RES share, Era 1 ramp trend, Era 2 corridor-stress correlation). |
+| **States** | `states.json` (~76 KB) | India choropleth (energy, peak demand, year-on-year growth or shortage over the last 365 days) with a ranked list; monthly trend for any state or grid entity since 2019; two states compared head to head and month by month (actual or indexed to 2019); the latest-day state snapshot; non-state grid entities (DVC, Railways, bulk consumers). |
 | **Power flows** | `flows.json` (~108 KB) | Diagram of net flows between the five regions on the latest day; daily flow on each inter-regional corridor since 2023 with a 30-day mean; cross-border exchange with Bhutan, Nepal, Bangladesh and Myanmar since July 2023. |
 | **Renewables** | `renewables.json` (~47 KB) | Records and headline numbers; monthly solar/wind/hydro generation; RES and non-fossil share; yearly averages; regional split; the duck curve (average 15-min demand, solar and net demand for any month since Nov 2024, against the same month a year earlier). |
-| **Reliability** | `reliability.json` (~148 KB) | Time in each frequency band; daily frequency variation index; forced outages and energy shortage by region; a year-by-year table. |
+| **Reliability** | `reliability.json` (~235 KB) | Time in each frequency band; daily frequency variation index; a stress calendar of every day since 2019 (peak against the year's peak, time out of band, demand unserved); forced outages and energy shortage by region; a year-by-year table. |
 | **Models** | `models.json` (~281 KB) | Study 1 forecast vs actual, plus forecast accuracy (daily error, 7-day MAPE, error histogram); Study 2 risk timeline for any logged day, plus calibration of the risk scores against what happened; Anomaly Log; Research Findings (EDA and feature importance). |
 
 Sizes are uncompressed; gzipped (as Vercel serves them) each file is about
