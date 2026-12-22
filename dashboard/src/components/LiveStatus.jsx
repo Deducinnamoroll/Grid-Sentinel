@@ -1,5 +1,6 @@
 import { SectionCard, StatCard, StatGrid, Empty } from './ui'
 import { fmtMW, fmtPct } from '../lib/format'
+import DayCurve from './DayCurve'
 
 const GEN_MIX = [
   { name: 'Coal', key: 'gen_coal_mu', color: '#64748b' },
@@ -39,11 +40,14 @@ export default function LiveStatus({ dailySlim, summary }) {
       accent="sky"
     >
       {summary?.sentences?.length > 0 && (
-        // A plain-English reading of the day, built in Pipeline/dashboard_insights.py
-        // from the same report: the first sentence leads, the rest follow quieter.
-        <p className="mb-6 max-w-3xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
-          <span className="text-slate-100">{summary.sentences[0]}</span> {summary.sentences.slice(1).join(' ')}
-        </p>
+        // A plain-English reading of the day (Pipeline/dashboard_insights.py),
+        // first sentence brighter, with the day's demand curve beside it.
+        <div className={`mb-7 grid items-center gap-x-10 gap-y-6 ${summary.curve ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]' : ''}`}>
+          <p className="max-w-3xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
+            <span className="text-slate-100">{summary.sentences[0]}</span> {summary.sentences.slice(1).join(' ')}
+          </p>
+          {summary.curve && <DayCurve curve={summary.curve} />}
+        </div>
       )}
       <StatGrid>
         <StatCard

@@ -18,7 +18,7 @@
 | Key | In | Contents |
 |---|---|---|
 | `records` | `overview.json` | per measure: `value`, `date`, `latest`, `rank` (1 = the record, ties share the better rank), `days` (days with a figure), `steps` (`date` and `value` of every day the record rose) |
-| `summary` | `overview.json` | `date` and `sentences` (the UI shows the first one brighter as the lead) |
+| `summary` | `overview.json` | `date`, `sentences` (the UI shows the first one brighter as the lead) and `curve`, the day's 96 fifteen-minute SCADA demand readings drawn beside it (null when SCADA has no rows for the day) |
 | `calendar` | `reliability.json` | columnar `date`, `demandPct`, `outband`, `shortage`, from 2019-01-01 |
 
 ## Decisions worth knowing

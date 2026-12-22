@@ -92,3 +92,14 @@ def test_calendar_demand_is_share_of_its_years_peak():
     assert cal["demandPct"][50] is None
     assert cal["demandPct"][-1] == 80.0
     assert cal["outband"][0] == 25.0
+
+
+def test_summary_curve_fills_96_slots_from_scada():
+    d = frame([100, 110])
+    assert build_day_summary(d)["curve"] is None
+    day = d["date"].iloc[-1]
+    era3 = pd.DataFrame({"date": [day] * 3, "time": ["00:00", "10:15", "23:45"], "demand_met_mw": [90.4, 140.6, 95.0]})
+    s = build_day_summary(d, era3)
+    assert len(s["curve"]) == 96
+    assert s["curve"][0] == 90 and s["curve"][41] == 141 and s["curve"][95] == 95 and s["curve"][1] is None
+    assert ", around 10:15." in s["sentences"][0]

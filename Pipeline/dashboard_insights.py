@@ -101,6 +101,19 @@ def _peak_time(era3_df, date):
     return str(day.loc[day["demand_met_mw"].idxmax(), "time"])[:5]
 
 
+def _day_curve(era3_df, date):
+    """The day's 96 fifteen-minute demand readings (MW), drawn beside the
+    summary. None when SCADA has no rows for the day."""
+    if era3_df is None:
+        return None
+    day = era3_df[pd.to_datetime(era3_df["date"]) == date].drop_duplicates("time")
+    if day["demand_met_mw"].dropna().empty:
+        return None
+    slots = [f"{h:02d}:{m:02d}" for h in range(24) for m in (0, 15, 30, 45)]
+    day = day.assign(slot=day["time"].astype(str).str[:5]).set_index("slot").reindex(slots)
+    return [None if pd.isna(v) else int(round(v)) for v in day["demand_met_mw"]]
+
+
 def build_day_summary(daily, era3_df=None, records=None):
     """A few plain sentences about the latest day, built only from that day's
     reported figures and comparisons with earlier days. Returns the date and
@@ -169,7 +182,7 @@ def build_day_summary(daily, era3_df=None, records=None):
             s += f", with a peak shortfall of {_fmt_mw(peak_short)} MW." if not pd.isna(peak_short) and peak_short > 0 else "."
             out.append(s)
 
-    return {"date": date.strftime("%Y-%m-%d"), "sentences": out}
+    return {"date": date.strftime("%Y-%m-%d"), "sentences": out, "curve": _day_curve(era3_df, date)}
 
 
 def build_stress_calendar(daily):
