@@ -102,4 +102,4 @@ def test_summary_curve_fills_96_slots_from_scada():
     s = build_day_summary(d, era3)
     assert len(s["curve"]) == 96
     assert s["curve"][0] == 90 and s["curve"][41] == 141 and s["curve"][95] == 95 and s["curve"][1] is None
-    assert ", around 10:15." in s["sentences"][0]
+    assert ", around 10:15" in s["sentences"][0]
