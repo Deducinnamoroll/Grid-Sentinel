@@ -58,6 +58,14 @@ It takes about 15 to 20 seconds locally. Most of that is reloading the SCADA fil
 | `peakTiming` | `renewables.json` | monthly averages of the peak inside and outside solar hours, share of days the solar-hour peak was higher, shortage in each window (from 2023-05; months under 10 days dropped), and per month the count of days the national peak fell in each hour (SCADA reports, from 2024-11) |
 | `regionalForecast` | `models.json` | the regional forecast log (`Dataset/predictions/study1_regional_forecast.csv`) |
 
+**Added 2026-12-22** (computed in `dashboard_insights.py`, see `dashboard_insights_notes.md`):
+
+| Key | In | Contents |
+|-----|----|----------|
+| `records` | `overview.json` | seven daily records since 2019 with the latest day's rank and each day the record was broken |
+| `summary` | `overview.json` | a few plain-English sentences about the latest day |
+| `calendar` | `reliability.json` | per day since 2019: peak as a % of that year's peak, % of the day frequency was out of band, MU unserved |
+
 The reported time of the national peak was checked against the 15-minute SCADA demand: same hour on 83% of days, the rest on a neighbouring hour.
 
 Every file has an `asOf` date. Before 2026-11-08 the script wrote one `dashboard.json` (~2.5 MB) that every visitor downloaded in full; the script now deletes that file if it finds it.

@@ -9,6 +9,7 @@ on:
     paths:
       - 'Scrapings/**'
       - 'Pipeline/study2_io.py'
+      - 'Pipeline/dashboard_insights.py'
       - 'tests/**'
       - '.github/workflows/tests.yml'
   workflow_dispatch:

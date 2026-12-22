@@ -14,7 +14,8 @@ Output: dashboard/public/data/<tab>.json, one file per dashboard tab:
                         Status + generation mix), the full 2019-present
                         demand/RES-share history, and the Era 1 monthly ramp
                         and Era 2 corridor-correlation tables (Historical
-                        Explorer).
+                        Explorer), the records board and a plain-English
+                        summary of the latest day (dashboard_insights.py).
   states.json       -- study3_states.csv: latest-day snapshot, a 365-day
                         summary per entity (the India map's metrics), and a
                         monthly per-entity history (the trend picker).
@@ -26,7 +27,8 @@ Output: dashboard/public/data/<tab>.json, one file per dashboard tab:
                         monthly-average 15-min "duck curve" from SCADA.
   reliability.json  -- daily frequency-band compliance, FVI, forced outages
                         and shortage since 2019, plus monthly regional
-                        breakdowns and a per-year summary.
+                        breakdowns, a per-year summary and the stress
+                        calendar (dashboard_insights.py).
   models.json       -- Study 1 forecast log, Study 2 risk log (grouped by
                         day as arrays, about 4x smaller than records), live
                         calibration of the risk models, the Era 3 EDA
@@ -49,6 +51,7 @@ from sklearn.metrics import precision_recall_curve
 # (Pipeline/docs/study2_io_notes.md). This file sits next to study2_io.py, so the
 # script's own directory is already on sys.path.
 from study2_io import load_study2
+from dashboard_insights import build_day_summary, build_records, build_stress_calendar
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = REPO_ROOT / "Dataset"
@@ -936,11 +939,13 @@ if __name__ == "__main__":
     era3_df = _load_study2_base_df(study2_f)
     daily = _load_daily()
 
-    _write("overview", {**build_overview(daily), "dayIndex": build_day_files(era3_df)})
+    records = build_records(daily)
+    _write("overview", {**build_overview(daily), "dayIndex": build_day_files(era3_df),
+                        "records": records, "summary": build_day_summary(daily, era3_df, records)})
     _write("states", {**build_states(), "regions": build_regions(daily), "stateForecast": build_state_forecast()})
     _write("flows", build_flows(daily))
     _write("renewables", {**build_renewables(daily, era3_df), "peakTiming": build_peak_timing(daily, era3_df)})
-    _write("reliability", {**build_reliability(daily), "drawal": build_drawal(daily)})
+    _write("reliability", {**build_reliability(daily), "drawal": build_drawal(daily), "calendar": build_stress_calendar(daily)})
     _write("models", build_models(era3_df, study2_f))
 
     if LEGACY_FILE.exists():
