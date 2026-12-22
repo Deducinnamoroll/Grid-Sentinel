@@ -68,16 +68,19 @@ export default function Hero({ asOfDate }) {
                 <span className={`h-px flex-1 ${i === 0 ? 'bg-transparent' : 'bg-gradient-to-r from-sky-400/20 to-sky-400/50'}`} />
                 <span
                   className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 ${
-                    e.now ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.7)]' : 'border-sky-300/80 bg-[#0c111a]'
+                    e.now ? 'border-emerald-300 bg-emerald-400 ring-4 ring-emerald-400/15' : 'border-sky-300/80 bg-[#0c111a]'
                   }`}
                 />
-                <span className={`h-px flex-1 ${i === ERAS.length - 1 ? 'bg-transparent' : 'bg-gradient-to-r from-sky-400/50 to-sky-400/20'}`} />
+                <span className={`h-px flex-1 ${e.now ? 'bg-gradient-to-r from-emerald-400/60 to-transparent' : 'bg-gradient-to-r from-sky-400/50 to-sky-400/20'}`} />
               </div>
-              <span className="mt-2.5 font-mono text-xs font-semibold text-slate-200">
+              <span className="mt-2.5 text-sm font-semibold tabular-nums text-slate-100">
                 {e.year}
-                {e.now && <span className="text-emerald-300"> to now</span>}
+                {e.now && <span className="sr-only"> to now</span>}
               </span>
-              <span className="mt-0.5 px-1 text-[11px] leading-snug text-slate-500 sm:px-2">{e.label}</span>
+              <span className={`mt-0.5 px-1 text-xs leading-snug sm:px-2 ${e.now ? 'text-emerald-300/90' : 'text-slate-500'}`}>
+                {e.label}
+                {e.now && <span className="hidden text-emerald-300/60 sm:inline">, ongoing</span>}
+              </span>
             </li>
           ))}
         </ol>
