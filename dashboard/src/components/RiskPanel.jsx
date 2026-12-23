@@ -10,7 +10,7 @@ export default function RiskPanel({ risk }) {
 
   if (!risk.length) {
     return (
-      <SectionCard title="Study 2: Today's Risk Timeline" accent="rose">
+      <SectionCard title="Today's grid risk timeline" accent="rose">
         <Empty>
           Risk timeline is empty. <code className="rounded bg-white/10 px-1.5 py-0.5">ML/Study2/predict.py</code> runs daily via CI. Check back after the next run.
         </Empty>
@@ -35,7 +35,7 @@ export default function RiskPanel({ risk }) {
 
   return (
     <SectionCard
-      title="Study 2: Risk Timeline"
+      title="Grid risk timeline"
       subtitle="96-slot (15-min) frequency-violation and ramp-shock risk, calibrated each day on the last 45 days so a stated 10% means about one such slot in ten sees the event. Weak-but-real signal for violation risk, strong for ramp-shock."
       accent="rose"
     >

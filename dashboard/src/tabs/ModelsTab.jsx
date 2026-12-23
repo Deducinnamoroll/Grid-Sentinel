@@ -31,7 +31,7 @@ function ForecastAccuracy({ forecast }) {
 
   if (!rows.length) {
     return (
-      <SectionCard title="Study 1: Forecast accuracy" accent="violet">
+      <SectionCard title="How close the forecast has come" accent="violet">
         <Empty>No forecasts with a known actual yet.</Empty>
       </SectionCard>
     )
@@ -52,7 +52,7 @@ function ForecastAccuracy({ forecast }) {
 
   return (
     <SectionCard
-      title="Study 1: Forecast accuracy"
+      title="How close the forecast has come"
       subtitle="Every logged next-day forecast scored against the demand that actually happened. Error is (actual minus predicted) / actual: above zero means the model under-forecast."
       accent="violet"
     >
@@ -183,7 +183,7 @@ function RiskCalibration({ calibration }) {
   const under = ['violation', 'ramp'].filter((k) => calibration[k] && calibration[k].bins.slice(-3).every((b) => b.observed > b.predicted))
   return (
     <SectionCard
-      title="Study 2: Is the risk score trustworthy?"
+      title="Is the risk score trustworthy?"
       subtitle="Every logged 15-minute prediction since the live log began, split into ten equal-size groups by predicted risk and compared with how often the event actually happened. Dots on the dashed line mean the stated risk is honest; above it, events happen more often than the score says."
       accent="rose"
     >

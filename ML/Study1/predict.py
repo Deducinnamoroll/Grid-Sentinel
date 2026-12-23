@@ -44,7 +44,9 @@ when at least 60 such errors are known; otherwise the last 180 as above. In
 ML/Study1/paper_eval.py part 4 (716 days from 2025) the rolling range covered
 72% of April to June days, the seasonal one 84%, at almost the same average
 width (5.88% against 5.77%) and overall coverage nearer 80% (80.0% against
-78.4%); the interval score difference is not significant. The live log starts
+78.4%); the interval score difference is not significant. Rerun with the
+regional-weather model: 72% against 80% in April to June, the evenest
+coverage through the year, at a slightly narrower width (5.84% against 5.91%). The live log starts
 in July 2026, so it falls back to the rolling range until it holds about a
 year of errors. Regional and state ranges stay rolling (not tested seasonally).
 

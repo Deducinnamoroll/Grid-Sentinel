@@ -5,7 +5,7 @@ import { fmtMW, fmtDateShort } from '../lib/format'
 export default function ForecastPanel({ forecast }) {
   if (!forecast.length) {
     return (
-      <SectionCard title="Study 1: Next-Day Demand Forecast" accent="violet">
+      <SectionCard title="Next-day peak demand forecast" accent="violet">
         <Empty>
           Forecast history is empty. <code className="rounded bg-white/10 px-1.5 py-0.5">ML/Study1/predict.py</code> runs daily via CI. Check back after the next run.
         </Empty>
@@ -36,8 +36,8 @@ export default function ForecastPanel({ forecast }) {
 
   return (
     <SectionCard
-      title="Study 1: Next-Day Demand Forecast"
-      subtitle="LightGBM, retrained daily on all available history and given the weather forecast for the day it predicts, then scaled on holidays by how much demand dipped on the same holiday in past years (Diwali about -12%). Weather was added on 23 December 2026: in a 2024 to 2026 backtest it cut the average error from 2.35% to 1.94%, and on the 719 days Grid-India published its own day-ahead error it was 1.90% against Grid-India's 2.40%. The shaded band is an 80% range: the forecast plus or minus the size of error the model has made on four days in five, from its errors at the same time of year once it has enough of them (otherwise its last 180), so the range widens in the hard summer months. NLDC publishes each day's report the following afternoon, so every forecast is made for two days after the latest report: it appears the day before the day it predicts."
+      title="Next-day peak demand forecast"
+      subtitle="LightGBM, retrained daily on all available history and given the weather forecast for the day it predicts, then scaled on holidays by how much demand dipped on the same holiday in past years (Diwali about -12%). Since 23 December 2026 it also gets each region's weather and corrects the days around Holi, Dussehra and Eid as it does Diwali's. In a 2024 to 2026 backtest that brought the average error from 2.35% without weather to 1.88%, and on the 719 days Grid-India published its own day-ahead error it was 1.84% against Grid-India's 2.40%. The shaded band is an 80% range: the forecast plus or minus the size of error the model has made on four days in five, from its errors at the same time of year once it has enough of them (otherwise its last 180), so the range widens in the hard summer months. NLDC publishes each day's report the following afternoon, so every forecast is made for two days after the latest report: it appears the day before the day it predicts."
       accent="violet"
     >
       <StatGrid>

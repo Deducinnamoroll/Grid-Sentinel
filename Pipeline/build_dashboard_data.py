@@ -254,6 +254,15 @@ def build_feature_importance(study2_f):
         if c.startswith(f"{TARGET}_lag") or c.startswith(f"{TARGET}_roll")
         or c in ("dow", "month", "year", "is_weekend", "day_of_year")
     ]
+    # The live model's weather inputs (observed weather, as it is trained), so
+    # the chart shows the model that runs (added 2026-12-23; it had no weather).
+    study1_wx = _load_module("study1_weather", STUDY1_DIR / "weather.py")
+    wx_path = DATASET_DIR / "weather_daily.csv"
+    if wx_path.exists():
+        wx = study1_wx.national_weather(pd.read_csv(wx_path, parse_dates=["date"]))
+        feat_df["target_date"] = feat_df["date"] + pd.Timedelta(days=2)
+        feat_df = study1_wx.weather_features(feat_df, made_wx=wx, target_wx=wx, vars_=study1_wx.MODEL_VARS)
+        feature_cols = feature_cols + study1_wx.MODEL_FEATURES
     feat_df = feat_df.dropna(subset=[f"{TARGET}_lag365", TARGET]).reset_index(drop=True)
     train = feat_df[feat_df["year"] <= 2022]
     val = feat_df[feat_df["year"] == 2023]

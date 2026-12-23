@@ -61,7 +61,7 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
   return (
     <SectionCard
       title="Anomaly Log"
-      subtitle={`Days where the demand forecast missed by a wide margin, or slots where predicted risk crossed each classifier's own VAL-selected best-F1 threshold (violation ≥ ${(effectiveThresholds.violation * 100).toFixed(1)}%, ramp-shock ≥ ${(effectiveThresholds.ramp * 100).toFixed(1)}%), not an arbitrary round number. Severity is "critical" at 2x that threshold or more, "warning" below it, same rule for both risk types, so severity tracks model confidence, not just which classifier fired. Derived from Study 1/2 model output, not a separate detector.`}
+      subtitle={`Days where the demand forecast missed by a wide margin, or slots where predicted risk crossed each classifier's own VAL-selected best-F1 threshold (violation ≥ ${(effectiveThresholds.violation * 100).toFixed(1)}%, ramp-shock ≥ ${(effectiveThresholds.ramp * 100).toFixed(1)}%), not an arbitrary round number. Severity is "critical" at 2x that threshold or more, "warning" below it, same rule for both risk types, so severity tracks model confidence, not just which classifier fired. Derived from output of the demand forecast and the risk models, not a separate detector.`}
       accent="rose"
     >
       {!anomalies.length ? (
