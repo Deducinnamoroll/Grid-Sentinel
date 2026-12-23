@@ -28,7 +28,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install pandas openpyxl pdfplumber requests urllib3 xlrd lightgbm scikit-learn pytest
+        run: pip install pandas openpyxl pdfplumber requests urllib3 xlrd lightgbm scikit-learn holidays pytest
 
       - name: Run parser tests
         run: python -m pytest tests -q
