@@ -908,17 +908,27 @@ def compact_risk(risk):
     return out
 
 
-def build_calibration(risk, thresholds):
+def carried_forward_rule(study2_f):
+    """The best rule without a model that ML/Study2/shape_audit.py found: carry
+    the current frequency forward by the usual change over the next hour's four
+    slots, and score by how near it gets to leaving 49.7 to 50.2 Hz."""
+    f = pd.read_csv(DATASET_DIR / "study2_scada.csv", usecols=["date", "time", "freq_hz"])
+    f["datetime"] = pd.to_datetime(f["date"] + " " + f["time"])
+    f = study2_f.add_shape_features(f.drop_duplicates("datetime"))
+    f["rule"] = pd.concat([np.maximum(f[f"carried{k}"] - study2_f.FREQ_HIGH, study2_f.FREQ_LOW - f[f"carried{k}"])
+                           for k in range(1, 5)], axis=1).max(axis=1)
+    return f[["date", "time", "rule"]]
+
+
+def build_calibration(risk, thresholds, study2_f):
     """How the live (logged, out-of-sample) risk predictions compare with
     what actually happened: decile reliability bins, plus precision/recall
     at each classifier's VAL-selected threshold. For the violation model,
-    also the average precision of the no-model rule "distance of frequency
-    from 50 Hz in the slot the prediction is made in", the bar the model has
-    to clear (study2_violation_audit_notes.md)."""
+    also the average precision of the best rule without a model
+    (carried_forward_rule), the bar the model has to clear."""
     from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
-    freq = pd.read_csv(DATASET_DIR / "study2_scada.csv", usecols=["date", "time", "freq_hz"])
-    risk = risk.merge(freq, on=["date", "time"], how="left")
+    risk = risk.merge(carried_forward_rule(study2_f), on=["date", "time"], how="left")
     # Ramp baseline: share of the 7 previous days with a ramp in the hour after
     # this slot (the log's own outcomes, all known by the day before).
     w = risk.pivot_table(index="date", columns="time", values="actual_ramp")
@@ -953,8 +963,8 @@ def build_calibration(risk, thresholds):
             "avgPrecision": _fnum(average_precision_score(y, p), 3),
             "brier": _fnum(brier_score_loss(y, p), 4),
             "baselineAvgPrecision": _fnum(average_precision_score(
-                y, (d["freq_hz"] - 50).abs().fillna(0) if name == "violation" else d["ramp_same_slot_7d"].fillna(0)), 3),
-            "baselineLabel": ("how far frequency already is from 50 Hz" if name == "violation"
+                y, d["rule"].fillna(d["rule"].min()) if name == "violation" else d["ramp_same_slot_7d"].fillna(0)), 3),
+            "baselineLabel": ("how close frequency would come to the limits if it changed as it usually does at that hour" if name == "violation"
                               else "how often the same slot had a ramp in the previous week"),
             "threshold": _fnum(thr, 4),
             "flagged": n_flagged,
@@ -977,7 +987,7 @@ def build_models(era3_df, study2_f):
         "asOf": str(risk["date"].max()) if len(risk) else None,
         "forecast": clean_records(forecast),
         "risk": compact_risk(risk),
-        "calibration": build_calibration(risk, fi["thresholds"]),
+        "calibration": build_calibration(risk, fi["thresholds"], study2_f),
         "featureImportance": fi,
         "hourDowHeatmap": build_hour_dow_heatmap(era3_df),
         "monthSeasonality": build_month_seasonality(era3_df),

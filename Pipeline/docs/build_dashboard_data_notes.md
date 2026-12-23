@@ -114,3 +114,4 @@ The Era 1 table and the RES-share findings in `models.json` read the corrected C
 
 None open.
 
+**Violation bar (changed 2026-12-23):** the Models tab compares the violation model with `carried_forward_rule`, the best rule without a model that `shape_audit.py` found, instead of distance from 50 Hz. It carries the current frequency forward by its usual change over the next four slots. On the live log to that date it scores 0.355 against 0.302 for the old rule and 0.368 for the model.

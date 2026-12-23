@@ -27,10 +27,14 @@ where it has any, penalty 1 throughout. As live, the ridge is trained on days
 with every input present, and a day missing one keeps the LightGBM's forecast.
 p-values are Holm-adjusted over all areas.
 
+--rolling retrains both models every 28 days on everything known (paper_eval.py
+part 3), then compares the ranges built on each forecast's errors (part 4).
+
 Usage:
     python ML/Study1/blend_eval.py          # about 30 seconds
     python ML/Study1/blend_eval.py --areas  # about 40 seconds; --write also refreshes
                                             # area_results.json, which the dashboard shows
+    python ML/Study1/blend_eval.py --rolling  # about 1 minute
 """
 
 import sys
@@ -118,6 +122,60 @@ def main():
     for k in (LIVE, "blend + correction"):
         j = pd.concat([pd.Series(ape(a, arms[k]), index=target.values, name="ours"), gi.rename("nldc")], axis=1, join="inner").dropna()
         print(f"Against Grid-India, {len(j)} days: {k} {j.ours.mean():.2f}%, Grid-India {j.nldc.mean():.2f}%, ours closer on {(j.ours < j.nldc).mean():.0%}")
+
+
+def refit(j, f0, y, step=28):
+    """Forecast changes for made days f0 to f0 + step: LightGBM, and its average with the ridge."""
+    known = (j["tdate"] < f0) & np.isfinite(y)
+    test = (j["made"] >= f0) & (j["made"] < f0 + pd.Timedelta(days=step)) & j["have"]
+    if not test.any():
+        return None
+    val = known & (j["tdate"] >= f0 - pd.Timedelta(days=365))
+    par = {**LGB, "n_jobs": 2}
+    m = lgb.LGBMRegressor(n_estimators=2000, **par).fit(
+        j["Xa"][known & ~val], y[known & ~val], eval_set=[(j["Xa"][val], y[val])], callbacks=[lgb.early_stopping(50, verbose=False)])
+    m = lgb.LGBMRegressor(n_estimators=max(m.best_iteration_, 50), **par).fit(j["Xa"][known], y[known])
+    tree = m.predict(j["Xf"][test])
+    rows = known & j["full_a"]
+    sc = StandardScaler().fit(j["A"][rows])
+    line = Ridge(alpha=RIDGE_ALPHA).fit(sc.transform(j["A"][rows]), y[rows]).predict(sc.transform(j["B"][test].fillna(0)))
+    return np.flatnonzero(test), tree, np.where(j["full_b"][test], (tree + line) / 2, tree)
+
+
+def rolling():
+    from joblib import Parallel, delayed
+    from paper_eval import part4
+    daily, feat, base, actual_wx, fc_wx, factors = load()
+    Xa = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
+    Xf = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS)
+    have = Xf[MODEL_FEATURES].notna().all(axis=1).values
+    Xa, Xf = Xa[base + MODEL_FEATURES], Xf[base + MODEL_FEATURES]
+    today, actual, dow = feat[f"{TARGET}_today"].values, feat[TARGET].values, feat.date.dt.dayofweek.values
+    last_week = (feat.target_date - pd.Timedelta(days=7)).map(daily.set_index("date")[TARGET]).values
+    j = {"made": feat.date.values, "tdate": feat.target_date.values, "Xa": Xa, "Xf": Xf, "have": have}
+    j["A"], j["B"] = (pd.DataFrame(weekday_lags(X, dow, today, last_week)) for X in (Xa, Xf))
+    j["full_a"], j["full_b"] = (X.notna().all(axis=1).values & np.isfinite(last_week) for X in (Xa, Xf))
+    starts = pd.date_range("2024-01-01", feat["date"].max() + pd.Timedelta(days=1), freq="28D")
+    done = [r for r in Parallel(n_jobs=4)(delayed(refit)(j, f0, actual - today) for f0 in starts) if r]
+    y, fin = actual - today, np.isfinite(actual - today)
+    tr = (feat.date <= "2022-12-31").values & fin
+    va = ((feat.date > "2022-12-31") & (feat.date <= "2023-12-31")).values & fin
+    best = lgb.LGBMRegressor(n_estimators=1000, **LGB).fit(
+        Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)]).best_iteration_
+    errors = {}
+    for k, name in ((1, "LightGBM"), (2, "blend")):
+        p = np.full(len(feat), np.nan)
+        for r in done:
+            p[r[0]] = (r[k] + today[r[0]]) * factors[r[0]]
+        ro = pd.DataFrame({"made": feat["date"], "target": feat["target_date"], "actual": actual, "p": p}).dropna()
+        ro = ro.sort_values("target").reset_index(drop=True)
+        ro["pred"] = weekday_bias(ro.made.values, ro.target.values, ro.p.values, ro.actual.values,
+                                  k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+        errors[name] = ape(ro.actual, ro.pred)
+        print(f"\n=== {name} + correction, retrained every 28 days: {len(ro)} forecasts, MAPE {errors[name].mean():.2f}%")
+        part4({"ro": ro, "va": va, "tr": tr, "actual": actual, "today": today, "Xa": Xa, "factors": factors, "best_iter": best})
+    _, dm, pv = dm_test(errors["blend"].values, errors["LightGBM"].values)
+    print(f"\nblend against LightGBM: DM {dm:+.2f} (p {pv:.2g})")
 
 
 def one_area(name, kind, series, col, wx):
@@ -210,4 +268,4 @@ def areas():
 
 
 if __name__ == "__main__":
-    areas() if "--areas" in sys.argv else main()
+    (areas if "--areas" in sys.argv else rolling if "--rolling" in sys.argv else main)()

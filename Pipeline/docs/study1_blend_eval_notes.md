@@ -52,3 +52,19 @@ It significantly beats repeating the latest day in all 5 regions, all 22 states 
 
 - Several arms were compared on the same test days. The blend uses equal weights set without tuning, and its p-value is far below what that could explain, but the live log is the real test.
 - **Live since 2026-12-24** as `national-v2`, `regional-v2` and `states-v2`. As live, a day missing any input the ridge needs keeps the LightGBM's forecast. `--areas --write` refreshes `ML/Study1/area_results.json`, which the dashboard shows.
+
+## Ranges with the averaged forecast (`--rolling`, under 1 minute)
+
+Both models retrained every 28 days on everything known, 1,063 forecasts from 2024: 1.81% for the LightGBM, 1.69% for the average (DM -5.52, p 4e-08). The 80% ranges below are built on each forecast's own past errors and scored on 716 days from 2025, as in `paper_eval.py` part 4.
+
+| Method, on the averaged forecast | Coverage | Apr-Jun | Jul-Sep | Oct-Nov | Dec-Mar | Width | Interval score | p against rolling |
+|---|---|---|---|---|---|---|---|---|
+| Fixed (LightGBM's 2023 errors) | 81.0% | 76% | 79% | 80% | 87% | 5.60% | 7.75% | 0.36 |
+| Rolling, last 180 | 79.3% | 73% | 80% | 81% | 83% | 5.30% | 7.80% | |
+| **Seasonal (live)** | **79.6%** | **82%** | 77% | 79% | 81% | 5.40% | 7.74% | 0.42 |
+| Adaptive conformal (gamma 0.01) | 80.0% | 78% | 82% | 81% | 80% | 5.45% | 7.81% | 0.95 |
+| Seasonal and adaptive | 80.2% | 83% | 77% | 80% | 81% | 5.45% | 7.80% | 0.96 |
+
+The live method still covers close to 80%, now with a narrower range (5.40% against 5.70% with the LightGBM alone) and a better interval score (7.74% against 8.31%). Rolling still covers too few April to June days. No method has a significantly better score than rolling, and adaptive conformal ranges are not better than ours. Nothing changed live.
+
+Until the averaged model has about a year of its own logged errors, the live range also draws on errors from the older model, which are a little larger, so it may be slightly too wide.
