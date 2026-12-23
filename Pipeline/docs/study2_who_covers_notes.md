@@ -41,7 +41,7 @@ The usual method abroad compares one hour with the next (Hawkes 2010; Siler-Evan
 - **Checks.** Coal's fall between weeks holds with each month's own trend removed (-0.20, -0.30 to -0.07), in June to August alone (-0.23, -0.43 to -0.05) and without December (-0.34, -0.47 to -0.16).
 - **Weaker part.** That weeks changed more than days is not certain once the trend is removed (-0.14, -0.27 to +0.01) or in June to August (-0.14, -0.37 to +0.10).
 
-**How to say it:** coal covers less of long stretches of high need; its reply from day to day shows no clear change. The 0.79 to 0.61 figure mixes the two. An earlier version of the README gave only that figure. Why this happened is not known: possible reasons are more water, plants already near full output, or gas bought ahead for hot weeks.
+**How to say it:** coal covers less of long stretches of high need; its reply from day to day shows no clear change. The 0.79 to 0.61 figure mixes the two. An earlier version of the README gave only that figure. Where the fall happened is in `study2_coal_return_notes.md`: units that were out stopped coming back.
 
 ## After low frequency
 
