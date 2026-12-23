@@ -42,7 +42,7 @@ Every arm is worse than the live model, and each of its two additions (weather, 
 | ACI (gamma 0.01) | 80.0% | 75% | 79% | 84% | 83% | 9.1 pt | 6.05% | 8.55% | +0.64 (0.52) |
 | Seasonal + ACI | 80.3% | 83% | 77% | 82% | 80% | 9.7 pt | 5.97% | 8.54% | +0.30 (0.76) |
 
-No method has a significantly better interval score than the live one. The live (rolling) range under-covers April to June (72% for an 80% range), the season when the grid is most stressed; the seasonal method brings that to 84% at almost the same width. That is a real but modest finding, not a new method that wins.
+No method has a significantly better interval score than the live one. The live (rolling) range under-covers April to June (72% for an 80% range), the season when the grid is most stressed; the seasonal method brings that to 84% at almost the same width. That is a real but modest finding, not a new method that wins. The national live range switched to the seasonal method on 2026-12-23 (see `study1_predict_notes.md`).
 
 ## Data issue found along the way
 

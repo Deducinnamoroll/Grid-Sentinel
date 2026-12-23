@@ -38,6 +38,16 @@ Rows logged before ranges existed get theirs filled the same way (fill_ranges):
 the forecast itself is untouched and only errors known on its made day count,
 so the range is the one the live run would have given.
 
+Seasonal range (2026-12-23): the national range uses only past errors whose
+target day fell within 45 days of the same time of year as the day forecast,
+when at least 60 such errors are known; otherwise the last 180 as above. In
+ML/Study1/paper_eval.py part 4 (716 days from 2025) the rolling range covered
+72% of April to June days, the seasonal one 84%, at almost the same average
+width (5.88% against 5.77%) and overall coverage nearer 80% (80.0% against
+78.4%); the interval score difference is not significant. The live log starts
+in July 2026, so it falls back to the rolling range until it holds about a
+year of errors. Regional and state ranges stay rolling (not tested seasonally).
+
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:
   - Each run appends a new forecast row for the latest date currently in
@@ -99,6 +109,8 @@ RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
 RANGE_MIN_ERRORS = 60
 RANGE_DEFAULT = 0.040  # ML/Study1/backtest.py, validation year 2023
+SEASON_DAYS = 45        # seasonal range: errors within this many days of the same day of the year
+SEASON_MIN_ERRORS = 60  # ...and at least this many of them, else the rolling range
 # Regional and state forecasts: no range until an area has 30 scored errors of
 # its own (their errors differ too much from area to area for one default).
 AREA_RANGE_MIN_ERRORS = 30
@@ -139,7 +151,7 @@ def weather_for(states=None):
 
 
 def fill_ranges(log: pd.DataFrame, group=None, default=RANGE_DEFAULT,
-                min_errors=RANGE_MIN_ERRORS) -> pd.DataFrame:
+                min_errors=RANGE_MIN_ERRORS, seasonal=False) -> pd.DataFrame:
     """Fill lower_mw/upper_mw on rows that have none (rows from before ranges
     were added on 2026-12-23), each from the errors known on its made day.
     `group` (for example "region") keeps each area's errors to itself."""
@@ -149,19 +161,28 @@ def fill_ranges(log: pd.DataFrame, group=None, default=RANGE_DEFAULT,
     parts = [log] if group is None else [g for _, g in log.groupby(group)]
     for part in parts:
         for i in part.index[part["lower_mw"].isna() & part["predicted_mw"].notna()]:
-            k = range_halfwidth(part, pd.Timestamp(part.at[i, "prediction_made_date"]), default, min_errors)
+            target = pd.Timestamp(part.at[i, "target_date"]) if seasonal else None
+            k = range_halfwidth(part, pd.Timestamp(part.at[i, "prediction_made_date"]), default, min_errors, target)
             log.at[i, "lower_mw"] = part.at[i, "predicted_mw"] * (1 - k)
             log.at[i, "upper_mw"] = part.at[i, "predicted_mw"] * (1 + k)
     return log
 
 
-def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS) -> float:
+def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS,
+                    target_date=None) -> float:
     """80th percentile of the last RANGE_WINDOW resolved absolute percentage
     errors whose actual was known by `made_date`; `default` (NaN for no
-    range) when fewer than `min_errors` are known."""
+    range) when fewer than `min_errors` are known. With `target_date`, the
+    seasonal range: only known errors within SEASON_DAYS of its day of the
+    year, if there are at least SEASON_MIN_ERRORS of them."""
     if log.empty or "residual_mw" not in log:
         return default
     done = log[log["residual_mw"].notna() & (pd.to_datetime(log["target_date"]) <= made_date)]
+    if target_date is not None:
+        dd = (pd.to_datetime(done["target_date"]).dt.dayofyear - pd.Timestamp(target_date).dayofyear).abs()
+        near = done[np.minimum(dd, 365 - dd) <= SEASON_DAYS]
+        if len(near) >= SEASON_MIN_ERRORS:
+            return float(np.quantile((near["residual_mw"] / near["predicted_mw"]).abs(), RANGE_LEVEL))
     done = done.sort_values("target_date").tail(RANGE_WINDOW)
     if len(done) < min_errors:
         return default
@@ -307,7 +328,7 @@ def main():
     log = _backfill_actuals(log, df)
     for made_date in made_dates:
         forecast, today, target = train_and_predict(df[df["date"] <= made_date].reset_index(drop=True))
-        k = range_halfwidth(log, today)
+        k = range_halfwidth(log, today, target_date=target)
         print(f"Prediction made on data through {today.date()}")
         print(f"Forecast for {target.date()}: {forecast:,.1f} MW (80% range +/-{k:.1%})")
 
@@ -329,7 +350,7 @@ def main():
     # A backfilled forecast's target day is usually already in the data, so fill its actual now.
     log = _backfill_actuals(log, df)
     log = log.sort_values("target_date").reset_index(drop=True)
-    log = fill_ranges(log)
+    log = fill_ranges(log, seasonal=True)
     # Rows appended to an empty log are plain Timestamps in an object column,
     # which to_csv writes as "YYYY-MM-DD 00:00:00". Always write bare dates.
     for c in ("prediction_made_date", "target_date"):
