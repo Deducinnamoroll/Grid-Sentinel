@@ -23,6 +23,7 @@ Each parser is run on one real NLDC report from every era in which the report la
 | `tests/test_shape_audit.py` (6 tests) | none, made-up frequency and the real daily file | the violation model's hour-shape inputs and the ridge half of the demand forecast do not change when later data does; the weekday correction counts only its own version; a missing day falls back to the LightGBM. Added 2026-12-23 |
 | `tests/test_heat_response.py` (1 test) | none, made-up days | a planted temperature effect is recovered and a shock week is dropped. Added 2026-12-23 |
 | `tests/test_storage_demand.py` (2 tests) | none, made-up days | the peak without storage charging, and its time, are found; short days are dropped. Added 2026-12-23 |
+| `tests/test_europe_frequency.py` (3 tests) | none, made-up seconds | the four values kept per quarter-hour, gaps and faults left missing, and every weekday sampled equally. Added 2026-12-23 |
 | `tests/test_hour_boundary.py` (3 tests) | none, made-up frequency | the hourly jump measure recovers a planted jump and skips gaps. Added 2026-12-23 |
 
 Reports: 01.01.19, 15.06.20, 15.06.21, 15.06.22 (PDF, including run-together text), 01.06.23 (first XLS layout), 16.01.25, 13.02.26 (max OD as "OD/ UD"), 05.08.26 (relabelled shortage row), 29.09.26 (MOP_E1 sheet, blank rows in section C), 09.11.26 (current). The three 2026 layout changes are the ones that broke parsers silently; see `parse_psp_pdf_xls_notes.md` and `parse_psp_states_notes.md`.
