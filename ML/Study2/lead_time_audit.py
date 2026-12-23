@@ -107,6 +107,8 @@ def main():
     for name, ev, own in [("violation", events["violation"], False), ("ramp", events["ramp"], False),
                           ("ramp", events["ramp"], True)]:
         cols, params = f.model_spec("violation_lead" if name == "violation" else "ramp_lead")
+        if name == "violation":
+            cols = f.VIOLATION_V1_COLS  # the inputs these results describe; shape_audit.py has the later ones
         if own:
             cols = cols + ["rule"]
         print(f"\n{name.upper()}{' + SLOT' if own else ''}  event in slot t+k; 2026, quarterly retrain")

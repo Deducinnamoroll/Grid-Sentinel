@@ -40,6 +40,15 @@ const RISK = {
   delta_yday_next1: 'yesterday, next 15 min change', delta_yday_next2: 'yesterday, change 30 min on',
   delta_yday_next3: 'yesterday, change 45 min on', delta_yday_next4: 'yesterday, change 60 min on',
   delta_yday_next_max: "yesterday's largest next-hour change",
+  shape_gap: 'gap from usual frequency',
+}
+// The usual shape of the coming slots (add_shape_features): name + slots ahead.
+const SHAPE = { carried: 'expected frequency', mean: 'usual frequency', hi: 'often high', lo: 'often low',
+  hist7_: 'violations last 7 days', hist28_: 'violations last 28 days' }
+function riskLabel(f) {
+  if (RISK[f]) return RISK[f]
+  const m = f.match(/^(carried|mean|hi|lo|hist7_|hist28_)(\d)$/)
+  return m ? `${SHAPE[m[1]]}, ${m[2] * 15} min on` : f
 }
 const named = (rows, label) => rows.map((d) => ({ ...d, feature: label(d.feature) }))
 
@@ -71,13 +80,13 @@ export default function FeatureImportance({ featureImportance }) {
   if (!featureImportance) return null
   return (
     <div className="grid gap-4 sm:grid-cols-3">
-      <ImportanceBar title="Demand forecast" data={named(featureImportance.study1Demand, demandLabel)} color="#a78bfa" />
+      <ImportanceBar title="Demand forecast (LightGBM half)" data={named(featureImportance.study1Demand, demandLabel)} color="#a78bfa" />
       <ImportanceBar
         title="Violation classifier"
-        data={named(featureImportance.study2Violation, (f) => RISK[f] || f)}
+        data={named(featureImportance.study2Violation, riskLabel)}
         color="#fb7185"
       />
-      <ImportanceBar title="Ramp-shock classifier" data={named(featureImportance.study2Ramp, (f) => RISK[f] || f)} color="#38bdf8" />
+      <ImportanceBar title="Ramp-shock classifier" data={named(featureImportance.study2Ramp, riskLabel)} color="#38bdf8" />
     </div>
   )
 }

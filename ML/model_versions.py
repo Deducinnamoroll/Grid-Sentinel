@@ -18,10 +18,10 @@ label (git tag -a national-v2 -m "..."). The daily retrain is not a new version.
 import pandas as pd
 
 MODEL_VERSIONS = {
-    "national": "national-v1",
+    "national": "national-v2",
     "regional": "regional-v1",
     "states": "states-v1",
-    "risk": "risk-v1",
+    "risk": "risk-v2",
 }
 
 

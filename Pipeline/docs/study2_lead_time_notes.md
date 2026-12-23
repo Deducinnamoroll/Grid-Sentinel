@@ -12,6 +12,8 @@ Both original risk models lost to a one-line rule, and both were rebuilt with th
 
 They do on the question they are asked live ("will it happen in the next hour?"), also when nothing is wrong yet. Ramps can be ranked almost as well two hours ahead as 15 minutes ahead, because they follow the clock. Frequency excursions cannot: skill falls by more than half between 15 and 30 minutes, and up to 45 minutes the model is not clearly better than the rule at naming the exact slot.
 
+**Update, same day:** the inputs used here (`risk-v1`) leave out the shape of the hour. With it, naming the exact slot 30 minutes ahead scores 0.283 instead of 0.143 (`study2_shape_audit_notes.md`), so the fall described here is partly a missing input.
+
 The rules: for violations, distance of frequency from 50 Hz now; for ramps, how often the same clock slot had a ramp on the previous 7 days. All intervals are 95% day-block bootstrap intervals for model minus rule, in PR-AUC.
 
 ## Live target: any event in the next hour

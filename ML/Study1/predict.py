@@ -60,6 +60,16 @@ ML/Study1/paper_eval.py part 8: 1.88% -> 1.80% on the fixed split (DM p 1e-7),
 model's own forecast before this correction, logged as model_mw, so
 corrections do not stack. Regional and most state forecasts get the same correction (predict_regional.py, predict_states.py).
 
+Blend (added 2026-12-23, national-v2): the national forecast is the plain
+average of the LightGBM and a ridge regression in which today's peak and last
+week's count differently for each weekday (weekday_lags in features.py, after
+Clements, Hurn and Li 2016), both trained on the same rows and inputs.
+ML/Study1/blend_eval.py: 1.82% -> 1.70% on the fixed split (DM p 4e-8), 1.81%
+-> 1.70% walk-forward (p 2e-7). The weekday correction then uses only errors of
+this version, since the blend's bias is about half the LightGBM's; it starts
+once four forecasts for a weekday are scored, about a month in. Without it the
+blend scored 1.71%.
+
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:
   - Each run appends a new forecast row for the latest date currently in
@@ -94,14 +104,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import lightgbm as lgb
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import StandardScaler
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from features import build_feature_table, make_ahead_target, HolidayCorrection, NATIONAL_WINDOWS, TARGET  # noqa: E402
+from features import (build_feature_table, make_ahead_target, HolidayCorrection, NATIONAL_WINDOWS,  # noqa: E402
+                      TARGET, weekday_lags)
 from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
-from model_versions import stamp  # noqa: E402
+from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
 NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 
@@ -122,6 +135,8 @@ WEATHER_FORECAST_CSV = REPO_ROOT / "Dataset" / "weather_forecast_d1.csv"
 WEEKDAY_K = 26        # weekday bias: same-weekday forecasts averaged
 WEEKDAY_SHRINK = 0.5  # ...and the share of their mean error removed
 WEEKDAY_MIN = 4
+
+RIDGE_ALPHA = 1.0  # chosen on 2023 in blend_eval.py
 
 RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
@@ -207,13 +222,18 @@ def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_err
     return float(np.quantile((done["residual_mw"] / done["predicted_mw"]).abs(), RANGE_LEVEL))
 
 
-def weekday_correction(log: pd.DataFrame, made_date, target_date) -> float:
+def weekday_correction(log: pd.DataFrame, made_date, target_date, version=None) -> float:
     """Divide the model's forecast by this: 1 + WEEKDAY_SHRINK times the mean
     signed error ((forecast - actual) / actual) of the model's last WEEKDAY_K
     forecasts for the target's weekday whose actual was known by `made_date`.
     Measured on model_mw (the forecast before this correction) where logged,
     else predicted_mw (rows from before 2026-12-23, which had none). 1.0 with
-    fewer than WEEKDAY_MIN such forecasts."""
+    fewer than WEEKDAY_MIN such forecasts. With `version`, only rows that model
+    version made count: another version has a different bias."""
+    if version is not None:
+        if "model_version" not in log:
+            return 1.0
+        log = log[log["model_version"] == version]
     if log.empty or "actual_mw" not in log:
         return 1.0
     t = pd.to_datetime(log["target_date"])
@@ -248,6 +268,21 @@ def _backfill_actuals(log: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
             log.at[idx, "actual_mw"] = actual
             log.at[idx, "residual_mw"] = actual - log.at[idx, "predicted_mw"]
     return log
+
+
+def _ridge_delta(train_rows, predict_row, feature_cols, df, col) -> float:
+    """The ridge half of the national blend: predicted change from today's peak."""
+    by = df.set_index("date")[col]
+
+    def inputs(rows):
+        last_week = (rows["target_date"] - pd.Timedelta(days=7)).map(by).values
+        return weekday_lags(rows[feature_cols], rows["date"].dt.dayofweek.values, rows[f"{col}_today"].values, last_week)
+
+    rows = train_rows[train_rows[f"{col}_today"].notna()]
+    X, y = inputs(rows), rows[col] - rows[f"{col}_today"]
+    scaler = StandardScaler().fit(X)
+    ridge = Ridge(alpha=RIDGE_ALPHA).fit(scaler.transform(X), y)
+    return float(ridge.predict(scaler.transform(inputs(predict_row)))[0])
 
 
 def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"):
@@ -306,6 +341,8 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
     )
 
     pred_delta = model.predict(predict_row[feature_cols])[0]
+    if target_col == NATIONAL_TARGET:
+        pred_delta = (pred_delta + _ridge_delta(train_rows, predict_row, feature_cols, df, TARGET)) / 2
     forecast = pred_delta + predict_row[f"{TARGET}_today"].values[0]
 
     today = pd.Timestamp(predict_row["date"].values[0])
@@ -366,7 +403,7 @@ def main():
     log = _backfill_actuals(log, df)
     for made_date in made_dates:
         model_fc, today, target = train_and_predict(df[df["date"] <= made_date].reset_index(drop=True))
-        c = weekday_correction(log, today, target)
+        c = weekday_correction(log, today, target, version=MODEL_VERSIONS["national"])
         forecast = model_fc / c
         if c != 1.0:
             print(f"Weekday correction /{c:.4f} ({target.day_name()}); model alone said {model_fc:,.1f} MW")

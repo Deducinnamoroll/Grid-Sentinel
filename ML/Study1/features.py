@@ -1,5 +1,6 @@
 """ML/Study1/features.py — shared feature engineering, reused by notebooks + predict.py"""
 
+import numpy as np
 import pandas as pd
 
 TARGET = "max_demand_met_total_mw"
@@ -241,6 +242,18 @@ def make_next_day_target(df: pd.DataFrame, col: str = TARGET) -> pd.DataFrame:
     df[f"{col}_today"] = df[col]
     df[col] = df[col].shift(-1)
     return df
+
+
+def weekday_lags(X, dow, today, last_week):
+    """X plus a level and two lag slopes for each weekday, for a linear model
+    (after Clements, Hurn and Li 2016): today's peak and last week's same-day
+    peak each count differently by weekday. `dow` is the made day's weekday.
+    Missing inputs become 0. Used by predict.py and blend_eval.py."""
+    Z = X.fillna(0).copy()
+    for k in range(7):
+        Z[f"d{k}"] = (dow == k) * 1.0
+        Z[f"d{k}_today"], Z[f"d{k}_week"] = (dow == k) * today, (dow == k) * np.nan_to_num(last_week)
+    return Z
 
 
 def make_ahead_target(df: pd.DataFrame, horizon: int = 2, col: str = TARGET,

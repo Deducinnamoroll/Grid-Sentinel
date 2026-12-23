@@ -119,3 +119,7 @@ Backtest over 2026-07-09 to 2026-11-11 (126 target days, the live code path, one
 Monthly mean predicted vs observed, violation: Sep 6.2% vs 9.1% (raw 4.3%), Oct 8.2% vs 9.1% (raw 3.9%). AUC and AP rise slightly because each day gets its own calibration, which improves the ranking across days.
 
 `study2_risk.csv` was rebuilt over its whole period with the calibrated code (`python ML/Study2/predict.py --from 2026-07-09` on an emptied log) so the dashboard's calibration chart does not mix raw and calibrated rows. The dashboard's flagging thresholds (best F1 on the 2025-H2 validation model) are mapped through that model's own Platt curve, so they sit on the same scale as the log.
+
+## Shape of the hour, `risk-v2` (added 2026-12-23)
+
+The violation model now also gets the usual shape of the coming slots (`features.add_shape_features`; evidence in `study2_shape_audit_notes.md`). On the live path (a fresh model for every fifth day of 2026, 71 days, scored on that day) PR-AUC went from 0.282 to 0.346 (difference 0.004 to 0.112, resampling days) and the Brier score from 0.0344 to 0.0329, with the average stated risk unchanged at 4%. The ramp-shock scores are identical. The log was not rebuilt this time: earlier rows stay as they were given, so the two versions can be compared on their own days.

@@ -183,3 +183,11 @@ The log gained a column, `model_mw`: the forecast before the correction. The bia
 **Regions and states (added 2026-12-23):** `weather_for(states)` builds the same features from just that area's states, energy-weighted as before: each region from its member states, each of the 22 states with a weather point from its own. Areas without a point (the small north-eastern states, for example) forecast without weather. In the backtest (part 4 of `backtest.py`) weather cut the error in all five regions (the north's from 4.06% to 3.39%) and in 19 of 22 states (median 4.72% to 4.30%); it was used for all 22 rather than dropping the three that got worse (Jharkhand, Kerala, Madhya Pradesh), since picking states on the test set would flatter the result.
 
 **Range:** the conformal range uses the log's own last 180 errors, which until about June 2027 are mostly from the model without weather. The range will be a little wider than needed (the backtest suggests ±2.9% with weather against ±4.1% without) and narrows by itself as weather-model errors replace them.
+
+## Blend, `national-v2` (added 2026-12-23)
+
+The national forecast is now the plain average of two models trained on the same rows: the LightGBM above, and a ridge regression in which today's peak and last week's count differently for each weekday (`features.weekday_lags`, after Clements, Hurn and Li 2016). In the backtest the error went from 1.82% to 1.70%, and walk-forward from 1.81% to 1.70%; tables and cautions are in `study1_blend_eval_notes.md`.
+
+- **Weekday correction:** it now counts only errors made by the same version, since the blend's weekday bias is about half the LightGBM's. It has nothing to work with until four forecasts for a weekday are scored, about a month. Without it the blend scored 1.71%, so little is lost.
+- **Range:** still from all logged errors, so it will be slightly too wide until enough of the blend's own errors replace the older ones.
+- **Regions and states** keep their own models and labels.

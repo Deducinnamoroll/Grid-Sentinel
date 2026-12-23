@@ -228,6 +228,52 @@ def add_ramp_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+SHAPE_AHEAD = (1, 2, 3, 4, 8)  # slots ahead described; as tested in shape_audit.py
+
+
+def _slot_history(series: pd.Series, stat, days: int) -> pd.Series:
+    """Mean of stat(series) in each clock slot over the `days` days before each
+    day, indexed by (day, slot). The day itself is never included."""
+    x = pd.DataFrame({"v": series.values, "day": series.index.normalize(),
+                      "slot": series.index.hour * 4 + series.index.minute // 15})
+    w = x.drop_duplicates(["day", "slot"]).pivot(index="day", columns="slot", values="v")
+    w = w.reindex(pd.date_range(w.index.min(), w.index.max() + pd.Timedelta(days=1)))
+    w = stat(w).where(w.notna()).astype(float)
+    return w.shift(1).rolling(days, min_periods=max(3, days // 3)).mean().stack()
+
+
+def _slots_ahead(hist: pd.Series, index: pd.DatetimeIndex, k: int) -> np.ndarray:
+    """The slot history that applies k slots after each time in index."""
+    t = index + pd.Timedelta(minutes=SLOT_MINUTES * k)
+    return hist.reindex(pd.MultiIndex.from_arrays([t.normalize(), t.hour * 4 + t.minute // 15])).values
+
+
+def add_shape_features(df: pd.DataFrame) -> pd.DataFrame:
+    """The usual shape of the hour, for the violation model (added 2026-12-23,
+    from ML/Study2/shape_audit.py; see study2_shape_audit_notes.md).
+
+    India's frequency jumps on the hour (hour_boundary.py), and the model knew
+    the hour but not the minute. For each slot in SHAPE_AHEAD: its mean
+    frequency over the last 28 days, the share of those days above 50.1 or
+    below 49.85 Hz, the current frequency carried forward by the usual change
+    between the two slots, and the share of the last 7 and 28 days it was in
+    violation. Averages use only days before the described slot's own day."""
+    df = df.sort_values("datetime").reset_index(drop=True)
+    fq = df.set_index("datetime")["freq_hz"]
+    bad = lambda w: (w < FREQ_LOW) | (w > FREQ_HIGH)  # noqa: E731
+    mean = _slot_history(fq, lambda w: w, 28)
+    hi, lo = _slot_history(fq, lambda w: w > 50.1, 28), _slot_history(fq, lambda w: w < 49.85, 28)
+    v7, v28 = _slot_history(fq, bad, 7), _slot_history(fq, bad, 28)
+    now = _slots_ahead(mean, fq.index, 0)
+    new = {"minute": fq.index.minute, "shape_gap": fq.values - now}
+    for k in SHAPE_AHEAD:
+        m = _slots_ahead(mean, fq.index, k)
+        new[f"carried{k}"], new[f"mean{k}"] = fq.values + m - now, m
+        new[f"hi{k}"], new[f"lo{k}"] = _slots_ahead(hi, fq.index, k), _slots_ahead(lo, fq.index, k)
+        new[f"hist7_{k}"], new[f"hist28_{k}"] = _slots_ahead(v7, fq.index, k), _slots_ahead(v28, fq.index, k)
+    return df.assign(**new)
+
+
 def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["hour"] = df["datetime"].dt.hour
@@ -301,6 +347,7 @@ def build_feature_table(scada_df: pd.DataFrame, study1_residual: pd.DataFrame = 
     df = add_slot_lag_features(df)
     df = add_violation_features(df)
     df = add_ramp_features(df)
+    df = add_shape_features(df)
     df = add_time_features(df)
 
     if study1_residual is None:
@@ -358,12 +405,17 @@ FEATURE_COLS = [
 # ramp-shock model has its own inputs since the same day (RAMP_FEATURE_COLS) and
 # keeps DEFAULT_PARAMS, which scored as well there (PR-AUC 0.853 against 0.857
 # regularised) and never stopped below 54 trees.
-VIOLATION_FEATURE_COLS = FEATURE_COLS + [
+VIOLATION_V1_COLS = FEATURE_COLS + [  # risk-v1; the audits up to 2026-12-23 used these
     "freq_now", "absdev", "dist_band",
     "viol_lead_d1", "viol_lead_d2", "viol_lead_d7", "same_slot_7d",
     "freq_roll4_min", "freq_roll4_max",
     "viol_now", "viol_4", "viol_24h",
 ]
+# risk-v2 (2026-12-23) adds the shape of the hour: PR-AUC 0.333 -> 0.371 in
+# shape_audit.py's 2026 walk-forward (difference +0.019 to +0.052).
+SHAPE_COLS = ["minute", "shape_gap"] + [f"{c}{k}" for k in SHAPE_AHEAD for c in ("carried", "mean", "hi", "lo")]
+HISTORY_COLS = [f"{c}_{k}" for k in SHAPE_AHEAD for c in ("hist7", "hist28")]
+VIOLATION_FEATURE_COLS = VIOLATION_V1_COLS + SHAPE_COLS + HISTORY_COLS
 RAMP_FEATURE_COLS = FEATURE_COLS + [
     "minute", "slot", "demand_now", "ramp_now", "ramps_24h",
     "ramp_lead_d1", "ramp_lead_d2", "ramp_lead_d7", "ramp_same_slot_7d",
