@@ -77,7 +77,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from features import build_feature_table, make_ahead_target, HolidayCorrection, TARGET  # noqa: E402
-from weather import WEATHER_FEATURES, national_weather, weather_features  # noqa: E402
+from weather import AREA_VARS, NATIONAL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 
 NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 
@@ -99,19 +99,22 @@ RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
 RANGE_MIN_ERRORS = 60
 RANGE_DEFAULT = 0.040  # ML/Study1/backtest.py, validation year 2023
+# Regional and state forecasts: no range until an area has 30 scored errors of
+# its own (their errors differ too much from area to area for one default).
+AREA_RANGE_MIN_ERRORS = 30
 
 _WEATHER = None
 
 
-def load_weather():
-    """(observed, day-ahead forecast) national weather, or None if unavailable.
-    Built once per run: national_weather() takes several seconds."""
+def _raw_weather():
+    """(observed, day-ahead forecast) per-state weather, read once per run, or
+    None if either file is missing."""
     global _WEATHER
     if _WEATHER is None:
         try:
-            actual = national_weather(pd.read_csv(WEATHER_ACTUAL_CSV, parse_dates=["date"]))
-            fc = national_weather(pd.read_csv(WEATHER_FORECAST_CSV, parse_dates=["target_date"])
-                                  .rename(columns={"target_date": "date"}))
+            actual = pd.read_csv(WEATHER_ACTUAL_CSV, parse_dates=["date"])
+            fc = (pd.read_csv(WEATHER_FORECAST_CSV, parse_dates=["target_date"])
+                  .rename(columns={"target_date": "date"}))
             _WEATHER = (actual, fc)
         except FileNotFoundError as exc:
             print(f"No weather data ({exc.filename}); forecasting without weather.")
@@ -119,29 +122,51 @@ def load_weather():
     return _WEATHER or None
 
 
-def fill_ranges(log: pd.DataFrame) -> pd.DataFrame:
+def weather_for(states=None):
+    """Weather for one forecast: (observed, day-ahead forecast, variables) for
+    the given states (raw names as in weather_daily.csv), or national weather
+    if states is None. None if there is no weather data or no state matches."""
+    raw = _raw_weather()
+    if raw is None:
+        return None
+    actual, fc = raw
+    if states is None:
+        return national_weather(actual), national_weather(fc), NATIONAL_VARS
+    a, f = area_weather(actual, states), area_weather(fc, states)
+    if a.empty:
+        return None
+    return a, f, AREA_VARS
+
+
+def fill_ranges(log: pd.DataFrame, group=None, default=RANGE_DEFAULT,
+                min_errors=RANGE_MIN_ERRORS) -> pd.DataFrame:
     """Fill lower_mw/upper_mw on rows that have none (rows from before ranges
-    were added on 2026-12-23), each from the errors known on its made day."""
+    were added on 2026-12-23), each from the errors known on its made day.
+    `group` (for example "region") keeps each area's errors to itself."""
     for c in ("lower_mw", "upper_mw"):
         if c not in log:
             log[c] = np.nan
-    for i in log.index[log["lower_mw"].isna() & log["predicted_mw"].notna()]:
-        k = range_halfwidth(log, pd.Timestamp(log.at[i, "prediction_made_date"]))
-        log.at[i, "lower_mw"] = log.at[i, "predicted_mw"] * (1 - k)
-        log.at[i, "upper_mw"] = log.at[i, "predicted_mw"] * (1 + k)
+    parts = [log] if group is None else [g for _, g in log.groupby(group)]
+    for part in parts:
+        for i in part.index[part["lower_mw"].isna() & part["predicted_mw"].notna()]:
+            k = range_halfwidth(part, pd.Timestamp(part.at[i, "prediction_made_date"]), default, min_errors)
+            log.at[i, "lower_mw"] = part.at[i, "predicted_mw"] * (1 - k)
+            log.at[i, "upper_mw"] = part.at[i, "predicted_mw"] * (1 + k)
     return log
 
 
-def range_halfwidth(log: pd.DataFrame, made_date) -> float:
+def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS) -> float:
     """80th percentile of the last RANGE_WINDOW resolved absolute percentage
-    errors whose actual was known by `made_date`."""
+    errors whose actual was known by `made_date`; `default` (NaN for no
+    range) when fewer than `min_errors` are known."""
     if log.empty or "residual_mw" not in log:
-        return RANGE_DEFAULT
+        return default
     done = log[log["residual_mw"].notna() & (pd.to_datetime(log["target_date"]) <= made_date)]
     done = done.sort_values("target_date").tail(RANGE_WINDOW)
-    if len(done) < RANGE_MIN_ERRORS:
-        return RANGE_DEFAULT
+    if len(done) < min_errors:
+        return default
     return float(np.quantile((done["residual_mw"] / done["predicted_mw"]).abs(), RANGE_LEVEL))
+
 
 CALENDAR_COLS = ("dow", "month", "year", "is_weekend", "day_of_year")
 
@@ -167,10 +192,13 @@ def _backfill_actuals(log: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
     return log
 
 
-def train_and_predict(df: pd.DataFrame, target_col: str = TARGET):
+def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"):
     """Returns (forecast_mw, latest_data_date, target_date). `target_col` is the
-    national peak by default; predict_regional.py passes a regional peak."""
-    national = target_col == NATIONAL_TARGET
+    national peak by default; predict_regional.py passes a regional peak.
+    `weather`: "auto" (national weather for the national target, none
+    otherwise), None, or a weather_for() result for a region or state."""
+    if isinstance(weather, str):
+        weather = weather_for() if target_col == NATIONAL_TARGET else None
     TARGET = target_col  # noqa: N806 -- shadows the module constant on purpose
     feat_df = build_feature_table(df, col=TARGET)
     feat_df = make_ahead_target(feat_df, horizon=HORIZON_DAYS, col=TARGET)
@@ -180,18 +208,19 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET):
     feature_cols = [c for c in feat_df.columns if
                      c.startswith(prefixes) or c in CALENDAR_COLS]
 
-    wx = load_weather() if (USE_WEATHER and national) else None
     predict_row = feat_df.iloc[[-1]]  # latest row: TARGET is NaN here (its target day is in the future)
-    if wx is not None:
-        actual_wx, fc_wx = wx
+    if USE_WEATHER and weather is not None:
+        actual_wx, fc_wx, wx_vars = weather
+        wx_cols = feature_names(wx_vars)
         # Train on the weather that happened; forecast with the target day's
         # day-ahead weather forecast, the only weather known in advance.
-        live = weather_features(predict_row, made_wx=actual_wx, target_wx=fc_wx)
-        if live[WEATHER_FEATURES].notna().all(axis=1).iloc[0]:
-            feat_df = weather_features(feat_df, made_wx=actual_wx, target_wx=actual_wx)
+        live = weather_features(predict_row, made_wx=actual_wx, target_wx=fc_wx, vars_=wx_vars)
+        if live[wx_cols].notna().all(axis=1).iloc[0]:
+            feat_df = weather_features(feat_df, made_wx=actual_wx, target_wx=actual_wx, vars_=wx_vars)
             predict_row = live
-            feature_cols = feature_cols + WEATHER_FEATURES
-            print("Using weather (target day: day-ahead forecast)")
+            feature_cols = feature_cols + wx_cols
+            if target_col == NATIONAL_TARGET:
+                print("Using weather (target day: day-ahead forecast)")
         else:
             print("No day-ahead weather forecast for the target day; forecasting without weather.")
 

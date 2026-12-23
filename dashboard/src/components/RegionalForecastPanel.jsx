@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { SectionCard, ChartBox, ChartTooltip, Pills, Empty } from './ui'
 import { AXIS, GRID, LEGEND } from '../lib/chart'
 import { fmtDateShort, fmtDateLong, fmtDayMonth, fmtNum, REGION_NAMES } from '../lib/format'
@@ -37,12 +37,19 @@ export default function RegionalForecastPanel({ rows }) {
     const mape = scored.length ? (scored.reduce((a, r) => a + Math.abs(r.residual_mw / r.actual_mw), 0) / scored.length) * 100 : null
     return { k, latest, lastScored, mape, n: scored.length }
   })
-  const chart = byRegion[region].map((r) => ({ date: r.target_date, Forecast: r.predicted_mw, Actual: r.actual_mw }))
+  const chart = byRegion[region].map((r) => ({
+    date: r.target_date,
+    '80% range': r.lower_mw != null && r.upper_mw != null ? [r.lower_mw, r.upper_mw] : null,
+    Forecast: r.predicted_mw,
+    Actual: r.actual_mw,
+  }))
+  const ranged = byRegion[region].filter((r) => r.actual_mw != null && r.lower_mw != null)
+  const inside = ranged.filter((r) => r.actual_mw >= r.lower_mw && r.actual_mw <= r.upper_mw).length
 
   return (
     <SectionCard
       title="Regional peak forecast"
-      subtitle="The same model and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead. In a 2024 to 2026 backtest it beat simply repeating recent days in every region; the small North-Eastern grid is the hardest to call."
+      subtitle="The same model and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead. In a 2024 to 2026 backtest it beat simply repeating recent days in every region; the small North-Eastern grid is the hardest to call. Since 23 December 2026 each region's model also gets the weather forecast for its own states, which in a separate backtest cut error in all five regions (the north's from 4.23% to 3.32%); the backtest columns below are from before weather."
       accent="violet"
     >
       <div className="overflow-x-auto">
@@ -84,18 +91,25 @@ export default function RegionalForecastPanel({ rows }) {
       <div className="mt-5 mb-3">
         <Pills options={REGIONS.map((k) => ({ id: k, label: REGION_NAMES[k] }))} value={region} onChange={setRegion} tone="violet" />
       </div>
-      <ChartBox title={`${REGION_NAMES[region]} region: forecast vs actual peak (MW)`}>
+      <ChartBox
+        title={`${REGION_NAMES[region]} region: forecast vs actual peak (MW)`}
+        note={ranged.length ? `shaded: 80% range, actual inside on ${inside} of ${ranged.length} days` : null}
+      >
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <ComposedChart data={chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid {...GRID} />
               <XAxis dataKey="date" {...AXIS} tickFormatter={fmtDateShort} minTickGap={40} />
               <YAxis {...AXIS} width={52} tickFormatter={(v) => Math.round(v / 1000) + 'k'} domain={['auto', 'auto']} />
-              <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : fmtNum(v) + ' MW')} />} labelFormatter={fmtDateLong} />
+              <Tooltip
+                content={<ChartTooltip formatter={(v) => (v == null ? 'N/A' : Array.isArray(v) ? `${fmtNum(v[0])} to ${fmtNum(v[1])} MW` : fmtNum(v) + ' MW')} />}
+                labelFormatter={fmtDateLong}
+              />
               <Legend {...LEGEND} />
+              <Area type="monotone" dataKey="80% range" stroke="none" fill="#f8fafc" fillOpacity={0.1} isAnimationActive={false} />
               <Line type="monotone" dataKey="Actual" stroke={REGION_LIGHT[region]} strokeWidth={2} dot={false} isAnimationActive={false} />
               <Line type="monotone" dataKey="Forecast" stroke="#f8fafc" strokeDasharray="4 3" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-            </LineChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </ChartBox>

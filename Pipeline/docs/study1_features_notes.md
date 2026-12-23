@@ -80,3 +80,9 @@ Same anchor and ordering rules as above: run it after `build_feature_table()`, a
 | 2 days | 1,036 | 2.52% | 3.12% | 50% |
 
 The extra day costs about 0.75 points of MAPE; the model still beats naive persistence at both horizons.
+
+## State holidays (added 2026-12-23)
+
+`HolidayCorrection(series, subdivs=())` takes state codes from the `holidays` package and adds those states' holidays to the central list. Major festivals are keyed by name (`FESTIVALS`, so "Milad-un-Nabi; Onam" becomes Onam); state-only holidays count only if every past year agrees they are a dip of 3% or more (`STATE_MIN_DIP`). With no `subdivs` the keys and factors are exactly as before (checked over 2022 to 2026). `STATE_SUBDIVS` maps dashboard state names to codes, `REGION_SUBDIVS` lists each region's states.
+
+Tested and not used by the live forecasts: it made the national and three regional forecasts worse and left the states mixed. See "State festivals" in `study1_predict_notes.md`.

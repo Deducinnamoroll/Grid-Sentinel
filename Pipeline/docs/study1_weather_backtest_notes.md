@@ -50,14 +50,35 @@ Against Grid-India's published day-ahead error on the day's peak (719 days, 2024
 
 NLDC's forecast is made a day later than ours, with more information, and its error is self-reported, so read this as "on par with or slightly better than", not a clean win.
 
+### Part 4: regions and states (`--areas`, added 2026-12-23)
+
+The same base-against-forecast-weather test per area, each area's weather built from its own states:
+
+| Area | Base MAPE | With weather |
+|---|---|---|
+| North | 4.23% | 3.32% |
+| West | 2.65% | 2.52% |
+| South | 3.71% | 3.46% |
+| East | 3.84% | 3.16% |
+| North-east | 5.19% | 4.53% |
+| 22 states, median | 4.72% | 4.30% |
+
+Weather helped all five regions and 19 of 22 states; Jharkhand (1.8% worse), Kerala (4.3%) and Madhya Pradesh (2.5%) were the exceptions. The conformal 80% range with weather covered a median 77% of days across areas.
+
+### Part 5: state festivals (`--festivals`, added 2026-12-23)
+
+Did not help; see "State festivals" in `study1_predict_notes.md`.
+
 ## Limits
 
 - One point per state at its main load centre; see `fetch_weather_notes.md`.
 - The day-ahead weather forecasts start in 2022, so the model trains on observed weather (2019 to 2022) and is fed forecasts live. The test above is exactly that setup, so the gap is already priced in.
-- Regional and state forecasts do not use weather yet. Each would need its own weights; the national result says it is worth doing.
+- Areas get the same feature set as the nation (minus the north's own temperature), fitted per area; no per-area tuning.
 
 ## Usage
 
 ```
-python ML/Study1/backtest.py
+python ML/Study1/backtest.py              # national, parts 1 to 3
+python ML/Study1/backtest.py --areas      # regions and states, part 4
+python ML/Study1/backtest.py --festivals  # state festivals, part 5
 ```

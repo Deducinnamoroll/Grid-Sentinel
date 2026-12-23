@@ -29,8 +29,21 @@ holiday correction as the live predict.py.
    before; ours is made from data a day older (two days ahead), so the
    comparison favours NLDC on lead time. NLDC's figure is as it reports it.
 
+4. Regions and states (--areas, added 2026-12-23). The same base against
+   forecast-weather comparison for each region and each state that has
+   weather, each with its own states' weather (area_weather), plus the
+   coverage of a conformal 80% range set on its validation year.
+
+5. State festivals (--festivals, added 2026-12-23). The holiday correction
+   with the central list only, against central plus the area's own state
+   holidays (REGION_SUBDIVS, STATE_SUBDIVS; every state's for the national
+   forecast), applied to the same frozen model's forecasts. Scored on all
+   test days and on the days where the two corrections differ.
+
 Usage:
-    python ML/Study1/backtest.py
+    python ML/Study1/backtest.py              # national: parts 1 to 3
+    python ML/Study1/backtest.py --areas      # regions and states: part 4
+    python ML/Study1/backtest.py --festivals  # state festivals: part 5
 """
 
 import sys
@@ -41,8 +54,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from features import HolidayCorrection, TARGET, build_feature_table, make_ahead_target  # noqa: E402
-from weather import WEATHER_FEATURES, national_weather, weather_features  # noqa: E402
+from features import (REGION_SUBDIVS, STATE_SUBDIVS, HolidayCorrection, TARGET,  # noqa: E402
+                      build_feature_table, make_ahead_target)
+from weather import AREA_VARS, WEATHER_FEATURES, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 HORIZON = 2
@@ -155,5 +169,119 @@ def main():
     print("\nTop features (split count), weather model:\n" + imp.head(10).to_string())
 
 
+def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx):
+    """Base and forecast-weather MAPE on the 2024-on test days that have a
+    day-ahead weather forecast, and 80% conformal coverage for each."""
+    feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
+    feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
+    base_cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
+    feat = feat.dropna(subset=[f"{col}_lag365", col]).reset_index(drop=True)
+    corr = HolidayCorrection(series.set_index("date")[col])
+    fac = np.array([corr.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
+    wa = weather_features(feat, actual_wx, actual_wx, vars_=AREA_VARS)
+    wf = weather_features(feat, actual_wx, fc_wx, vars_=AREA_VARS)
+    wcols = feature_names(AREA_VARS)
+    tr = (feat["date"] <= "2022-12-31").values
+    va = ((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values
+    te = (feat["date"] >= "2024-01-01").values & wf[wcols].notna().all(axis=1).values
+    today, actual = feat[f"{col}_today"].values, feat[col].values
+    y = actual - today
+    out = {"n": int(te.sum())}
+    for name, Xtr, Xte in [("base", feat[base_cols], feat[base_cols]),
+                           ("wx", wa[base_cols + wcols], wf[base_cols + wcols])]:
+        m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
+        m.fit(Xtr[tr], y[tr], eval_set=[(Xtr[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        pv = (m.predict(Xtr[va]) + today[va]) * fac[va]
+        k = np.nanquantile(np.abs(actual[va] - pv) / pv, LEVEL)
+        p = (m.predict(Xte[te]) + today[te]) * fac[te]
+        out[name] = np.mean(np.abs(actual[te] - p) / actual[te]) * 100
+        out[name + "_cov"] = np.mean(np.abs(actual[te] - p) <= k * p)
+        out[name + "_k"] = k * 100
+    return out
+
+
+def areas():
+    sys.path.insert(0, str(REPO / "Pipeline"))
+    from predict_states import load_state_series  # noqa: E402
+    from build_dashboard_data import STATE_RENAME  # noqa: E402
+    actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
+    fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(columns={"target_date": "date"})
+    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    rows = []
+    for reg in ["NR", "WR", "SR", "ER", "NER"]:
+        st = actual_raw.loc[actual_raw["region"] == reg, "state"].unique()
+        col = f"max_demand_met_{reg.lower()}_mw"
+        res = area_eval(daily[["date", col]], col, area_weather(actual_raw, st), area_weather(fc_raw, st))
+        rows.append({"area": reg, "kind": "region", **res})
+    wide = load_state_series()
+    for raw in sorted(actual_raw["state"].unique()):
+        name = STATE_RENAME.get(raw, raw)
+        if name not in wide.columns:
+            continue
+        sdf = pd.DataFrame({"date": wide.index, "max_demand_met_mw": wide[name].values})
+        res = area_eval(sdf, "max_demand_met_mw", area_weather(actual_raw, [raw]), area_weather(fc_raw, [raw]))
+        rows.append({"area": name, "kind": "state", **res})
+    t = pd.DataFrame(rows)
+    t["gain_pct"] = (1 - t["wx"] / t["base"]) * 100
+    pd.set_option("display.width", 160)
+    print(t.round(2).to_string(index=False))
+    for kind, g in t.groupby("kind"):
+        print(f"{kind}: weather better in {(g.wx < g.base).sum()} of {len(g)}; median MAPE {g.base.median():.2f}% -> {g.wx.median():.2f}%;"
+              f" coverage with weather median {g.wx_cov.median():.1%}")
+
+
+def festival_eval(series: pd.DataFrame, col: str, subdivs):
+    feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
+    feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
+    cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
+    feat = feat.dropna(subset=[f"{col}_lag365", col]).reset_index(drop=True)
+    tr = (feat["date"] <= "2022-12-31").values
+    va = ((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values
+    te = (feat["date"] >= "2024-01-01").values
+    today, actual = feat[f"{col}_today"].values, feat[col].values
+    y = actual - today
+    m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
+    m.fit(feat.loc[tr, cols], y[tr], eval_set=[(feat.loc[va, cols], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+    raw = m.predict(feat.loc[te, cols]) + today[te]
+    s = series.set_index("date")[col]
+    pairs = list(zip(feat.loc[te, "date"], feat.loc[te, "target_date"]))
+    f0 = np.array([c.factor(d, t) for c in [HolidayCorrection(s)] for d, t in pairs])
+    f1 = np.array([c.factor(d, t) for c in [HolidayCorrection(s, subdivs)] for d, t in pairs])
+    a = actual[te]
+    e0, e1 = np.abs(a - raw * f0) / a * 100, np.abs(a - raw * f1) / a * 100
+    diff = ~np.isclose(f0, f1)
+    return {"n": int(te.sum()), "central": e0.mean(), "with_state": e1.mean(), "days_changed": int(diff.sum()),
+            "central_on_changed": e0[diff].mean() if diff.any() else np.nan,
+            "state_on_changed": e1[diff].mean() if diff.any() else np.nan}
+
+
+def festivals():
+    sys.path.insert(0, str(REPO / "Pipeline"))
+    from predict_states import load_state_series  # noqa: E402
+    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    rows = [{"area": "India", "kind": "national",
+             **festival_eval(daily[["date", TARGET]], TARGET, sorted(set(STATE_SUBDIVS.values())))}]
+    for reg, sub in REGION_SUBDIVS.items():
+        col = f"max_demand_met_{reg}_mw"
+        rows.append({"area": reg.upper(), "kind": "region", **festival_eval(daily[["date", col]], col, sub)})
+    wide = load_state_series()
+    for name, code in STATE_SUBDIVS.items():
+        if name in wide.columns:
+            sdf = pd.DataFrame({"date": wide.index, "max_demand_met_mw": wide[name].values}).dropna()
+            rows.append({"area": name, "kind": "state", **festival_eval(sdf, "max_demand_met_mw", [code])})
+    t = pd.DataFrame(rows)
+    pd.set_option("display.width", 160)
+    print(t.round(2).to_string(index=False))
+    for kind, g in t.groupby("kind"):
+        ch = g[g.days_changed > 0]
+        print(f"{kind}: {len(ch)} of {len(g)} with changed days; better overall in {(ch.with_state < ch.central).sum()},"
+              f" worse in {(ch.with_state > ch.central).sum()}; on changed days, mean {ch.central_on_changed.mean():.2f}% -> {ch.state_on_changed.mean():.2f}%")
+
+
 if __name__ == "__main__":
-    main()
+    if "--festivals" in sys.argv:
+        festivals()
+    elif "--areas" in sys.argv:
+        areas()
+    else:
+        main()

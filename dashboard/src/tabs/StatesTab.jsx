@@ -1,6 +1,6 @@
 import { LazyMount } from '../components/ui'
 import { useMemo, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts'
+import { LineChart, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts'
 import india from '@svg-maps/india'
 import StatePanel from '../components/StatePanel'
 import RegionsPanel from '../components/RegionsPanel'
@@ -251,12 +251,22 @@ const TREND_METRICS = [
   { id: 'shortage', label: 'Energy shortage (MU/day)', fmt: (v) => fmtNum(v, 3) + ' MU/day', tick: (v) => v },
 ]
 
+const fmtRange = (v) => (v == null ? 'N/A' : Array.isArray(v) ? `${fmtNum(v[0])} to ${fmtNum(v[1])} MW` : fmtNum(v) + ' MW')
+
 // The selected state's peak-demand forecast (ML/Study1/predict_states.py):
 // next forecast, live accuracy against a same-weekday-last-week baseline, and
 // the last 90 days of forecast vs actual.
 function StateForecast({ fc, state, color }) {
   const rows = useMemo(
-    () => (fc ? fc.recent.date.map((d, i) => ({ date: d, Forecast: fc.recent.forecast[i], Actual: fc.recent.actual[i] })) : []),
+    () =>
+      fc
+        ? fc.recent.date.map((d, i) => ({
+            date: d,
+            '80% range': fc.recent.lower?.[i] != null && fc.recent.upper?.[i] != null ? [fc.recent.lower[i], fc.recent.upper[i]] : null,
+            Forecast: fc.recent.forecast[i],
+            Actual: fc.recent.actual[i],
+          }))
+        : [],
     [fc],
   )
   if (!fc) return null
@@ -265,10 +275,13 @@ function StateForecast({ fc, state, color }) {
   const baselines = live ? [live.latestDayMape, live.lastWeekMape].filter((v) => v !== null) : []
   const better = baselines.length > 0 && live.mape < Math.min(...baselines)
   return (
-    <ChartBox className="mt-4" title={`${state}: daily peak forecast vs actual (MW)`} note="Two days ahead, same model as the national forecast">
+    <ChartBox className="mt-4" title={`${state}: daily peak forecast vs actual (MW)`} note="Two days ahead, with the state's weather forecast where it has one; shaded: 80% range">
       <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400">
         <span>
           Next: <span className="font-medium tabular-nums text-slate-100">{fmtNum(fc.latest.predicted)} MW</span> for {day(fc.latest.target)}
+          {fc.latest.lower != null && fc.latest.upper != null && (
+            <span className="text-slate-500"> (80% range {fmtNum(fc.latest.lower)} to {fmtNum(fc.latest.upper)})</span>
+          )}
         </span>
         {live && (
           <span>
@@ -283,14 +296,15 @@ function StateForecast({ fc, state, color }) {
       </div>
       <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid {...GRID} />
             <XAxis dataKey="date" {...AXIS} tickFormatter={day} minTickGap={40} />
             <YAxis {...AXIS} width={48} domain={['auto', 'auto']} tickFormatter={(v) => (v >= 1000 ? Math.round(v / 1000) + 'k' : v)} />
-            <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : fmtNum(v) + ' MW')} />} />
+            <Tooltip content={<ChartTooltip formatter={fmtRange} />} />
+            <Area type="monotone" dataKey="80% range" stroke="none" fill="#f8fafc" fillOpacity={0.1} isAnimationActive={false} />
             <Line type="monotone" dataKey="Actual" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
             <Line type="monotone" dataKey="Forecast" stroke="#f8fafc" strokeDasharray="4 3" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-          </LineChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </ChartBox>

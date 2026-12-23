@@ -47,6 +47,14 @@ class HolidayCorrection:
     name ("Dussehra; Mahatma Gandhi's Jayanti"). Dates come from the
     `holidays` package (India's gazetted central list).
 
+    State festivals (added 2026-12-23): `subdivs` adds the holidays of those
+    states (ISO codes such as "MH", from the package's state lists), so a
+    state's forecast knows Ganesh Chaturthi, Pongal, Onam or the Durga Puja
+    days. The Diwali window stays on the central list: some state lists name
+    nearby days "Diwali (...)". In a combined name a festival in FESTIVALS
+    wins ("Milad-un-Nabi; Onam" is keyed Onam), and multi-day festivals keep
+    their day ("Onam (Day 2)"). See STATE_SUBDIVS and REGION_SUBDIVS.
+
     Effect of one past occurrence: demand / mean demand on the same weekday 1
     and 2 weeks either side (non-holiday days only), minus 1. 2020 is left out
     (lockdown). A key needs at least MIN_PAST occurrences, and only those whose
@@ -54,17 +62,30 @@ class HolidayCorrection:
     sees what the live run would have seen.
     """
 
+    FESTIVALS = ("Holi", "Dussehra", "Vijayadashami", "Onam", "Pongal", "Ganesh Chaturthi", "Vishu", "Puthandu",
+                 "Bihu", "Kali Puja", "Mahasaptami", "Mahashtami", "Mahanavami", "Ugadi", "Gudi Padwa", "Vaisakhi",
+                 "Chhath Puja", "Uttarayan", "Makar Sankranti")
     DIWALI_WINDOW = (-3, 5)
+    STATE_MIN_DIP = 0.03
     EXCLUDE_YEARS = (2020,)
     MIN_PAST = 2
 
-    def __init__(self, series: pd.Series):
-        """series: the target column indexed by date (all data up to the made day)."""
+    def __init__(self, series: pd.Series, subdivs=()):
+        """series: the target column indexed by date (all data up to the made day).
+        subdivs: state codes whose own holidays are added (none: central list only)."""
         import holidays  # imported here so the notebooks don't need it
 
         years = range(series.index.min().year - 1, series.index.max().year + 3)
-        self.hol = {pd.Timestamp(d): n for d, n in holidays.India(years=years).items()}
-        self.diwalis = sorted(d for d, n in self.hol.items() if "Diwali" in n)
+        central = {pd.Timestamp(d): n for d, n in holidays.India(years=years).items()}
+        self.diwalis = sorted(d for d, n in central.items() if "Diwali" in n)
+        self.hol = dict(central)
+        self.state_keys = set()
+        for sd in subdivs:
+            for d, n in holidays.India(years=years, subdiv=sd).items():
+                t = pd.Timestamp(d)
+                if t not in central:
+                    self.hol.setdefault(t, n)
+                    self.state_keys.add(self._key_name(self.hol[t]))
         # Every keyed day, built once (about 20 a year). Looking keys up here,
         # instead of testing each of the ~2,800 days in the series, took the
         # constructor from about 2.3 s to a few ms (2026-11-12), which matters
@@ -77,8 +98,7 @@ class HolidayCorrection:
                 self._keys.setdefault(d + pd.Timedelta(days=k), f"diwali{k:+d}")
         for t, name in self.hol.items():
             if t not in self._keys:
-                fest = next((f for f in ("Holi", "Dussehra") if f in name), None)
-                self._keys[t] = fest or name.split("; ")[0].split(" (")[0]
+                self._keys[t] = self._key_name(name)
         rows = []
         valid = series.dropna()
         for t in sorted(self._keys):
@@ -91,6 +111,15 @@ class HolidayCorrection:
                 rows.append((self._keys[t], t, valid[t] / ref_vals.mean() - 1))
         self.occ = pd.DataFrame(rows, columns=["key", "t", "eff"])
 
+    @classmethod
+    def _key_name(cls, name: str) -> str:
+        parts = name.split("; ")
+        part = next((p for p in parts for f in cls.FESTIVALS if f in p), parts[0])
+        if "(Day" in part:
+            return part
+        fest = next((f for f in cls.FESTIVALS if f in part), None)
+        return fest or part.split(" (")[0]
+
     def key(self, t):
         return self._keys.get(pd.Timestamp(t))
 
@@ -99,7 +128,14 @@ class HolidayCorrection:
         if not k:
             return 0.0
         past = self.occ[(self.occ.key == k) & (self.occ.t + pd.Timedelta(days=14) <= made)]
-        return float(past.eff.mean()) if len(past) >= self.MIN_PAST else 0.0
+        if len(past) < self.MIN_PAST:
+            return 0.0
+        eff = float(past.eff.mean())
+        # A state holiday counts only if every past year agrees it is a dip of
+        # STATE_MIN_DIP or more; single-state holidays are noisy (see __init__).
+        if k in self.state_keys and not (past.eff < 0).all() or (k in self.state_keys and eff > -self.STATE_MIN_DIP):
+            return 0.0
+        return eff
 
     def factor(self, made, target) -> float:
         """Multiply the model's forecast by this. Divides out the made day's own
@@ -107,6 +143,25 @@ class HolidayCorrection:
         anchor drags the forecast down (backtest: 3.25% vs 3.82% MAPE on days
         with a holiday at either end, against target-only)."""
         return (1 + self.expected(target, made)) / (1 + self.expected(made, made))
+
+
+# Dashboard state name -> the holidays package's state code (added 2026-12-23).
+STATE_SUBDIVS = {
+    "Andhra Pradesh": "AP", "Arunachal Pradesh": "AR", "Assam": "AS", "Bihar": "BR", "Chandigarh": "CH",
+    "Chhattisgarh": "CG", "DNH and DD": "DH", "Delhi": "DL", "Goa": "GA", "Gujarat": "GJ", "Haryana": "HR",
+    "Himachal Pradesh": "HP", "J&K and Ladakh": "JK", "Jharkhand": "JH", "Karnataka": "KA", "Kerala": "KL",
+    "Madhya Pradesh": "MP", "Maharashtra": "MH", "Manipur": "MN", "Meghalaya": "ML", "Mizoram": "MZ",
+    "Nagaland": "NL", "Odisha": "OD", "Puducherry": "PY", "Punjab": "PB", "Rajasthan": "RJ", "Sikkim": "SK",
+    "Tamil Nadu": "TN", "Telangana": "TS", "Tripura": "TR", "Uttar Pradesh": "UP", "Uttarakhand": "UK",
+    "West Bengal": "WB",
+}
+REGION_SUBDIVS = {
+    "nr": ["CH", "DL", "HR", "HP", "JK", "PB", "RJ", "UP", "UK"],
+    "wr": ["CG", "DH", "GA", "GJ", "MP", "MH"],
+    "sr": ["AP", "KA", "KL", "PY", "TN", "TS"],
+    "er": ["BR", "JH", "OD", "SK", "WB"],
+    "ner": ["AR", "AS", "MN", "ML", "MZ", "NL", "TR"],
+}
 
 
 def add_lag_features(df: pd.DataFrame, col: str = TARGET, lags=(1, 7, 365)) -> pd.DataFrame:

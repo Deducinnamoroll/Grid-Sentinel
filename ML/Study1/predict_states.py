@@ -12,6 +12,14 @@ Dataset/predictions/state_forecast.csv, one row per state per target day,
 and fills actual_mw / residual_mw once the target day arrives. A state whose
 latest day is missing is skipped for that day.
 
+Weather and ranges (added 2026-12-23): the 22 states with a weather point in
+Scrapings/fetch_weather.py get their own weather (the day-ahead forecast for
+the target day when forecasting); the rest forecast without. In the backtest
+(ML/Study1/backtest.py --areas) weather lowered MAPE in 19 of the 22, median
+4.72% to 4.30%; it is used for all 22 rather than only those, since picking
+by test result would be choosing on the test set. Each row has an 80% range
+from that state's own last 180 scored errors (none until it has 30).
+
 Usage:
     python ML/Study1/predict_states.py                     # latest data day + 2
     python ML/Study1/predict_states.py --date 2026-10-05
@@ -29,12 +37,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "Pipeline"))
 
-from predict import HORIZON_DAYS, REPO_ROOT, train_and_predict  # noqa: E402
+from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, WEATHER_ACTUAL_CSV,  # noqa: E402
+                     fill_ranges, train_and_predict, weather_for)
 from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
 
 STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
 LOG = REPO_ROOT / "Dataset" / "predictions" / "state_forecast.csv"
-COLS = ["prediction_made_date", "target_date", "state", "predicted_mw", "actual_mw", "residual_mw"]
+COLS = ["prediction_made_date", "target_date", "state", "predicted_mw", "actual_mw", "residual_mw",
+        "lower_mw", "upper_mw"]
 TARGET = "max_demand_met_mw"
 
 
@@ -53,12 +63,26 @@ def _load_log():
     return pd.DataFrame(columns=COLS)
 
 
-def forecast(wide: pd.DataFrame, state: str, made: pd.Timestamp):
+def state_weather(states) -> dict:
+    """{dashboard state name: weather_for(its weather point)} for states that
+    have one (weather_daily.csv uses NLDC's raw names, e.g. UP)."""
+    if not WEATHER_ACTUAL_CSV.exists():
+        return {}
+    raw = pd.read_csv(WEATHER_ACTUAL_CSV, usecols=["state"])["state"].unique()
+    out = {}
+    for name in raw:
+        dash = STATE_RENAME.get(name, name)
+        if dash in states:
+            out[dash] = weather_for([name])
+    return out
+
+
+def forecast(wide: pd.DataFrame, state: str, made: pd.Timestamp, weather=None):
     s = wide[state].loc[:made]
     if s.empty or pd.isna(s.iloc[-1]) or s.index[-1] != made:
         return None
     df = pd.DataFrame({"date": s.index, TARGET: s.values})
-    f, _, _ = train_and_predict(df, target_col=TARGET)
+    f, _, _ = train_and_predict(df, target_col=TARGET, weather=weather)
     return f
 
 
@@ -81,6 +105,7 @@ def main():
 
     log = _load_log()
     have = set(zip(pd.to_datetime(log["target_date"]), log["state"])) if len(log) else set()
+    wx = state_weather(set(wide.columns))
     new = []
     for made in made_dates:
         target = made + pd.Timedelta(days=HORIZON_DAYS)
@@ -88,7 +113,7 @@ def main():
         for state in wide.columns:
             if (target, state) in have:
                 continue
-            f = forecast(wide, state, made)
+            f = forecast(wide, state, made, weather=wx.get(state))
             if f is None:
                 continue
             new.append({"prediction_made_date": made, "target_date": target, "state": state,
@@ -105,6 +130,7 @@ def main():
             log.at[i, "actual_mw"] = wide.at[t, st]
             log.at[i, "residual_mw"] = wide.at[t, st] - log.at[i, "predicted_mw"]
     log = log.sort_values(["target_date", "state"]).reset_index(drop=True)
+    log = fill_ranges(log, group="state", default=np.nan, min_errors=AREA_RANGE_MIN_ERRORS)
     for c in ("prediction_made_date", "target_date"):
         log[c] = pd.to_datetime(log[c]).dt.strftime("%Y-%m-%d")
     LOG.parent.mkdir(parents=True, exist_ok=True)

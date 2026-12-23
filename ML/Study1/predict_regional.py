@@ -9,6 +9,13 @@ Dataset/predictions/study1_regional_forecast.csv with one row per region per
 target day, and fills actual_mw / residual_mw once the target day's data
 arrives. Safe to run twice: an existing (target_date, region) row is kept.
 
+Weather and ranges (added 2026-12-23): each region's model gets the weather
+of that region's states, energy-weighted (predict.weather_for), the
+day-ahead forecast for the target day when forecasting. In the backtest
+(ML/Study1/backtest.py --areas) it cut MAPE in all five regions, the
+Northern Region's from 4.23% to 3.32%. Each row has an 80% range from that
+region's own last 180 scored errors (none until it has 30).
+
 Usage:
     python ML/Study1/predict_regional.py                     # latest data day + 2
     python ML/Study1/predict_regional.py --date 2026-10-05
@@ -24,11 +31,21 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from predict import HORIZON_DAYS, REPO_ROOT, STUDY1_CSV, train_and_predict  # noqa: E402
+from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, STUDY1_CSV, WEATHER_ACTUAL_CSV,  # noqa: E402
+                     fill_ranges, train_and_predict, weather_for)
 
 REGIONS = ["nr", "wr", "sr", "er", "ner"]
 LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_regional_forecast.csv"
-COLS = ["prediction_made_date", "target_date", "region", "predicted_mw", "actual_mw", "residual_mw"]
+COLS = ["prediction_made_date", "target_date", "region", "predicted_mw", "actual_mw", "residual_mw",
+        "lower_mw", "upper_mw"]
+
+
+def region_weather():
+    """{region: weather_for(its states)}; empty if there is no weather data."""
+    if not WEATHER_ACTUAL_CSV.exists():
+        return {}
+    wx = pd.read_csv(WEATHER_ACTUAL_CSV, usecols=["state", "region"]).drop_duplicates()
+    return {r: weather_for(wx.loc[wx["region"] == r.upper(), "state"].tolist()) for r in REGIONS}
 
 
 def _col(region):
@@ -72,6 +89,7 @@ def main():
     else:
         made_dates = [days.iloc[-1]]
 
+    wx = region_weather()
     new = []
     for made in made_dates:
         target = made + pd.Timedelta(days=HORIZON_DAYS)
@@ -82,7 +100,7 @@ def main():
             if pd.isna(cut[_col(r)].iloc[-1]):
                 print(f"{r.upper()}: no data for {made.date()}, skipped")
                 continue
-            f, _, _ = train_and_predict(cut, target_col=_col(r))
+            f, _, _ = train_and_predict(cut, target_col=_col(r), weather=wx.get(r))
             print(f"{r.upper()} forecast for {target.date()}: {f:,.0f} MW")
             new.append({"prediction_made_date": made, "target_date": target, "region": r.upper(),
                         "predicted_mw": f, "actual_mw": np.nan, "residual_mw": np.nan})
@@ -91,6 +109,7 @@ def main():
         log = pd.concat([log, pd.DataFrame(new)], ignore_index=True)
     log = _fill_actuals(log, df)
     log = log.sort_values(["target_date", "region"]).reset_index(drop=True)
+    log = fill_ranges(log, group="region", default=np.nan, min_errors=AREA_RANGE_MIN_ERRORS)
     for c in ("prediction_made_date", "target_date"):
         log[c] = pd.to_datetime(log[c]).dt.strftime("%Y-%m-%d")
     LOG.parent.mkdir(parents=True, exist_ok=True)
