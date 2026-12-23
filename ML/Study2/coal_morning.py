@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 
 REPO = Path(__file__).resolve().parents[2]
 WINTER = (11, 12, 1, 2, 3)
@@ -98,7 +99,23 @@ def main():
         print(f"  {y}: night {t.loc[:, '01:00':'04:45'].mean(axis=1).mean():.0f}, morning high {t.loc[:, '06:00':'09:45'].max(axis=1).mean():.0f}, "
               f"midday low {t.loc[:, '11:00':'14:45'].min(axis=1).mean():.0f}, highest minus lowest {(t.max(axis=1) - t.min(axis=1)).mean():.0f}")
 
-    print("\n4. PREDICTIONS\n" + PREDICTIONS)
+    print("\n4. STORAGE, OR THE COAL SHORTAGE OF AUTUMN 2026?  daily gap since 15 October")
+    coal = pd.read_csv(REPO / "Dataset/cea_coal_daily.csv", parse_dates=["date"]).drop_duplicates("date").set_index("date")
+    out = pd.read_csv(REPO / "Dataset/cea_outages_daily.csv", parse_dates=["date"])
+    out = out[out["region"] == "All"].drop_duplicates("date").set_index("date").drop(columns="region").sum(axis=1)
+    g, _ = gap(c, first | second, ix >= "2026-10-15")
+    z = pd.DataFrame({"gap": g, "storage": c["storage"], "critical": coal["critical_plants"]}).dropna()
+    for cols in (["storage"], ["critical"], ["storage", "critical"]):
+        r = sm.OLS(z["gap"], sm.add_constant(z[cols])).fit(cov_type="HAC", cov_kwds={"maxlags": 7})
+        lim = r.conf_int()
+        print(f"  {len(z)} days, R2 {r.rsquared:.2f}: " + "; ".join(f"{k} {r.params[k]:+.2f} ({lim.loc[k, 0]:+.2f} to {lim.loc[k, 1]:+.2f})" for k in cols))
+    print("  by half month:\n" + z.groupby([z.index.to_period("M"), np.where(z.index.day < 16, "1-15", "16-")]).mean().round(1).to_string())
+    top = d[d["slot"].between("07:00", "08:45")].groupby("date")["thermal_mw"].max()
+    spare = ((coal["capacity_mw"] - out - top) / 1000).dropna()
+    print("  coal capacity not in outage minus its morning high, 1 to 22 December (GW):",
+          {y: round(float(spare[f"{y}-12-01":f"{y}-12-22"].mean()), 1) for y in (2024, 2025, 2026)})
+
+    print("\n5. PREDICTIONS\n" + PREDICTIONS)
     charge = d.assign(h=d["slot"].str[:2].astype(int)).dropna(subset=["storage_demand_mw"])
     daily = lambda k: k.groupby("date")["storage_demand_mw"].sum() / 4000
     if ix.max() >= pd.Timestamp("2027-02-28"):

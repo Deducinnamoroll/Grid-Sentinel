@@ -1,7 +1,7 @@
 # Notes: ML/Study2/coal_morning.py
 
 **Runs:** by hand, a few seconds; nothing in the daily workflow uses it
-**Reads:** `Dataset/study2_scada.csv`
+**Reads:** `Dataset/study2_scada.csv`, `Dataset/cea_coal_daily.csv`, `Dataset/cea_outages_daily.csv`
 **Tests:** `tests/test_coal_morning.py`
 **Added:** 2026-12-24
 
@@ -34,6 +34,18 @@ Coal against its usual share, learned from earlier winter mornings (need explain
 **Check on a winter without published storage** (2025-26, learned from 2024-25): +5.7 in November, then +0.6, 0.0, -2.5 and +0.7. So the method can be off by up to 6 GW by itself. December 2026 is nearly twice that, and other time windows give the same fall (31.8 to 21.5, 36.7 to 24.7, 27.8 to 19.1 GW against December 2025).
 
 Coal over the whole day in December: night 117, 125, 145 GW in 2024, 2025 and 2026; midday low 125, 120, 120; highest minus lowest 40, 43, 49.
+
+## Was it the coal shortage instead?
+
+Coal stocks fell to about a third of the required level in October 2026 and some 90 plants were critically short. That could also have held coal back, so it was tested. It does not explain the morning result:
+
+- **Timing.** The shortage was worst in October, when coal's morning gap was not negative. The gap opened in late November and grew in December while stocks recovered.
+- **Day by day** (67 days since 15 October), the gap grows 1.31 GW for each GW of storage (1.06 to 1.56) with the shortage taken into account, and 1.25 without. The number of critical plants adds nothing once storage is included (-0.03, interval -0.14 to +0.07).
+- **Spare plant.** Coal capacity not in outage minus coal's morning high was 14.0 GW in December 2026, against 11.9 in 2025 and 13.6 in 2024. Outages here include some nuclear, and plants running low on fuel may not be listed.
+
+Storage, season and time rose together this autumn, so 67 days cannot separate them fully. A slope above 1 also hints that something else moved with storage.
+
+**The evening is different, and not claimed.** Coal's evening climb was also 9 to 14 GW below its usual share from September to December, but that started with the shortage, not with storage: in June to August storage already gave 6 to 9 GW and coal showed no gap.
 
 ## Predictions, fixed 2026-12-24 before the data existed
 
