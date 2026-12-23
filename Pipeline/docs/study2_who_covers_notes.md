@@ -41,4 +41,4 @@ Only in part, and December weakens the claim. Coal's evening share was 0.80 in J
 
 "India's grid follows the clock" was tested as one theme for all findings and dropped. The average clock pattern of the month explains 74% of coal's quarter-hour changes and 64% of storage's, so being clock-like does not set storage apart. Who answers when need changes does.
 
-One search on 2026-12-24 found no earlier estimate of this kind for India. EAC-PM WP/53/2026 uses the same 15-minute data and must be read in full before saying so in a paper.
+One search on 2026-12-24 found no earlier estimate of this kind for India. EAC-PM Working Paper 53 (July 2026, [PDF](https://eacpm.gov.in/wp-content/uploads/2026/07/2026.07.03_Working_Paper_Current.pdf)), read in full, uses the same 15-minute data. It shows hydro moving with net load on one day, 21 May 2026 (19 to 29 GW between 17:00 and 20:00, page 12), and says hydro covers what coal cannot. It gives no share per GW of need and no change between years for any source. Credit it for the hydro point. Its net load leaves wind out; ours does not.
