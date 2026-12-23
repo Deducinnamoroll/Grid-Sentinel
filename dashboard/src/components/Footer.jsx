@@ -33,6 +33,12 @@ export default function Footer() {
             <Link href="https://grid-india.in/en/reports/daily-psp-report">NLDC / Grid-India daily PSP reports</Link>: daily, 15-minute and state-level figures behind every chart.
           </p>
           <p>
+            Weather data by <Link href="https://open-meteo.com/">Open-Meteo.com</Link> (CC BY 4.0): daily weather and day-ahead weather forecasts for 23 states, used by the demand forecast.
+          </p>
+          <p>
+            <Link href="https://grid-india.in/en/operations/demand-forecast-error-daily">Grid-India forecast error notes</Link>: the operator's own day-ahead forecast error, the benchmark for ours.
+          </p>
+          <p>
             <Link href="https://github.com/vacanza/holidays">python-holidays</Link>: India's gazetted holidays for the forecast's holiday correction.
           </p>
           <p>
@@ -48,6 +54,9 @@ export default function Footer() {
           </p>
           <p>
             <Link href="https://scikit-learn.org/stable/modules/calibration.html">Probability calibration (Platt scaling)</Link>: how risk scores are turned into event rates.
+          </p>
+          <p>
+            <Link href="https://arxiv.org/abs/2107.07511">Angelopoulos and Bates (2021), conformal prediction</Link>: how the forecast's 80% range is set.
           </p>
         </Column>
       </div>

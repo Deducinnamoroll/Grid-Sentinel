@@ -1,4 +1,4 @@
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { SectionCard, StatCard, StatGrid, Empty, ChartTooltip } from './ui'
 import { fmtMW, fmtDateShort } from '../lib/format'
 
@@ -20,24 +20,35 @@ export default function ForecastPanel({ forecast }) {
   const lastScored = withActual.length ? withActual[withActual.length - 1] : null
   const mapes = withActual.map((r) => Math.abs(r.residual_mw) / r.actual_mw)
   const avgMape = mapes.length ? (mapes.reduce((a, b) => a + b, 0) / mapes.length) * 100 : null
+  // 80% range: how often the actual has landed inside it. Close to 80% means
+  // the range is honest; well above means it is too wide.
+  const ranged = withActual.filter((r) => r.lower_mw != null && r.upper_mw != null)
+  const inside = ranged.filter((r) => r.actual_mw >= r.lower_mw && r.actual_mw <= r.upper_mw).length
+  const hasRange = latest.lower_mw != null && latest.upper_mw != null
 
   const chartData = forecast.map((r) => ({
     date: fmtDateShort(r.target_date),
+    '80% range': r.lower_mw != null && r.upper_mw != null ? [r.lower_mw, r.upper_mw] : null,
     Predicted: r.predicted_mw,
     Actual: r.actual_mw,
   }))
+  const fmtCell = (v) => (Array.isArray(v) ? `${fmtMW(v[0])} to ${fmtMW(v[1])}` : fmtMW(v))
 
   return (
     <SectionCard
       title="Study 1: Next-Day Demand Forecast"
-      subtitle="LightGBM baseline, retrained daily on all available history, then scaled on holidays by how much demand dipped on the same holiday in past years (Diwali about -12%). NLDC publishes each day's report the following afternoon, so every forecast is made for two days after the latest report: it appears the day before the day it predicts."
+      subtitle="LightGBM, retrained daily on all available history and given the weather forecast for the day it predicts, then scaled on holidays by how much demand dipped on the same holiday in past years (Diwali about -12%). Weather was added on 23 December 2026: in a 2024 to 2026 backtest it cut the average error from 2.35% to 2.02%, and on the 719 days Grid-India published its own day-ahead error it was 1.93% against Grid-India's 2.40%. The shaded band is an 80% range: the forecast plus or minus the size of error the model has made on four days in five over its last 180 scored forecasts. NLDC publishes each day's report the following afternoon, so every forecast is made for two days after the latest report: it appears the day before the day it predicts."
       accent="violet"
     >
       <StatGrid>
         <StatCard
           value={fmtMW(latest.predicted_mw)}
           label="Latest forecast"
-          sub={`for ${latest.target_date}, from data through ${latest.prediction_made_date}`}
+          sub={
+            hasRange
+              ? `for ${latest.target_date}; 80% range ${fmtMW(latest.lower_mw)} to ${fmtMW(latest.upper_mw)}`
+              : `for ${latest.target_date}, from data through ${latest.prediction_made_date}`
+          }
         />
         <StatCard
           value={lastScored ? fmtMW(lastScored.actual_mw) : 'N/A'}
@@ -49,22 +60,16 @@ export default function ForecastPanel({ forecast }) {
           label="Its error"
           sub={lastScored ? `${((lastScored.residual_mw / lastScored.actual_mw) * 100).toFixed(1)}% (actual minus forecast)` : null}
         />
-        <StatCard value={avgMape !== null ? avgMape.toFixed(2) + '%' : 'N/A'} label="Avg. MAPE (logged history)" />
+        <StatCard
+          value={avgMape !== null ? avgMape.toFixed(2) + '%' : 'N/A'}
+          label="Avg. MAPE (logged history)"
+          sub={ranged.length ? `actual inside the 80% range on ${inside} of ${ranged.length} days (${Math.round((inside / ranged.length) * 100)}%)` : null}
+        />
       </StatGrid>
 
       <div className="mt-5 h-72 rounded-2xl border border-white/8 bg-black/20 p-4">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="predictedGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#a78bfa" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="actualGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#38bdf8" stopOpacity={0} />
-              </linearGradient>
-            </defs>
+          <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
             <XAxis dataKey="date" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} />
             <YAxis
@@ -72,12 +77,14 @@ export default function ForecastPanel({ forecast }) {
               tick={{ fill: '#64748b', fontSize: 11 }}
               tickFormatter={(v) => Math.round(v / 1000) + 'k'}
               width={44}
+              domain={[(min) => Math.floor((min - 10000) / 10000) * 10000, (max) => Math.ceil((max + 10000) / 10000) * 10000]}
             />
-            <Tooltip content={<ChartTooltip formatter={(v) => fmtMW(v)} />} />
+            <Tooltip content={<ChartTooltip formatter={fmtCell} />} />
             <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
-            <Area type="monotone" dataKey="Predicted" stroke="#a78bfa" strokeWidth={2} fill="url(#predictedGrad)" dot={{ r: 3, fill: '#a78bfa' }}  isAnimationActive={false}/>
-            <Area type="monotone" dataKey="Actual" stroke="#38bdf8" strokeWidth={2} fill="url(#actualGrad)" dot={{ r: 3, fill: '#38bdf8' }}  isAnimationActive={false}/>
-          </AreaChart>
+            <Area type="monotone" dataKey="80% range" stroke="none" fill="#a78bfa" fillOpacity={0.22} isAnimationActive={false} />
+            <Line type="monotone" dataKey="Predicted" stroke="#a78bfa" strokeWidth={1.75} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="Actual" stroke="#38bdf8" strokeWidth={1.75} dot={false} connectNulls={false} isAnimationActive={false} />
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </SectionCard>

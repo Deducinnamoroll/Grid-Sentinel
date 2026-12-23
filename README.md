@@ -33,7 +33,11 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - **A methodology bug was found and fixed**: operating thresholds had been chosen on the test set, which inflated several operating-point metrics. They are now chosen on the validation set and the figures above are the corrected ones.
 - **Solar has moved the daily peak but not the shortage**: in winter the day's highest demand comes in solar hours on nearly every day, yet in 41 of 44 months since May 2023 more demand went unmet outside solar hours.
 - **Unserved demand peaked in 2022 and has returned in 2026**: 87 days in 2022 left 20 MU or more of demand unserved (6,530 MU over the year), against 2 days in 2025 and 36 so far in 2026.
-- **The live demand forecast averages about 2.9% error** over 121 logged forecasts (July to November 2026), scored daily against what actually happened.
+- **The live demand forecast averages about 2.8% error** over 152 logged forecasts (July to December 2026), scored daily against what actually happened.
+- **Weather cuts the forecast's error by about a seventh.** With only the weather forecast a live run would have, the 2024 to 2026 backtest error fell from 2.35% to 2.02%, and in the April to June air-conditioning season from 2.71% to 2.14%.
+- **The forecast holds its own against the grid operator's.** On the 719 days Grid-India published the error of its own day-ahead peak forecast (2024 to January 2026), ours, made a day earlier, averaged 1.93% against Grid-India's 2.40% and was closer on 62% of days. Grid-India's figure is self-reported, so read this as on par or slightly better, not a clean win.
+- **The forecast's 80% range is honest**: the actual fell inside it on 123 of 152 live days (81%).
+- **Daily inputs cannot anticipate frequency stress.** Neither weather nor CEA's daily forced outages improved the frequency-violation model or a daily time-out-of-band forecast, which no model got meaningfully past a 30-day average (4.40 against 4.43 points of the day).
 
 ---
 
@@ -67,7 +71,8 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - Grid discipline: each region's and state's over- and under-drawal against schedule
 
 ### Models
-- Next-day demand forecast against actuals, daily error and a trailing 7-day MAPE
+- Next-day demand forecast against actuals, with an 80% range and how often the actual landed inside it, daily error and a trailing 7-day MAPE
+- Weather in the demand forecast: the day-ahead weather forecast for 23 states, weighted by each state's electricity use
 - Peak forecasts for each of the five regions, with live and backtest accuracy against naive baselines
 - Peak forecasts for each of 33 states and UTs, shown under the state trend with live error next to two naive baselines
 - Holiday correction for the forecast: scales it by the dip the same holiday showed in past years, which cut festival-day error from 12.2% to 2.9% in a 2022 to 2026 backtest
@@ -94,7 +99,20 @@ All data comes from NLDC / Grid-India's [daily PSP reports](https://grid-india.i
 | `study2_scada.csv` | 69,756 | 166 | Nov 2024 to present | 1 row per 15-min block |
 | `study3_states.csv` | 104,580 | 11 | Dec 2018 to present | 1 row per state/UT/entity per day |
 
-Counts as of 19 November 2026; they grow daily. In this repository `study2_scada.csv` is stored with 23 columns, without the 143 daily columns it shares with `study1_daily.csv`, to stay under GitHub's file size limit. Kaggle has the full 166-column file, and `Pipeline/study2_io.py` rebuilds it locally. Column-level documentation, known gaps and the dataset license are in [Dataset/README.md](Dataset/README.md) and `Dataset/data_dictionary.xlsx`.
+Counts as of 19 November 2026; they grow daily.
+
+Supporting data, collected daily into `Dataset/` (GitHub only, not on Kaggle):
+
+| File | Rows | Period | Source | What it holds |
+|------|------|--------|--------|---------------|
+| `weather_daily.csv` | 67,712 | Dec 2018 to present | [Open-Meteo](https://open-meteo.com/) archive (ERA5), CC BY 4.0 | Daily temperature, feels-like maximum, humidity, rain, solar radiation and wind for one load centre in each of 23 states (97% of energy met) |
+| `weather_forecast_d1.csv` | 41,285 | 2022 to present | Open-Meteo previous runs and forecast API | The same, as forecast one day ahead: what the live demand forecast is given |
+| `cea_outages_daily.csv` | 15,044 | 2019 to present | [CEA daily reports](https://npp.gov.in/publishedReports) | Coal, lignite and nuclear capacity on planned and forced outage, by region |
+| `cea_hydro_daily.csv` | 79,453 | 2019 to present | CEA daily reports | Level and stored energy of 31 major hydro reservoirs |
+| `cea_coal_daily.csv` | 900 | mid-2024 to present | CEA daily coal stock report | All-India coal stock at power stations, days of stock and critical plants |
+| `gridindia_forecast_error_daily.csv` | 1,128 | Oct 2023 to present | [Grid-India forecast error notes](https://grid-india.in/en/operations/demand-forecast-error-daily) | Grid-India's own day-ahead and real-time forecast error, the benchmark for ours |
+
+Counts as of 23 December 2026. Each scraper's notes are in `Pipeline/docs/` (`fetch_weather_notes.md`, `fetch_cea_notes.md`, `fetch_gridindia_forecast_notes.md`). In this repository `study2_scada.csv` is stored with 23 columns, without the 143 daily columns it shares with `study1_daily.csv`, to stay under GitHub's file size limit. Kaggle has the full 166-column file, and `Pipeline/study2_io.py` rebuilds it locally. Column-level documentation, known gaps and the dataset license are in [Dataset/README.md](Dataset/README.md) and `Dataset/data_dictionary.xlsx`.
 
 ---
 
@@ -184,6 +202,8 @@ Windows Task Scheduler (local PC, daily)
             ▼
 GitHub Actions: daily_scrape.yml (runs on that push)
   ├─ update_live.py --scan      parse, append, validate (exit 2 stops the commit)
+  ├─ fetch_weather.py, fetch_cea.py, fetch_gridindia_forecast.py
+  │                             supporting data; a failure never blocks the NLDC data
   ├─ Study 1 and Study 2 predict, logs to Dataset/predictions/
   ├─ build_dashboard_data.py    per-tab JSON for the dashboard
   ├─ commit to main  ──────────►  Vercel deploy hook  ──►  dashboard
@@ -216,7 +236,8 @@ Correctness is checked in code and on the data itself:
 
 - **New data depends on one PC being on.** The scheduler catches up the last 7 days when it next runs, but a longer outage needs a manual run.
 - **Not real time.** NLDC publishes each day's report the following afternoon, so the dashboard is at least a day behind.
-- **The frequency-violation classifier is modest** (PR-AUC 0.154 offline). Its stated risk used to run at about half the real rate as violations rose in autumn 2026; since 2026-11-12 both risk scores are calibrated daily on the last 45 days, which brought October's average predicted violation risk from 3.9% to 8.2% against 9.1% observed. A sudden change in the event rate still takes a few weeks to show up in the calibration.
+- **The frequency-violation classifier is modest** (PR-AUC 0.154 offline), and daily weather and CEA outage data did not improve it (see `Pipeline/docs/study2_outband_notes.md`). Its stated risk used to run at about half the real rate as violations rose in autumn 2026; since 2026-11-12 both risk scores are calibrated daily on the last 45 days, which brought October's average predicted violation risk from 3.9% to 8.2% against 9.1% observed. A sudden change in the event rate still takes a few weeks to show up in the calibration.
+- **Weather is one point per state**, at its main load centre, and only the national forecast uses it; the regional and state forecasts do not yet. Open-Meteo's free tier is for non-commercial use.
 - **Holidays come from the central gazetted list.** Regional festivals such as Ganesh Chaturthi, Pongal or Onam get no forecast correction, and the day after a holiday is still the hardest to forecast.
 - **Source gaps.** `study1_daily` and `study1_hourly` have 69 root-caused missing dates (mostly duplicate NLDC republishes in 2020, plus a few archive gaps). `study2_scada` has 17 dates with no rows (PDF-only days) and 3 corrupted days dropped before training.
 - **Coverage varies by era.** Inter-regional line and cross-border columns exist only from about 2023, and the hourly load source ends in April 2024.
@@ -229,6 +250,8 @@ Correctness is checked in code and on the data itself:
 - [x] Recalibrate the frequency-violation risk score so its stated probability matches observed rates (2026-11-12)
 - [x] State-level demand forecasts from `study3_states` (2026-11-12)
 - [x] A small unit-test suite for the parsers, with one fixture report per format era (2026-11-12)
+- [x] Weather in the national demand forecast, and an 80% range on it (2026-12-23)
+- [ ] Weather and ranges for the regional and state forecasts
 - [ ] Regional festival calendars (Ganesh Chaturthi, Pongal, Onam, Durga Puja) for the regional and state holiday corrections
 - [x] Check and tune the dashboard layout on phones (2026-11-23)
 
