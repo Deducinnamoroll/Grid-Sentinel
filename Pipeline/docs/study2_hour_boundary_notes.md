@@ -26,13 +26,14 @@ India's grid frequency jumps up on the hour, at every hour of the day, and falls
 
 ## What is known and what is not
 
-- **Known for India:** a Forum of Regulators sub-group report (February 2018) says short, sharp excursions occur at hour boundaries. It also says hourly bids cause steep ramps there, and that 15-minute bidding on the exchanges (since April 2012) reduced frequency fluctuations.
+- **Known for India, from the operator itself:** the CERC expert group report on frequency (November 2017, [PDF](https://cercind.gov.in/2018/Reports/50%20Hz_Committee1.pdf)) has a section on it (3.6, pages 30 to 31). It describes the 18:00 case: demand in the south falls sharply, frequency rises to about 50.15 to 50.20 Hz, then demand ramps up. It blames loads being switched together at block changes and asks states to stagger them. An annexed concept note (pages 92 to 95) speaks of "spikes in the frequency at each hour boundary" and proposes that hydro stations cut output from 5 minutes before to 5 minutes after the hour.
+- **Also known for India:** a Forum of Regulators sub-group report (February 2018) says short, sharp excursions occur at hour boundaries. It also says hourly bids cause steep ramps there, and that 15-minute bidding on the exchanges (since April 2012) reduced frequency fluctuations.
 - **Known for Europe:** the jump comes from generation changing in trading blocks while load changes smoothly. It typically points up in the morning and down in the evening (Kruse et al. 2021, arXiv 2106.09538). It shrank when day-ahead trading moved from hourly to 15-minute blocks in October 2025 (Boettcher et al. 2026, arXiv 2602.09645).
-- **Not found in our searches:** its size in India hour by hour, that it persists in 2024 to 2026 under 15-minute blocks, and that it points up at all 24 hours whichever way demand is moving. Write "we found no", not "first".
+- **Not found in our searches:** its size in India hour by hour, that it persists in 2024 to 2026, that it points up at all 24 hours whichever way demand is moving, and its use in a forecast. Write "we found no", not "first", and never that we discovered it.
 
 ## Cautions
 
-- **The cause is not known.** Load switching off on the hour was tested and is not supported: from day to day, the demand step and the frequency step at the same clock time are almost unrelated (correlation 0.03).
+- **The cause is only partly visible here.** The operator's explanation, loads switched together, gets partial support. Demand dips on the hour are deeper at the hours with bigger jumps (correlation -0.62 across the 24 hours, 95% interval -0.65 to -0.58), and when an hour's dip changes from month to month the jump changes with it (-10.6 mHz per GW, -11.9 to -5.9). But the fitted jump with no dip is still 34 of the 38 mHz, and from day to day the two are nearly unrelated. No generation source steps up on the hour. Readings 15 minutes apart may simply miss a change that lasts 10.
 - One reading every 15 minutes. The source does not say whether a reading is an instant or an average, and the peak within the hour change cannot be seen. European studies use readings every second, so sizes cannot be compared directly; directions can, with care.
 - The jump is not a reason for more low-frequency events: those are rarer on the hour.
 

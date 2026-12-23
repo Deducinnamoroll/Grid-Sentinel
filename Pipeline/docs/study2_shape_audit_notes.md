@@ -1,6 +1,6 @@
 # Notes: ML/Study2/shape_audit.py
 
-**Runs:** by hand, about 2 minutes; nothing in the daily workflow uses it
+**Runs:** by hand, about 2 minutes (`--checks` 90 seconds); nothing in the daily workflow uses it
 **Reads:** `Dataset/study2_scada.csv` (through `study2_io.load_study2()`), `Dataset/study1_daily.csv`
 **Tests:** `tests/test_shape_audit.py` (includes a check that no input sees the future)
 **Added:** 2026-12-23
@@ -22,6 +22,28 @@ India's frequency jumps on the hour (`study2_hour_boundary_notes.md`), but the v
 | Exactly 120 minutes ahead | **0.109** | 0.045 | 0.104 | +0.039 to +0.079 | -0.039 to +0.020 |
 
 The best rule up to 60 minutes is the current frequency carried forward by the usual change between the two slots. At 120 minutes it is how often that slot was in violation over 28 days.
+
+## Other limits and seeds (`--checks`; live target)
+
+| Event | Rate | Best rule | v1 | v2 | v2 over v1 (95%) | v2 over rule (95%) |
+|---|---|---|---|---|---|---|
+| Outside 49.7 to 50.2 Hz (live), seeds 42, 1, 2 | 0.046 | 0.324 | 0.330, 0.333, 0.327 | **0.370, 0.368, 0.365** | all above +0.019 | all above +0.019 |
+| Outside 49.8 to 50.15 Hz | 0.091 | 0.382 | 0.377 | **0.434** | +0.046 to +0.067 | +0.036 to +0.068 |
+| Outside 49.90 to 50.05 Hz (the Grid Code's band) | 0.553 | 0.741 | 0.758 | **0.780** | +0.019 to +0.026 | +0.032 to +0.046 |
+| Below 49.7 Hz only | 0.022 | 0.453 | 0.309 | 0.458 | +0.097 to +0.192 | -0.036 to +0.040 |
+| Above 50.2 Hz only | 0.024 | 0.230 | 0.260 | **0.305** | +0.023 to +0.063 | +0.052 to +0.099 |
+
+The gain over v1 holds in every row. For low frequency alone, the carried-forward rule is as good as the model. The Grid Code band is the one in Regulation 30(1) of the 2023 code, as quoted in a [CERC order of 2025](https://cercind.gov.in/2025/orders/2-SM-2025.pdf). This check uses the live label column where the table above rebuilds it, so v1's score for the live target differs a little (0.330 against 0.333).
+
+Ramp-shock model against its rule (the share of the last 7 days with a ramp in the next hour), by the size that counts as a ramp:
+
+| Ramp over | Rate | Rule | Model | Model over rule (95%) |
+|---|---|---|---|---|
+| 2,100 MW | 0.491 | 0.888 | 0.929 | +0.036 to +0.046 |
+| 2,800 MW | 0.305 | 0.830 | 0.887 | +0.049 to +0.064 |
+| 3,500 MW (live) | 0.180 | 0.780 | 0.847 | +0.055 to +0.079 |
+| 4,200 MW | 0.102 | 0.711 | 0.798 | +0.069 to +0.107 |
+| 4,900 MW | 0.058 | 0.674 | 0.736 | +0.036 to +0.093 |
 
 ## What it means
 

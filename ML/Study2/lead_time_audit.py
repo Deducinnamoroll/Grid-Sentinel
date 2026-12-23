@@ -53,10 +53,10 @@ def at_lead(event: pd.Series, k: int) -> np.ndarray:
     return event.reindex(event.index + pd.Timedelta(minutes=15 * k)).values
 
 
-def fit_predict(hist, test, cols, params, y):
+def fit_predict(hist, test, cols, params, y, seed=42):
     cut = hist.date.max() - pd.Timedelta(days=45)
     tr, va = hist[hist.date <= cut], hist[hist.date > cut]
-    m = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
+    m = lgb.LGBMClassifier(random_state=seed, verbosity=-1, deterministic=True, force_row_wise=True, **params)
     m.fit(tr[cols], tr[y], eval_set=[(va[cols], va[y])], eval_metric="average_precision",
           callbacks=[lgb.early_stopping(50, verbose=False)])
     cal = f.fit_platt(m.predict_proba(va[cols])[:, 1], va[y])

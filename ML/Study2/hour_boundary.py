@@ -112,6 +112,30 @@ def main():
         g = q.groupby(pd.cut(q.short, cut, labels=names), observed=True)["low"].agg(["mean", "size"])
         print(f"  {name}: " + "; ".join(f"{k} {r['mean']:.0%} of {int(r['size'])}" for k, r in g.iterrows()))
 
+    print("\n6. DO DEMAND DIPS ON THE HOUR EXPLAIN IT?  (same measure on demand, GW)")
+    dj = on_hour(grid(df, "demand_met_mw", 5e4, 4e5))[0] / 1e6  # on_hour multiplies by 1000; MW to GW
+    dj = dj.where(dj.abs() < 25).reindex(jump.index)
+    month = jump.index.to_period("M")
+    rows = [np.where(month == p)[0] for p in month.unique()]
+
+    def relation(f, d):
+        """Correlation over the 24 hourly means; slope over month x hour means, both averages removed."""
+        two_way = lambda z: (z.sub(z.mean(axis=1), axis=0) - z.mean() + z.values.mean()).values.ravel()
+        a, b = (two_way(x.groupby(level=0).mean()) for x in (f, d))
+        k = np.isfinite(a) & np.isfinite(b)
+        return np.corrcoef(f.mean(), d.mean())[0, 1], np.polyfit(b[k], a[k], 1)[0]
+
+    jm, dm = jump.set_axis(month), dj.set_axis(month)
+    est, boot = relation(jm, dm), []
+    for _ in range(300):
+        i = np.concatenate([RNG.choice(r, len(r)) for r in rows])
+        boot.append(relation(jm.iloc[i], dm.iloc[i]))
+    lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
+    level = np.polyfit(dj.mean(), jump.mean(), 1)[1]
+    print(f"  across the 24 hours: correlation {est[0]:+.2f} ({lo[0]:+.2f} to {hi[0]:+.2f})")
+    print(f"  month by month, each hour's and month's average removed: {est[1]:+.1f} mHz per GW ({lo[1]:+.1f} to {hi[1]:+.1f})")
+    print(f"  jump expected with no dip in demand: {level:.0f} of {np.nanmean(jump.values):.0f} mHz")
+
 
 if __name__ == "__main__":
     main()

@@ -21,10 +21,16 @@ distance past the limits; and the slot's 28-day violation share.
 Scored as PR-AUC with 95% intervals from resampling whole days, on the live
 target (any of the next 4 slots) and on naming one exact slot.
 
+--checks repeats the live target with other frequency limits (narrower, India's
+49.90 to 50.05 Hz operating band, low side only, high side only) and other seeds,
+and the ramp-shock model against its rule with other ramp sizes.
+
 Usage:
-    python ML/Study2/shape_audit.py     # about 2 minutes
+    python ML/Study2/shape_audit.py           # about 2 minutes
+    python ML/Study2/shape_audit.py --checks  # about 90 seconds
 """
 
+import sys
 import warnings
 
 import numpy as np
@@ -70,6 +76,57 @@ def interval(g, a, b, n=300):
     return "{:+.3f} to {:+.3f}".format(*np.percentile(s, [2.5, 97.5]))
 
 
+def check_job(d, q, seed, tag):
+    te = d[(d.date >= q.start_time) & (d.date <= q.end_time)]
+    tr = d[d.date < q.start_time - pd.Timedelta(days=1)]
+    p = {**f.VIOLATION_PARAMS, "n_jobs": 2}
+    return pd.DataFrame({"case": tag, "date": te.date, "y": te.y, "carried": te.r_shape.fillna(-1),
+                         "v1": fit_predict(tr, te, f.VIOLATION_V1_COLS, p, "y", seed),
+                         "v2": fit_predict(tr, te, f.VIOLATION_FEATURE_COLS, p, "y", seed)})
+
+
+def checks():
+    raw, resid = load_study2(), f.build_study1_residual_signal()
+    low, high, jobs = f.FREQ_LOW, f.FREQ_HIGH, []
+    for lo, hi, seeds in ((low, high, (42, 1, 2)), (49.8, 50.15, (42,)), (49.9, 50.05, (42,)), (low, 99, (42,)), (0, high, (42,))):
+        f.FREQ_LOW, f.FREQ_HIGH = lo, hi  # the labels and inputs both follow the limits
+        d = f.build_feature_table(raw, study1_residual=resid)
+        d["y"] = d["violation_lead"]
+        d["r_shape"] = np.fmax.reduce([np.maximum(d[f"carried{j}"] - hi, lo - d[f"carried{j}"]) for j in SLOTS])
+        d = d.dropna(subset=["y"])[["date", "y", "r_shape"] + f.VIOLATION_FEATURE_COLS]
+        name = f"above {hi}" if lo == 0 else f"below {lo}" if hi == 99 else f"outside {lo} to {hi}"
+        jobs += [delayed(check_job)(d, q, s, f"{name}, seed {s}") for s in seeds for q in QUARTERS]
+    f.FREQ_LOW, f.FREQ_HIGH = low, high
+    out = pd.concat(Parallel(n_jobs=4)(jobs))
+    print(f"{'any of the next 4 slots':<34}{'rate':>6}{'rule':>7}{'v1':>7}{'v2':>7}   v2 - v1 (95%)        v2 - rule (95%)")
+    for case, g in out.groupby("case", sort=False):
+        g = g.reset_index(drop=True)
+        print(f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.carried):>7.3f}{ap(g.y, g.v1):>7.3f}{ap(g.y, g.v2):>7.3f}   "
+              f"{interval(g, 'v2', 'v1')}   {interval(g, 'v2', 'carried')}")
+
+
+def ramp_job(d, q, tag):
+    cols, params = f.model_spec("ramp_lead")
+    te = d[(d.date >= q.start_time) & (d.date <= q.end_time)]
+    tr = d[d.date < q.start_time - pd.Timedelta(days=1)]
+    return pd.DataFrame({"case": tag, "date": te.date, "y": te.y, "rule": te.ramp_same_slot_7d.fillna(0),
+                         "model": fit_predict(tr, te, cols, {**params, "n_jobs": 2}, "y")})
+
+
+def ramp_checks():
+    raw, resid, size, jobs = load_study2(), f.build_study1_residual_signal(), f.RAMP_THRESHOLD_MW, []
+    for share in (0.6, 0.8, 1, 1.2, 1.4):
+        f.RAMP_THRESHOLD_MW = size * share
+        d = f.build_feature_table(raw, study1_residual=resid).rename(columns={"ramp_lead": "y"}).dropna(subset=["y"])
+        jobs += [delayed(ramp_job)(d[["date", "y"] + f.RAMP_FEATURE_COLS], q, f"ramp over {size * share:,.0f} MW") for q in QUARTERS]
+    f.RAMP_THRESHOLD_MW = size
+    out = pd.concat(Parallel(n_jobs=4)(jobs))
+    print(f"\n{'any of the next 4 slots':<34}{'rate':>6}{'rule':>7}{'model':>7}   model - rule (95%)")
+    for case, g in out.groupby("case", sort=False):
+        g = g.reset_index(drop=True)
+        print(f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.rule):>7.3f}{ap(g.y, g.model):>7.3f}   {interval(g, 'model', 'rule')}")
+
+
 def main():
     df = f.build_feature_table(load_study2()).sort_values("datetime").reset_index(drop=True)
     fq = df.set_index("datetime")["freq_hz"]
@@ -88,4 +145,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--checks" in sys.argv:
+        checks()
+        ramp_checks()
+    else:
+        main()
