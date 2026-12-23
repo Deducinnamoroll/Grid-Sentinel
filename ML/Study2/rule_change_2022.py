@@ -47,13 +47,28 @@ def rank(j, date, away=35):
     return int((far.abs() >= abs(j[date])).sum()), len(far), far.loc[far.abs().idxmax()], far.abs().idxmax()
 
 
-def held_constant(n, first, last):
+def table(n):
+    """Time in the normal band and the things that could move it, by day."""
     x = pd.DataFrame({"y": n["freq_pct_499_5005"], "energy": n["energy_met_total_mu"] / 100, "shortage": n["energy_shortage_total_mu"],
                       "renewables": (n["wind_gen_total_mu"] + n["solar_gen_total_mu"]) / 10, "hydro": n["hydro_gen_total_mu"] / 100,
                       "outages": n["outage_total_total_mw"] / 1e4})
     k = 2 * np.pi * x.index.dayofyear / 365.25
     for j in (1, 2):
         x[f"s{j}"], x[f"c{j}"] = np.sin(j * k), np.cos(j * k)
+    return x
+
+
+def without_known_causes(n):
+    """Time in the band minus what season, demand, shortage, renewables, hydro and outages predict.
+    The prediction is learned without December 2022 to June 2023."""
+    x = table(n).dropna()
+    a = sm.add_constant(x.drop(columns="y"))
+    out = (x.index < CHANGE) | (x.index > "2023-06-30")
+    return x["y"] - sm.OLS(x["y"][out], a[out]).fit().predict(a)
+
+
+def held_constant(n, first, last):
+    x = table(n)
     x["t"] = np.arange(len(x)) / 365
     x["t2"] = x["t"] ** 2
     for name, (a, b) in PERIODS.items():
@@ -82,6 +97,12 @@ def main():
         k, of, most, at = rank(j, CHANGE)
         print(f"  {name}: {j[CHANGE]:+.1f}; as large on {k} of {of} other dates; largest elsewhere {most:+.1f} on {at.date()}")
 
+    j = step(n["freq_pct_499_5005"])
+    print("  largest falls when no date is given:", ", ".join(f"{d.date()} {v:+.1f}" for d, v in j.nsmallest(4).items()))
+    r = step(without_known_causes(n))
+    k, of, most, at = rank(r, CHANGE)
+    print(f"  with known causes removed: {r[CHANGE]:+.1f}; as large on {k} of {of}; largest elsewhere {most:+.1f} on {at.date()}")
+
     print("\n2. TIME IN THE NORMAL BAND, OTHER THINGS HELD CONSTANT (points, 95% interval)")
     for a, b in (("2019-01-01", "2026-06-30"), ("2021-06-01", "2024-06-30")):
         r = held_constant(n, a, b)
@@ -98,6 +119,13 @@ def main():
     for d in (CHANGE, CHANGE - pd.DateOffset(years=1)):
         x = state_change(net, energy, d)
         print(f"  across {d.date()}: {(x < 0).sum()} of {len(x)} states moved towards drawing less than scheduled; median {x.median():+.2f} points, Wilcoxon p {wilcoxon(x).pvalue:.3f}")
+    x = state_change(net, energy, CHANGE).median()
+    other = [state_change(net, energy, d).median() for d in pd.date_range("2019-04-01", "2026-06-01", freq="14D") if abs(d - CHANGE) > 10 * w / 8]
+    print(f"  a median this low on {sum(v <= x for v in other)} of {len(other)} other dates two weeks apart")
+    x = state_change(net, energy, pd.Timestamp("2023-07-10"))
+    print(f"  across 2023-07-10, when frequency recovered: {(x < 0).sum()} of {len(x)} moved towards drawing less; median {x.median():+.2f}")
+    q = pd.DataFrame({"band": n["freq_pct_499_5005"], "net": total}).dropna()["2022-07":"2024-06"].resample("7D").mean()
+    print(f"  week by week, July 2022 to June 2024: correlation of time in the band with net drawal {q.corr().iloc[0, 1]:+.2f}, of their weekly changes {q.diff().corr().iloc[0, 1]:+.2f}")
 
 
 if __name__ == "__main__":

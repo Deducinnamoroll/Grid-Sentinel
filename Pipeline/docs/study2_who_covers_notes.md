@@ -1,0 +1,44 @@
+# Notes: ML/Study2/who_covers.py
+
+**Runs:** by hand, about 20 seconds; nothing in the daily workflow uses it
+**Reads:** `Dataset/study2_scada.csv`
+**Tests:** `tests/test_who_covers.py`
+**Added:** 2026-12-24
+
+---
+
+## In plain English
+
+Some days need more power than others in the same month. This asks which plants supply the extra. Coal does most of it, but less than a year ago. Hydro and gas do far more than their size suggests. Storage does almost none.
+
+## Results, 1 June to 22 December, evenings (18:00 to 23:00)
+
+GW added for each extra GW of need, with 95% intervals, and the source's plain share of supply:
+
+| | 2025 | 2026 | Share of supply, 2026 |
+|---|---|---|---|
+| Coal | 0.79 (0.75 to 0.84) | 0.61 (0.52 to 0.71) | 81% |
+| Hydro and storage | 0.11 (0.06 to 0.16) | 0.23 (0.17 to 0.29) | 14% |
+| of which storage | not published | 0.01 (0.01 to 0.02) | 2% |
+| Gas | 0.09 (0.06 to 0.12) | 0.17 (0.12 to 0.21) | 2% |
+
+- **Change in a year:** coal -0.19 (-0.28 to -0.07), hydro and storage +0.12 (+0.04 to +0.20), gas +0.08 (+0.02 to +0.13).
+- **Mornings and nights** move the same way for coal: -0.13 (-0.23 to -0.03) and -0.12 (-0.24 to 0.00).
+- **It is not weekends:** Mondays to Fridays alone give coal 0.79 and 0.58.
+
+## Is it the coal shortage?
+
+Only in part, and December weakens the claim. Coal's evening share was 0.80 in June to August 2025 and 0.65 a year later, before the shortage of September. It was 0.79 and 0.58 in September to November. In December it was 0.81 and 0.79, no real change. So write "lower from June to November 2026", not "coal has stopped balancing the grid".
+
+## Limits
+
+- Demand met is what was supplied. On short evenings the need itself was cut, which can lower any source's share.
+- Two years only, and hydro depends on each year's rain.
+- Storage output was not published in 2025 and probably sat inside hydro, so only the two together are compared across years.
+- Storage is limited by the energy it holds, so a low share is partly physical.
+
+## The link between the findings
+
+"India's grid follows the clock" was tested as one theme for all findings and dropped. The average clock pattern of the month explains 74% of coal's quarter-hour changes and 64% of storage's, so being clock-like does not set storage apart. Who answers when need changes does.
+
+One search on 2026-12-24 found no earlier estimate of this kind for India. EAC-PM WP/53/2026 uses the same 15-minute data and must be read in full before saying so in a paper.
