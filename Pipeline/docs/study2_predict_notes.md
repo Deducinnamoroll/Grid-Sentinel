@@ -74,7 +74,7 @@ Depends on `pandas`, `numpy`, `lightgbm` (already in CI's pip install list, adde
 
 ## New violation model (2026-12-23)
 
-From `ML/Study2/violation_audit.py` (see `study2_violation_audit_notes.md`). The violation classifier now takes its own inputs, `features.VIOLATION_FEATURE_COLS`: the live inputs plus the current frequency and its distance from 50 Hz and from the band edge, the last hour's frequency minimum, maximum and violations, violations in the last day, and whether the same hour had a violation 1, 2 and 7 days before (`add_violation_features`). Its settings, `features.VIOLATION_PARAMS`, are steadier: learning rate 0.03, 15 leaves, at least 200 slots per leaf, row and column sampling and an L2 penalty, because early stopping with the old settings ended after 3 to 5 trees in quiet months. `features.model_spec(target)` gives each model's inputs and settings, and `build_dashboard_data.py` uses the same, so its flag threshold and importances describe the live model. The ramp-shock model keeps its inputs and settings. Both now train with `deterministic=True` and `force_row_wise=True`, so a backfilled day reproduces the live one exactly.
+From `ML/Study2/violation_audit.py` (see `study2_violation_audit_notes.md`). The violation classifier now takes its own inputs, `features.VIOLATION_FEATURE_COLS`: the live inputs plus the current frequency and its distance from 50 Hz and from the band edge, the last hour's frequency minimum, maximum and violations, violations in the last day, and whether the same hour had a violation 1, 2 and 7 days before (`add_violation_features`). Its settings, `features.VIOLATION_PARAMS`, are steadier: learning rate 0.03, 15 leaves, at least 200 slots per leaf, row and column sampling and an L2 penalty, because early stopping with the old settings ended after 3 to 5 trees in quiet months. `features.model_spec(target)` gives each model's inputs and settings, and `build_dashboard_data.py` uses the same, so its flag threshold and importances describe the live model. Both now train with `deterministic=True` and `force_row_wise=True`, so a backfilled day reproduces the live one exactly.
 
 `study2_risk.csv` was rebuilt over its whole period with the new code (`--from 2026-07-09` on an emptied log, 10 minutes), which also filled 12 days the old log lacked. On the 14,782 slots both logs had with a known outcome (6.5% base rate):
 
@@ -87,6 +87,17 @@ From `ML/Study2/violation_audit.py` (see `study2_violation_audit_notes.md`). The
 | No model: distance from 50 Hz | 0.302 | | |
 
 The dashboard's calibration card shows the no-model figure under the violation chart as the bar to clear.
+
+## New ramp-shock model (2026-12-23)
+
+From `violation_audit.py --ramp`. The ramp-shock classifier now takes `features.RAMP_FEATURE_COLS`: the old inputs plus the slot within the hour and the time of day, current demand, a ramp now and ramps in the last day, whether the hour after this slot had a ramp 1, 2 and 7 days before, the share of the last 7 days with one, and yesterday's demand change in each of the next four slots (`add_ramp_features`). Settings unchanged. `study2_risk.csv` was rebuilt again from 2026-07-09 (the violation probabilities came out identical). Same 14,782 slots, 16.9% base rate:
+
+| | PR-AUC | ROC AUC | Brier |
+|---|---|---|---|
+| Ramp shock, old | 0.705 | 0.901 | 0.0837 |
+| Ramp shock, new | **0.859** | **0.956** | **0.0550** |
+
+On the dashboard (all 15,934 logged slots) the ramp card's bar to clear, the share of the previous week with a ramp in the same slot, is 0.803 against the model's 0.870; the alert threshold moved to 42.4%, where 80% of alerts were real and 76% of ramps were caught.
 
 ## Calibration (added 2026-11-12)
 

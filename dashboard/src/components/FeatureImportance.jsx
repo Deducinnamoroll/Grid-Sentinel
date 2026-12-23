@@ -22,6 +22,27 @@ function demandLabel(f) {
   return f
 }
 
+// Plain names for the risk models' inputs (ML/Study2/features.py).
+const RISK = {
+  freq_hz_lag1: 'frequency 15 min before', freq_hz_lag2: 'frequency 30 min before', freq_hz_lag3: 'frequency 45 min before',
+  demand_met_mw_lag1: 'demand 15 min before', demand_met_mw_lag2: 'demand 30 min before', demand_met_mw_lag3: 'demand 45 min before',
+  freq_hz_roll8_std: 'frequency swing, 2 h', demand_delta_roll8_std: 'demand-change swing, 2 h', demand_delta_mw: 'demand change',
+  solar_delta_mw: 'solar change', solar_roll8_std: 'solar swing, 2 h', freq_hz_delta: 'frequency change', wind_delta_mw: 'wind change',
+  hour: 'hour', dow: 'weekday', month: 'month', is_weekend: 'weekend', is_solar_hr: 'solar hours',
+  net_trans_exchange_mw: 'cross-border exchange', study1_residual_mw: 'demand forecast miss',
+  freq_now: 'frequency now', absdev: 'distance from 50 Hz', dist_band: 'distance to band edge',
+  viol_lead_d1: 'same hour, a day before', viol_lead_d2: 'same hour, 2 days before', viol_lead_d7: 'same hour, a week before',
+  same_slot_7d: 'same slot, last 7 days', freq_roll4_min: 'lowest frequency, last hour', freq_roll4_max: 'highest frequency, last hour',
+  viol_now: 'violation now', viol_4: 'violations, last hour', viol_24h: 'violations, last day',
+  minute: 'minute of the hour', slot: 'time of day', demand_now: 'demand now', ramp_now: 'ramp now', ramps_24h: 'ramps, last day',
+  ramp_lead_d1: 'ramp same hour, a day before', ramp_lead_d2: 'ramp same hour, 2 days before',
+  ramp_lead_d7: 'ramp same hour, a week before', ramp_same_slot_7d: 'ramps this slot, last 7 days',
+  delta_yday_next1: 'yesterday, next 15 min change', delta_yday_next2: 'yesterday, change 30 min on',
+  delta_yday_next3: 'yesterday, change 45 min on', delta_yday_next4: 'yesterday, change 60 min on',
+  delta_yday_next_max: "yesterday's largest next-hour change",
+}
+const named = (rows, label) => rows.map((d) => ({ ...d, feature: label(d.feature) }))
+
 function ImportanceBar({ title, data, color }) {
   const max = Math.max(...data.map((d) => d.importance))
   return (
@@ -33,7 +54,7 @@ function ImportanceBar({ title, data, color }) {
             <CartesianGrid stroke="rgba(255,255,255,0.06)" horizontal={false} />
             <XAxis type="number" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 10 }} />
             <YAxis type="category" dataKey="feature" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#94a3b8', fontSize: 10 }} width={130} />
-            <Tooltip content={<ChartTooltip formatter={(v) => v + ' splits'} />} />
+            <Tooltip content={<ChartTooltip formatter={(v) => v + '% of gain'} />} />
             <Bar dataKey="importance" radius={3} isAnimationActive={false}>
               {data.map((d, i) => (
                 <Cell key={i} fill={color} fillOpacity={0.4 + 0.6 * (d.importance / max)} />
@@ -50,13 +71,13 @@ export default function FeatureImportance({ featureImportance }) {
   if (!featureImportance) return null
   return (
     <div className="grid gap-4 sm:grid-cols-3">
+      <ImportanceBar title="Demand forecast" data={named(featureImportance.study1Demand, demandLabel)} color="#a78bfa" />
       <ImportanceBar
-        title="Demand forecast"
-        data={featureImportance.study1Demand.map((d) => ({ ...d, feature: demandLabel(d.feature) }))}
-        color="#a78bfa"
+        title="Violation classifier"
+        data={named(featureImportance.study2Violation, (f) => RISK[f] || f)}
+        color="#fb7185"
       />
-      <ImportanceBar title="Violation classifier" data={featureImportance.study2Violation} color="#fb7185" />
-      <ImportanceBar title="Ramp-shock classifier" data={featureImportance.study2Ramp} color="#38bdf8" />
+      <ImportanceBar title="Ramp-shock classifier" data={named(featureImportance.study2Ramp, (f) => RISK[f] || f)} color="#38bdf8" />
     </div>
   )
 }

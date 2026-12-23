@@ -17,9 +17,13 @@ Brier score, and the hit rate of the 5% of slots ranked riskiest. "P(better)"
 is the share of 300 day-block bootstrap resamples in which the addition's
 PR-AUC beats the live model's. Results: Pipeline/docs/study2_violation_audit_notes.md.
 
+The ramp-shock model (ramp_lead) gets the same treatment with --ramp (added
+2026-12-23): its own candidate inputs, on the walk-forward and live designs.
+
 Usage:
     python ML/Study2/violation_audit.py          # everything, about 30 minutes
     python ML/Study2/violation_audit.py --quick  # walk-forward tables only
+    python ML/Study2/violation_audit.py --ramp   # the ramp-shock model, about 15 minutes
 """
 
 import sys
@@ -150,7 +154,87 @@ def row(name, y, p, extra=""):
     print(f"  {name:<40}{ap(y, p):>7.3f}{auc(y, p):>7.3f}{brier(y, p):>8.4f}{top5(y, p):>8.3f}  {extra}")
 
 
+def add_ramp_candidates(df: pd.DataFrame) -> pd.DataFrame:
+    """Candidate inputs for the ramp-shock model, same rules as
+    add_candidates: only slots up to the prediction slot, by clock time."""
+    s = df.set_index("datetime")
+    dd = s["demand_delta_mw"]
+    rp = (dd.abs() > f.RAMP_THRESHOLD_MW).astype(float).where(dd.notna())
+
+    def ago(x, delta):
+        return x.reindex(s.index - delta).values
+
+    out = df.copy()
+    out["minute"] = s.index.minute
+    out["slot"] = s.index.hour * 4 + s.index.minute // 15
+    out["demand_now"] = s["demand_met_mw"].values
+    out["ramp_now"] = rp.values
+    out["ramps_24h"] = rp.rolling("1D").sum().values
+    rl = pd.Series(lead(rp), index=s.index)
+    for k in (1, 2, 7):
+        out[f"ramp_lead_d{k}"] = ago(rl, pd.Timedelta(days=k))
+    out["ramp_same_slot_7d"] = np.nanmean([ago(rl, pd.Timedelta(days=k)) for k in range(1, 8)], axis=0)
+    # yesterday's demand change in each of the next four slots, and the largest
+    for j in range(1, 5):
+        out[f"delta_yday_next{j}"] = ago(dd, pd.Timedelta(days=1) - pd.Timedelta(minutes=15 * j))
+    out["delta_yday_next_max"] = np.nanmax(np.abs(out[[f"delta_yday_next{j}" for j in range(1, 5)]].values), axis=1)
+    return out
+
+
+RAMP_GROUPS = {
+    "clock (slot in hour)": ["minute", "slot"],
+    "current demand and ramps": ["demand_now", "ramp_now", "ramps_24h"],
+    "same slot past days": ["ramp_lead_d1", "ramp_lead_d2", "ramp_lead_d7", "ramp_same_slot_7d"],
+    "yesterday's next-hour changes": [f"delta_yday_next{j}" for j in range(1, 5)] + ["delta_yday_next_max"],
+}
+
+
+def ramp_main():
+    R = "ramp_lead"
+    df = f.build_feature_table(load_study2()).sort_values("datetime").reset_index(drop=True)
+    d = add_ramp_candidates(df).dropna(subset=[R]).reset_index(drop=True)
+    te = d[d.date >= "2026-01-01"]
+    y, dates = te[R].values, te.date.values
+    head = f"  {'':<40}{'PR-AUC':>7}{'ROC':>7}{'Brier':>8}{'top 5%':>8}  P(better)"
+    p0, it0 = walk(d, BASE, LIVE, R)
+    print(f"\nRAMP SHOCK  [walk]  test 2026, {len(y)} slots, base rate {y.mean():.3f}")
+    print(head)
+    row("live model", y, p0, f"(best iterations by month {it0})")
+    row("no model: same slot, last 7 days", y, te.ramp_same_slot_7d.fillna(0).values)
+    for g, cols in RAMP_GROUPS.items():
+        p1, _ = walk(d, BASE + cols, LIVE, R)
+        row("+ " + g, y, p1, f"{p_better(y, p1, p0, dates):.2f}")
+    allc = BASE + sum(RAMP_GROUPS.values(), [])
+    best, best_ap, best_cols, best_prm = None, -1, None, None
+    for name, cols, prm in (("all additions", allc, LIVE), ("live inputs, regularised", BASE, REG),
+                            ("all additions, regularised", allc, REG)):
+        p1, it = walk(d, cols, prm, R)
+        row(name, y, p1, f"{p_better(y, p1, p0, dates):.2f}  iterations {min(it)} to {max(it)}")
+        if ap(y, p1) > best_ap:
+            best, best_ap, best_cols, best_prm, best_name = p1, ap(y, p1), cols, prm, name
+    mo = pd.to_datetime(dates).to_period("M")
+    print(f"\n  by month, live against {best_name}:")
+    for m in sorted(set(mo)):
+        k = mo == m
+        print(f"  {m}  rate {y[k].mean():.3f}   live {ap(y[k], p0[k]):.3f}   new {ap(y[k], best[k]):.3f}")
+    days = sorted(d[d.date >= "2026-07-01"].date.unique())[::5]
+    ys, a, b = [], [], []
+    for day in days:
+        hist = d[d.date < day]
+        cut = hist.date.max() - pd.Timedelta(days=45)
+        t = d[d.date == day]
+        for cols, prm, acc in ((BASE, LIVE, a), (best_cols, best_prm, b)):
+            m, cal = fit(hist[hist.date <= cut], hist[hist.date > cut], cols, prm, R)
+            acc.append(cal(m.predict_proba(t[cols])[:, 1]))
+        ys.append(t[R].values)
+    ys, a, b = map(np.concatenate, (ys, a, b))
+    print(f"\n  live path, {len(days)} days, base rate {ys.mean():.3f}: live PR-AUC {ap(ys, a):.3f} Brier {brier(ys, a):.4f}; "
+          f"{best_name} PR-AUC {ap(ys, b):.3f} Brier {brier(ys, b):.4f}")
+
+
 def main():
+    if "--ramp" in sys.argv:
+        return ramp_main()
     quick = "--quick" in sys.argv
     df = f.build_feature_table(load_study2()).sort_values("datetime").reset_index(drop=True)
     d = add_candidates(df).dropna(subset=[Y]).reset_index(drop=True)

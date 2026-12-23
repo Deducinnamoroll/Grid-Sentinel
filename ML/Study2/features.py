@@ -195,6 +195,39 @@ def add_violation_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def add_ramp_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Inputs for the ramp-shock model only (added 2026-12-23, from
+    `violation_audit.py --ramp`). Ramps follow the daily schedule: a no-model
+    rule, "how often this slot had a ramp in the last 7 days", ranked slots
+    better than the live model (PR-AUC 0.780 against 0.721 in 2026). These add
+    the slot within the hour, the current demand and ramps, whether the hour
+    after this slot had a ramp 1, 2 and 7 days before, and yesterday's demand
+    change in each of the next four slots. Needs demand_delta_mw from
+    add_ramp_label. Looked up by clock time; only slots up to this one."""
+    df = df.sort_values("datetime").reset_index(drop=True)
+    s = df.set_index("datetime")
+    dd = s["demand_delta_mw"]
+    rp = (dd.abs() > RAMP_THRESHOLD_MW).astype(float).where(dd.notna())
+    lead = rp.rolling("60min").max().shift(-LEAD_SLOTS, freq=f"{SLOT_MINUTES}min").reindex(s.index)
+
+    def ago(x, delta):
+        return x.reindex(s.index - delta).values
+
+    df["minute"] = s.index.minute
+    df["slot"] = s.index.hour * 4 + s.index.minute // 15
+    df["demand_now"] = s["demand_met_mw"].values
+    df["ramp_now"] = rp.values
+    df["ramps_24h"] = rp.rolling("1D").sum().values
+    for k in (1, 2, 7):
+        df[f"ramp_lead_d{k}"] = ago(lead, pd.Timedelta(days=k))
+    df["ramp_same_slot_7d"] = np.nanmean([ago(lead, pd.Timedelta(days=k)) for k in range(1, 8)], axis=0)
+    for j in range(1, LEAD_SLOTS + 1):  # 1 day back, then j slots on: at most 23 hours ago
+        df[f"delta_yday_next{j}"] = ago(dd, pd.Timedelta(days=1) - pd.Timedelta(minutes=SLOT_MINUTES * j))
+    cols = [f"delta_yday_next{j}" for j in range(1, LEAD_SLOTS + 1)]
+    df["delta_yday_next_max"] = df[cols].abs().max(axis=1, skipna=True)
+    return df
+
+
 def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["hour"] = df["datetime"].dt.hour
@@ -267,6 +300,7 @@ def build_feature_table(scada_df: pd.DataFrame, study1_residual: pd.DataFrame = 
     df = add_ramp_label(df)
     df = add_slot_lag_features(df)
     df = add_violation_features(df)
+    df = add_ramp_features(df)
     df = add_time_features(df)
 
     if study1_residual is None:
@@ -321,12 +355,19 @@ FEATURE_COLS = [
 # better in all 12 months, and 0.255 to 0.325 on the daily-retrain path. The live
 # settings (learning rate 0.05, default leaves) let early stopping on average
 # precision end after 3 to 5 trees in quiet months; these keep 41 to 198. The
-# ramp-shock model still uses FEATURE_COLS and DEFAULT_PARAMS (not tested).
+# ramp-shock model has its own inputs since the same day (RAMP_FEATURE_COLS) and
+# keeps DEFAULT_PARAMS, which scored as well there (PR-AUC 0.853 against 0.857
+# regularised) and never stopped below 54 trees.
 VIOLATION_FEATURE_COLS = FEATURE_COLS + [
     "freq_now", "absdev", "dist_band",
     "viol_lead_d1", "viol_lead_d2", "viol_lead_d7", "same_slot_7d",
     "freq_roll4_min", "freq_roll4_max",
     "viol_now", "viol_4", "viol_24h",
+]
+RAMP_FEATURE_COLS = FEATURE_COLS + [
+    "minute", "slot", "demand_now", "ramp_now", "ramps_24h",
+    "ramp_lead_d1", "ramp_lead_d2", "ramp_lead_d7", "ramp_same_slot_7d",
+    "delta_yday_next1", "delta_yday_next2", "delta_yday_next3", "delta_yday_next4", "delta_yday_next_max",
 ]
 DEFAULT_PARAMS = dict(n_estimators=500, learning_rate=0.05)
 VIOLATION_PARAMS = dict(n_estimators=1000, learning_rate=0.03, num_leaves=15, min_child_samples=200,
@@ -337,6 +378,8 @@ def model_spec(target: str):
     """(feature columns, LightGBM settings) for a target."""
     if target == "violation_lead":
         return VIOLATION_FEATURE_COLS, VIOLATION_PARAMS
+    if target == "ramp_lead":
+        return RAMP_FEATURE_COLS, DEFAULT_PARAMS
     return FEATURE_COLS, DEFAULT_PARAMS
 
 

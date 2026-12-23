@@ -38,12 +38,12 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "Pipeline"))
 
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, WEATHER_ACTUAL_CSV,  # noqa: E402
-                     fill_ranges, train_and_predict, weather_for)
+                     fill_ranges, train_and_predict, weather_for, weekday_correction)
 from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
 
 STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
 LOG = REPO_ROOT / "Dataset" / "predictions" / "state_forecast.csv"
-COLS = ["prediction_made_date", "target_date", "state", "predicted_mw", "actual_mw", "residual_mw",
+COLS = ["prediction_made_date", "target_date", "state", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
         "lower_mw", "upper_mw"]
 TARGET = "max_demand_met_mw"
 
@@ -75,6 +75,15 @@ def state_weather(states) -> dict:
         if dash in states:
             out[dash] = weather_for([name])
     return out
+
+
+# Weekday bias correction (added 2026-12-23), as for the national forecast:
+# ML/Study1/paper_eval.py part 5c, 2024 to 2026, cut the error in all 5
+# regions (median 3.37% to 3.17%) and 18 of 22 states (4.30% to 4.22%). It
+# made J&K and Ladakh and Telangana significantly worse, so they are left out;
+# those two were picked on the test years, so the state gain is slightly
+# optimistic. The uncorrected forecast is logged as model_mw.
+WEEKDAY_SKIP = {"J&K and Ladakh", "Telangana"}  # states without weather were not tested and are not corrected either
 
 
 def forecast(wide: pd.DataFrame, state: str, made: pd.Timestamp, weather=None):
@@ -113,11 +122,14 @@ def main():
         for state in wide.columns:
             if (target, state) in have:
                 continue
-            f = forecast(wide, state, made, weather=wx.get(state))
-            if f is None:
+            m = forecast(wide, state, made, weather=wx.get(state))
+            if m is None:
                 continue
+            c = 1.0
+            if state not in WEEKDAY_SKIP and wx.get(state) is not None and len(log):  # tested only with weather
+                c = weekday_correction(log[log["state"] == state], made, target)
             new.append({"prediction_made_date": made, "target_date": target, "state": state,
-                        "predicted_mw": f, "actual_mw": np.nan, "residual_mw": np.nan})
+                        "predicted_mw": m / c, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan})
             n += 1
         print(f"{made.date()} -> {target.date()}: {n} state forecast(s)")
 

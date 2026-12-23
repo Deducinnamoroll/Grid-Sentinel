@@ -91,6 +91,17 @@ def _load_module(name, path):
     return module
 
 
+def gain_share(model, cols, top=10):
+    """Top inputs by share of total gain, in percent. Gain (how much each
+    input's splits improved the fit) replaced split counts on 2026-12-23:
+    counts favour inputs with many distinct values, and hid that the
+    violation model leans most on the distance from 50 Hz."""
+    g = pd.Series(model.booster_.feature_importance("gain"), index=cols)
+    out = (g / g.sum() * 100).round(1).sort_values(ascending=False).head(top).reset_index()
+    out.columns = ["feature", "importance"]
+    return out
+
+
 def clean_records(df):
     """NaN isn't valid JSON, convert to None so json.dump emits `null`."""
     return json.loads(df.to_json(orient="records", date_format="iso"))
@@ -270,11 +281,7 @@ def build_feature_importance(study2_f):
     X_val, y_val = val[feature_cols], val[TARGET] - val[f"{TARGET}_today"]
     model1 = lgb.LGBMRegressor(n_estimators=500, learning_rate=0.05, random_state=42, verbosity=-1)
     model1.fit(X_train, y_train, eval_set=[(X_val, y_val)], callbacks=[lgb.early_stopping(30, verbose=False)])
-    study1_importance = (
-        pd.Series(model1.feature_importances_, index=feature_cols)
-        .sort_values(ascending=False).head(10).reset_index()
-    )
-    study1_importance.columns = ["feature", "importance"]
+    study1_importance = gain_share(model1, feature_cols)
 
     # --- Study 2: violation + ramp-shock classifiers ---
     scada = load_study2(parse_dates=True)
@@ -293,11 +300,7 @@ def build_feature_importance(study2_f):
             eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
         )
-        imp = (
-            pd.Series(model.feature_importances_, index=cols)
-            .sort_values(ascending=False).head(10).reset_index()
-        )
-        imp.columns = ["feature", "importance"]
+        imp = gain_share(model, cols)
 
         # Best-F1 threshold selected on VAL, not on TEST/live data -- same
         # methodology-fix pattern as 03_violation_baseline.ipynb (2026-07-14):
@@ -917,6 +920,15 @@ def build_calibration(risk, thresholds):
 
     freq = pd.read_csv(DATASET_DIR / "study2_scada.csv", usecols=["date", "time", "freq_hz"])
     risk = risk.merge(freq, on=["date", "time"], how="left")
+    # Ramp baseline: share of the 7 previous days with a ramp in the hour after
+    # this slot (the log's own outcomes, all known by the day before).
+    w = risk.pivot_table(index="date", columns="time", values="actual_ramp")
+    w.index = pd.to_datetime(w.index)
+    w = w.reindex(pd.date_range(w.index.min(), w.index.max()))
+    past = w.shift(1).rolling(7, min_periods=4).mean()
+    past.index = past.index.strftime("%Y-%m-%d")
+    risk = risk.merge(past.stack().rename("ramp_same_slot_7d").reset_index().rename(columns={"level_0": "date"}),
+                      on=["date", "time"], how="left")
     out = {}
     for name, prob_col, act_col in (("violation", "violation_prob", "actual_violation"),
                                     ("ramp", "ramp_prob", "actual_ramp")):
@@ -941,8 +953,10 @@ def build_calibration(risk, thresholds):
             "auc": _fnum(roc_auc_score(y, p), 3),
             "avgPrecision": _fnum(average_precision_score(y, p), 3),
             "brier": _fnum(brier_score_loss(y, p), 4),
-            "baselineAvgPrecision": (_fnum(average_precision_score(y, (d["freq_hz"] - 50).abs().fillna(0)), 3)
-                                     if name == "violation" else None),
+            "baselineAvgPrecision": _fnum(average_precision_score(
+                y, (d["freq_hz"] - 50).abs().fillna(0) if name == "violation" else d["ramp_same_slot_7d"].fillna(0)), 3),
+            "baselineLabel": ("how far frequency already is from 50 Hz" if name == "violation"
+                              else "how often the same slot had a ramp in the previous week"),
             "threshold": _fnum(thr, 4),
             "flagged": n_flagged,
             "precision": _fnum(tp / n_flagged, 3) if n_flagged else None,

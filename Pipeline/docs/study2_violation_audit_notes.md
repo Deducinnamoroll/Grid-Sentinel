@@ -94,11 +94,28 @@ Share of total gain, model trained to 2026-11-07: distance from 50 Hz 22%, dista
 2. **Show the one-line rule as a baseline on the Models tab.** "Distance from 50 Hz now" is the honest bar for this model to clear, as naive persistence is for the demand forecast. The live model does not clear it today; the new one does (0.335 against 0.264).
 3. **Do not chase daily inputs further.** Weather, outages and the 7-day regime rates all made it worse (this audit and `study2_outband_notes.md`).
 
+## The ramp-shock model (`--ramp`, added 2026-12-23)
+
+Same walk-forward design, target `ramp_lead` (a slot-to-slot demand change over 3,500 MW in the next hour), test 2026, 33,882 slots, base rate 18.0%:
+
+| | PR-AUC | ROC | Brier | Top 5% | P(better) |
+|---|---|---|---|---|---|
+| Live model | 0.721 | 0.900 | 0.0869 | 91.6% | |
+| No model: share of the last 7 days with a ramp in this slot | **0.780** | 0.928 | 0.0663 | 94.0% | |
+| + slot within the hour, time of day | 0.752 | 0.912 | 0.0818 | 94.0% | 1.00 |
+| + current demand, ramp now, ramps in the last day | 0.742 | 0.908 | 0.0831 | 92.9% | 1.00 |
+| + same hour on earlier days (1, 2 and 7 days back) | 0.837 | 0.946 | 0.0631 | 96.1% | 1.00 |
+| + yesterday's demand change in each of the next four slots | 0.821 | 0.941 | 0.0677 | 97.5% | 1.00 |
+| **All additions (adopted)** | **0.853** | 0.952 | 0.0603 | 97.7% | 1.00 |
+| Live inputs, regularised | 0.720 | 0.902 | 0.0872 | 92.1% | 0.24 |
+| All additions, regularised | 0.857 | 0.953 | 0.0593 | 97.8% | 1.00 |
+
+The stopping problem did not affect this model (it kept 95 to 316 trees), but its inputs missed the schedule: ramps come at the same times each day (morning pick-up, the evening peak, the hour boundaries where schedules change), and the no-model rule beat it. Better in all 12 months (July 0.211 to 0.351, October 0.698 to 0.874); on the live path, 35 days from July, PR-AUC 0.721 to 0.858 and Brier 0.0849 to 0.0566. Adopted with the live settings: they score within 0.004 of the regularised ones, which once stopped at 4 trees.
+
 ## What was not tested, and might help
 
-- **The ramp-shock model** has the same early-stopping settings. Its PR-AUC (about 0.75) leaves less room, but the same stopping problem may apply.
 - **Higher-resolution frequency.** The SCADA series this project collects has one frequency value per 15-minute slot. Excursions build up over minutes, so a finer series, if one is published, would carry more of the signal than any new input at 15 minutes.
-- **Real-time market prices.** The power exchanges' real-time market clears in 15-minute blocks, and a scarce block should show in its price before it shows in frequency. Whether that data can be fetched for free and on time needs checking before any test.
+- **Real-time market prices.** The Indian Energy Exchange's real-time market clears in 15-minute blocks, and a scarce block should show in its price before it shows in frequency. Checked 2026-12-23: the market snapshot page shows every block from April 2022, the same day, but the site's terms of use allow personal, non-commercial use only and say that without IEX's express authorisation one must not download, copy, extract or distribute the content. A public repository and a Kaggle dataset would be distribution, so it is not scraped. It would need written permission from IEX first.
 
 ## Limits
 

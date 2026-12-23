@@ -32,11 +32,11 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, STUDY1_CSV, WEATHER_ACTUAL_CSV,  # noqa: E402
-                     fill_ranges, train_and_predict, weather_for)
+                     fill_ranges, train_and_predict, weather_for, weekday_correction)
 
 REGIONS = ["nr", "wr", "sr", "er", "ner"]
 LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_regional_forecast.csv"
-COLS = ["prediction_made_date", "target_date", "region", "predicted_mw", "actual_mw", "residual_mw",
+COLS = ["prediction_made_date", "target_date", "region", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
         "lower_mw", "upper_mw"]
 
 
@@ -67,6 +67,12 @@ def _fill_actuals(log, df):
             log.at[i, "actual_mw"] = a
             log.at[i, "residual_mw"] = a - log.at[i, "predicted_mw"]
     return log
+
+
+# Weekday bias correction (added 2026-12-23), as for the national forecast:
+# ML/Study1/paper_eval.py part 5c, 2024 to 2026, cut the error in all 5
+# regions (median 3.37% to 3.17%) and 18 of 22 states (4.30% to 4.22%). It
+# helped every region, so all are corrected. The uncorrected forecast is logged as model_mw.
 
 
 def main():
@@ -100,10 +106,13 @@ def main():
             if pd.isna(cut[_col(r)].iloc[-1]):
                 print(f"{r.upper()}: no data for {made.date()}, skipped")
                 continue
-            f, _, _ = train_and_predict(cut, target_col=_col(r), weather=wx.get(r))
-            print(f"{r.upper()} forecast for {target.date()}: {f:,.0f} MW")
+            m, _, _ = train_and_predict(cut, target_col=_col(r), weather=wx.get(r))
+            # weekday bias correction, as nationally (predict.weekday_correction)
+            c = weekday_correction(log[log["region"] == r.upper()], made, target) if len(log) else 1.0
+            f = m / c
+            print(f"{r.upper()} forecast for {target.date()}: {f:,.0f} MW (weekday factor {c:.4f})")
             new.append({"prediction_made_date": made, "target_date": target, "region": r.upper(),
-                        "predicted_mw": f, "actual_mw": np.nan, "residual_mw": np.nan})
+                        "predicted_mw": f, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan})
 
     if new:
         log = pd.concat([log, pd.DataFrame(new)], ignore_index=True)

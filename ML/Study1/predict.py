@@ -58,7 +58,7 @@ forecasts for the same target weekday known on the made day (at least 4).
 ML/Study1/paper_eval.py part 8: 1.88% -> 1.80% on the fixed split (DM p 1e-7),
 1.84% -> 1.81% on the rolling origin (p 0.006). The error is measured on the
 model's own forecast before this correction, logged as model_mw, so
-corrections do not stack. Regional and state forecasts are not corrected.
+corrections do not stack. Regional and most state forecasts get the same correction (predict_regional.py, predict_states.py).
 
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:

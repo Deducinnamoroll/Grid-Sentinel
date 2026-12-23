@@ -44,4 +44,25 @@ def test_distance_to_band():
     assert np.allclose(out["dist_band"], [0.2, 0.05, -0.05])
     assert list(out["viol_now"]) == [0.0, 0.0, 1.0]
     assert f.model_spec("violation_lead")[0] == f.VIOLATION_FEATURE_COLS
-    assert f.model_spec("ramp_lead")[0] == f.FEATURE_COLS
+
+
+def ramp_frame(days=10, seed=1):
+    t = pd.date_range("2026-03-01", periods=96 * days, freq="15min")
+    rng = np.random.default_rng(seed)
+    return pd.DataFrame({"datetime": t, "demand_met_mw": 200_000 + np.cumsum(rng.normal(0, 2500, len(t)))})
+
+
+def with_delta(d):
+    d = d.copy()
+    d["demand_delta_mw"] = d["demand_met_mw"].diff()
+    return d
+
+
+def test_ramp_inputs_no_look_ahead():
+    full = f.add_ramp_features(with_delta(ramp_frame()))
+    cut_at = full["datetime"].iloc[700]
+    part = f.add_ramp_features(with_delta(ramp_frame()[lambda d: d.datetime <= cut_at]))
+    cols = [c for c in f.RAMP_FEATURE_COLS if c in part.columns]
+    a = full[full.datetime <= cut_at][cols].reset_index(drop=True)
+    pd.testing.assert_frame_equal(a, part[cols].reset_index(drop=True))
+    assert f.model_spec("ramp_lead")[0] == f.RAMP_FEATURE_COLS

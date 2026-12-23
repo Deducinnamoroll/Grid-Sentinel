@@ -111,8 +111,9 @@ from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from backtest import HORIZON, LEVEL, REPO, load  # noqa: E402
+from backtest import HORIZON, LEVEL, REPO, load, weekday_bias  # noqa: E402
 from features import TARGET  # noqa: E402
+from predict import WEEKDAY_K, WEEKDAY_MIN, WEEKDAY_SHRINK  # noqa: E402
 from weather import MODEL_FEATURES, MODEL_VARS, WEATHER_FEATURES, weather_features  # noqa: E402
 
 warnings.filterwarnings("ignore")
@@ -204,12 +205,17 @@ def part1(ctx):
         "LightGBM, base": raw_b,
         "LightGBM + holiday": raw_b * factors[u],
         "LightGBM + weather": raw_w,
-        "LightGBM + weather + holiday (live)": raw_w * factors[u],
+        "LightGBM + weather + holiday": raw_w * factors[u],
     }
+    # The live forecast also takes out half the recent same-weekday bias
+    # (predict.weekday_correction, part 8), measured on the model's own errors.
+    arms["+ weekday correction (live)"] = weekday_bias(
+        feat.loc[u, "date"].values, feat.loc[u, "target_date"].values, arms["LightGBM + weather + holiday"],
+        actual[u], k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
     a = actual[u]
     months = feat.loc[u, "target_date"].dt.month.values
     ok = np.all([np.isfinite(v) for v in arms.values()], axis=0)
-    full = ape(a, arms["LightGBM + weather + holiday (live)"])
+    full = ape(a, arms["+ weekday correction (live)"])
     td = feat.loc[u, "target_date"]
     print(f"\n1. BASELINES AND ABLATION  {ok.sum()} test days ({td[ok].min().date()} to {td[ok].max().date()})")
     print(f"{'arm':<42}{'MAPE':>7}{'Apr-Jun':>9}{'RMSE MW':>9}   DM vs live (p)")
@@ -222,7 +228,8 @@ def part1(ctx):
             tail = f"   {dm:+6.2f} ({pv:.1g})"
         print(f"{k:<42}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%{rmse:>9,.0f}{tail}")
     ctx["full_ape"] = pd.Series(full, index=td.values)
-    ctx["live_pred"] = arms["LightGBM + weather + holiday (live)"]
+    ctx["live_pred"] = arms["+ weekday correction (live)"]
+    ctx["model_pred"] = arms["LightGBM + weather + holiday"]
 
 
 def part2(ctx):
@@ -258,7 +265,10 @@ def part3(ctx, start="2024-01-01", step=28):
               callbacks=[lgb.early_stopping(50, verbose=False)])
         m2 = lgb.LGBMRegressor(n_estimators=max(m.best_iteration_, 50), **LGB).fit(Xa[known], y[known])
         pred[test] = (m2.predict(Xf[test]) + today[test]) * factors[test]
-    ro = pd.DataFrame({"made": feat["date"], "target": tdate, "actual": actual, "pred": pred}).dropna()
+    ro = pd.DataFrame({"made": feat["date"], "target": tdate, "actual": actual, "model_pred": pred}).dropna()
+    ro = ro.sort_values("target").reset_index(drop=True)
+    ro["pred"] = weekday_bias(ro.made.values, ro.target.values, ro.model_pred.values, ro.actual.values,
+                              k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
     ro["ape"] = ape(ro.actual, ro.pred)
     ctx["ro"] = ro
     t = ro[ro.target >= "2024-01-01"]
@@ -383,12 +393,14 @@ def part5(ctx):
         _, dm_win, p_win = dm_test(r["wx_win_ape"][ok], r["wx_ape"][ok])
         _, dm_b, p_b = dm_test(r["blend_ape"][ok], r["wx_ape"][ok])
         _, dm_bn, p_bn = dm_test(r["blend_ape"][ok], r["naive_ape"][ok])
+        _, dm_wd, p_wd = dm_test(r["wx_wd_ape"][ok], r["wx_ape"][ok])
         rows.append(dict(area=name, kind=kind, n=int(ok.sum()), naive=r["naive_ape"][ok].mean(),
                          base=r["base_ape"][ok].mean(), wx=r["wx_ape"][ok].mean(),
                          dm_wx=dm_w, p_wx=p_w, dm_naive=dm_n, p_naive=p_n,
                          win=r["wx_win_ape"][ok].mean(), dm_win=dm_win, p_win=p_win,
                          blend_w=r["blend_w"], blend=r["blend_ape"][ok].mean(), dm_blend=dm_b, p_blend=p_b,
-                         dm_blend_naive=dm_bn, p_blend_naive=p_bn))
+                         dm_blend_naive=dm_bn, p_blend_naive=p_bn,
+                         wd=r["wx_wd_ape"][ok].mean(), dm_wd=dm_wd, p_wd=p_wd))
     t = pd.DataFrame(rows)
     for c in ("wx", "naive", "blend_naive"):
         t[f"holm_{c}"], t[f"bh_{c}"] = holm_bh(t[f"p_{c}"])
@@ -415,6 +427,14 @@ def part5(ctx):
               f"{g.win.median():.2f}%); blend better in {(g.blend < g.wx).sum()}, worse in {(g.blend > g.wx).sum()} "
               f"(median {g.blend.median():.2f}%); blend beats naive (Holm): "
               f"{((g.holm_blend_naive < 0.05) & (g.dm_blend_naive < 0)).sum()} of {len(g)}")
+    print(f"\n5c. WEEKDAY BIAS CORRECTION BY AREA  (half of the last {26} same-weekday forecasts' mean error, as live nationally)")
+    print(f"{'area':<18}{'weather':>8}{'+weekday':>9}   DM (p)")
+    for _, x in t.iterrows():
+        print(f"{x.area:<18}{x.wx:>7.2f}%{x.wd:>8.2f}%   {x.dm_wd:+5.2f} ({x.p_wd:.2g})")
+    t["holm_wd"], t["bh_wd"] = holm_bh(t["p_wd"])
+    for kind, g in t.groupby("kind", sort=False):
+        print(f"  {kind}s: better in {(g.wd < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> {g.wd.median():.2f}%); "
+              f"significant after Holm: better {((g.holm_wd < 0.05) & (g.dm_wd < 0)).sum()}, worse {((g.holm_wd < 0.05) & (g.dm_wd > 0)).sum()}")
     ctx["areas"] = t
     if ctx.get("write_results"):
         import json
@@ -525,7 +545,7 @@ def part7(ctx):
         "before (2026-12-22)": run(old_cols, factors=fac_old),
         "+ regional weather": run(factors=fac_old),
         "+ festival windows": run(old_cols),
-        "both (live now)": ctx["live_pred"],
+        "both (live, before part 8)": ctx["model_pred"],
         "both + spread": run(extra=(spread(act), spread(fc))),
     }
     aa = a[u]
@@ -545,30 +565,13 @@ def part7(ctx):
               f"{e[ok & nf].mean():>9.2f}%{tail}")
 
 
-def weekday_bias(made, target, pred, actual, k=8, shrink=1.0, min_n=4):
-    """Forecasts corrected by the recent mean signed error on the same target
-    weekday, using only errors whose target day is on or before the made day."""
-    made, target = pd.to_datetime(pd.Series(made)).values, pd.to_datetime(pd.Series(target))
-    dow = target.dt.dayofweek.values
-    target = target.values
-    err = (pred - actual) / actual
-    out = pred.astype(float).copy()
-    order = np.argsort(target, kind="stable")
-    for i in range(len(pred)):
-        known = order[target[order] <= made[i]]
-        same = known[(dow[known] == dow[i]) & np.isfinite(err[known])][-k:]
-        if len(same) >= min_n:
-            out[i] = pred[i] / (1 + shrink * err[same].mean())
-    return out
-
-
 def part8(ctx):
     feat, u = ctx["feat"], ctx["usable"]
     sets = {"fixed split": (feat.loc[u, "date"].values, feat.loc[u, "target_date"].values,
-                            ctx["live_pred"], ctx["actual"][u])}
+                            ctx["model_pred"], ctx["actual"][u])}
     if "ro" in ctx:
         ro = ctx["ro"]
-        sets["rolling origin"] = (ro.made.values, ro.target.values, ro.pred.values, ro.actual.values)
+        sets["rolling origin"] = (ro.made.values, ro.target.values, ro.model_pred.values, ro.actual.values)
     print("\n8. WEEKDAY BIAS CORRECTION  (mean signed error of the last K same-weekday forecasts)")
     print(f"{'forecasts':<16}{'variant':<18}{'MAPE':>7}{'Sunday':>8}{'Tuesday':>9}   DM vs none (p)")
     for name, (m, t, p_, a_) in sets.items():

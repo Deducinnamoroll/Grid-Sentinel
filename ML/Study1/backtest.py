@@ -169,6 +169,23 @@ def main():
     print("\nTop features (split count), weather model:\n" + imp.head(10).to_string())
 
 
+def weekday_bias(made, target, pred, actual, k=8, shrink=1.0, min_n=4):
+    """Forecasts corrected by the recent mean signed error on the same target
+    weekday, using only errors whose target day is on or before the made day."""
+    made, target = pd.to_datetime(pd.Series(made)).values, pd.to_datetime(pd.Series(target))
+    dow = target.dt.dayofweek.values
+    target = target.values
+    err = (pred - actual) / actual
+    out = pred.astype(float).copy()
+    order = np.argsort(target, kind="stable")
+    for i in range(len(pred)):
+        known = order[target[order] <= made[i]]
+        same = known[(dow[known] == dow[i]) & np.isfinite(err[known])][-k:]
+        if len(same) >= min_n:
+            out[i] = pred[i] / (1 + shrink * err[same].mean())
+    return out
+
+
 def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
     """Base and forecast-weather MAPE on the 2024-on test days that have a
     day-ahead weather forecast, and 80% conformal coverage for each. With
@@ -176,7 +193,8 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
     weather (keys naive_ape, base_ape, wx_ape; used by paper_eval.py), of the
     weather model with the national festival windows (wx_win_ape), and of a
     blend of the weather model with holiday-corrected persistence, its weight
-    chosen on the validation year from 0, 0.1, ..., 1 (blend_w, blend_ape)."""
+    chosen on the validation year from 0, 0.1, ..., 1 (blend_w, blend_ape),
+    and of the weather model with the national weekday correction (wx_wd_ape)."""
     feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
     feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
     base_cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
@@ -217,6 +235,9 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
             out["blend_w"] = float(w)
             pb = w * p + (1 - w) * today[te] * fac[te]
             out["blend_ape"] = np.abs(actual[te] - pb) / actual[te] * 100
+            pw = weekday_bias(feat.loc[te, "date"].values, feat.loc[te, "target_date"].values, p, actual[te],
+                              k=26, shrink=0.5, min_n=4)
+            out["wx_wd_ape"] = np.abs(actual[te] - pw) / actual[te] * 100
     return out
 
 

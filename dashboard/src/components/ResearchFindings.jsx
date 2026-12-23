@@ -156,7 +156,7 @@ export default function ResearchFindings({ hourDowHeatmap, monthSeasonality, sol
         </div>
 
         <div>
-          <div className="mb-3 text-sm font-medium text-slate-300">What drives each model (top 10 features, freshly retrained)</div>
+          <div className="mb-3 text-sm font-medium text-slate-300">What drives each model: the 10 inputs that improve its fit most, as a share of the total (freshly retrained)</div>
           <FeatureImportance featureImportance={featureImportance} />
         </div>
       </div>
