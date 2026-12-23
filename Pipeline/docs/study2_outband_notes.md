@@ -43,6 +43,8 @@ CEA's all-India forced outage of coal, lignite and nuclear capacity (`Dataset/ce
 
 Frequency excursions on India's grid are driven by things this data does not see at the right speed: individual unit trips as they happen, schedule changes at the hour boundaries, and inter-regional flow swings. Daily aggregates, of weather or of outages, cannot anticipate them. More 15-minute SCADA history as it accumulates is the most likely help. The live classifier is unchanged.
 
+A later audit, `study2_violation_audit_notes.md` (2026-12-23), found the gains that daily data could not give in the 15-minute data itself: the distance from 50 Hz and to the band edge, the same slot on earlier days, and steadier training settings raise the classifier's PR-AUC from 0.252 to 0.335.
+
 ## Usage
 
 ```
