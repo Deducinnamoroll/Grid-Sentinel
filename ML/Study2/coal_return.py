@@ -13,6 +13,9 @@ response splits exactly into those two parts.
    answer less whenever units do not come back?
 4. Why units were out, from the reason given for each one (outage_reasons_daily.csv,
    made by fetch_outage_reasons.py): which kind stopped coming back?
+5. The same reasons for June to December of 2023 to 2026, from daily energy: does
+   coal answer less when little is standing by? Three predictions were fixed
+   before the 2023 and 2024 reports were opened, and all three failed.
 
 Limits: the capacity out covers coal, lignite and nuclear together, and the
 reports do not say which units could have run. The split is arithmetic and does
@@ -100,6 +103,22 @@ def half_years(x, least=100):
     return pd.DataFrame(rows).T
 
 
+def after_low_standby(x, limit=3.0, prepare=wc.within_month, n=3000, seed=0):
+    """Coal per extra GW of need in weeks after a week with under `limit` GW standing by, in other weeks, and the interval of the gap."""
+    p = prepare(x[["need", "coal"]].dropna())
+    wk = p.index.to_period("W-SUN")
+    w = p.groupby(wk).mean().assign(n=p.groupby(wk).size(), spare=x["spare"].reindex(p.index).groupby(wk).mean())
+    before = w["spare"].copy()
+    before.index = before.index + 1
+    w = w.assign(before=before.reindex(w.index)).dropna()
+    top, low, few = (w["n"] * w["need"] * w["coal"]).to_numpy(), (w["n"] * w["need"] ** 2).to_numpy(), (w["before"] < limit).to_numpy()
+    rate = lambda i, k: top[i][k[i]].sum() / low[i][k[i]].sum()
+    rng = np.random.default_rng(seed)
+    gap = [rate(i, few) - rate(i, ~few) for i in (rng.integers(0, len(w), len(w)) for _ in range(n))]
+    every = np.arange(len(w))
+    return rate(every, few), rate(every, ~few), *np.quantile(gap, [0.025, 0.975]), int(few.sum()), int((~few).sum())
+
+
 def main():
     d = read("study2_scada").drop_duplicates(["date", "time"])
     d["need"] = d["net_demand_met_mw"] - d["storage_demand_mw"].fillna(0)
@@ -156,6 +175,22 @@ def main():
         w = wc.within_month(q)
         t = pd.DataFrame({"spare": q["spare"], "need": w["need"], "coal": w["coal"]}).groupby(q.index.to_period("W-SUN")).mean()
         print(f"  {y}: spare capacity in the third of weeks with the highest need for their month {t[t['need'] >= t['need'].quantile(2 / 3)]['spare'].mean():.1f} GW, in the lowest third {t[t['need'] <= t['need'].quantile(1 / 3)]['spare'].mean():.1f}")
+
+    print("\n5. FOUR YEARS, daily energy, 1 June to 22 December, weeks high for their month")
+    cols = ["coal", "out", *kinds]
+    x = energy_days(d.assign(c=d["storage_demand_mw"] / 1000).groupby("date")["c"].mean()).join(r[kinds], how="inner")
+    for name, f in (("as it is", wc.within_month), ("months' own trend removed", wc.detrended)):
+        e = {y: response(q, cols, prepare=f, seed=y)["between weeks"] for y, q in x.groupby(x.index.year)}
+        for y in e:
+            q = x[x.index.year == y]
+            print(f"  {name}, {y}: need {q['need'].mean():.0f} GW, spare {q['spare'].mean():.1f}, under 3 GW spare on {(q['spare'] < 3).mean():.0%} of days; " + ", ".join(f"{c} {v:+.2f}" for c, v in zip(cols, e[y][0])))
+        for y in (2023, 2024, 2025):
+            lo, hi = np.quantile(e[2026][1] - e[y][1], [0.025, 0.975], axis=0)
+            print(f"    2026 less {y}: " + ", ".join(f"{c} {v:+.2f} ({a:+.2f} to {b:+.2f})" for c, v, a, b in zip(cols, e[2026][0] - e[y][0], lo, hi)))
+        for years, q in (("all four years", x), ("without 2026", x[x.index.year < 2026])):
+            for limit in (2, 3, 4, 5):
+                a, b, lo, hi, n, m = after_low_standby(q, limit, f)
+                print(f"    {years}, coal after a week under {limit} GW spare {a:.2f} ({n} weeks), other weeks {b:.2f} ({m}), gap {a - b:+.2f} ({lo:+.2f} to {hi:+.2f})")
 
 
 if __name__ == "__main__":

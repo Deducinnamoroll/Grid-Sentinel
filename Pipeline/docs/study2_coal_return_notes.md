@@ -9,7 +9,7 @@
 
 ## In plain English
 
-In weeks when need stays high, coal covered much less of the extra in 2026 than in 2025 (see `study2_who_covers_notes.md`). This asks why. In 2025, coal units that had been off came back on in those weeks. In 2026 they almost stopped doing so. Units already running were worked harder, but that filled less than half the gap. The units had been standing by because nobody needed them, and in 2026 very few were left standing by.
+In weeks when need stays high, coal covered much less of the extra in 2026 than in 2025 (see `study2_who_covers_notes.md`). This asks why. In 2025, coal units that had been off came back on in those weeks. In 2026 they almost stopped doing so. Units already running were worked harder, but that filled less than half the gap. The units that came back in 2025 had mostly been standing by because nobody needed them, and in 2026 very few were left standing by. Reports for 2023 and 2024 show this is only part of the story: see "Four years".
 
 ## The split, evenings, June to December, weeks high for their month
 
@@ -37,7 +37,7 @@ Coal output is available capacity times how hard it is used, so its response spl
 
 ## Why units were out (added 2026-12-24)
 
-The authority's daily report gives a reason for each unit. 410 reports, 1 June to 22 December of both years, were read and each unit sorted by its reason. The sorting rules were written before any 2026 file was opened.
+The authority's daily report gives a reason for each unit. 410 reports, 1 June to 22 December of 2025 and 2026, were read first and each unit sorted by its reason. The sorting rules were written before any 2026 file was opened.
 
 | GW out on average | 2025 | 2026 |
 |---|---|---|
@@ -55,9 +55,36 @@ The authority's daily report gives a reason for each unit. 410 reports, 1 June t
 - **November 2026 is a check inside the year.** Need fell, spare capacity rose to 8.3 GW, and coal's response between weeks returned to 0.81. October had 1.4 GW spare and a response of 0.34.
 - **December 2026 does not fit as neatly:** 1.4 GW spare, yet a response of 0.91. Need was 20 GW lower than in October, so running units probably had room. Months hold only four or five weeks, and across all 14 months spare capacity and coal's response are not clearly related (rank correlation +0.21, p 0.47).
 
-**How to say it:** India's coal fleet answered long stretches of high need by calling units back from standby. In 2026 that standby was nearly used up, so it answered less. This is strong evidence for where and how, not an experiment.
+**How to say it:** see the end of "Four years". The first wording, that coal answered less because standby was used up, rested on two years and was too strong.
 
-Checks on the data: the totals match `cea_outages_daily.csv`, read by a different program, on all 409 shared days to within 1 MW. No file was missing or refused.
+Checks on the data: the totals match `cea_outages_daily.csv`, read by a different program, on all 409 shared days to within 1 MW. For 2023 and 2024 they match on all 408 days. The portal has no file for 19 June and 6 September 2024.
+
+## Four years (added 2026-12-24)
+
+Two years cannot show a pattern, so 408 more reports, June to December of 2023 and 2024, were read. Evening readings do not go back that far, so this uses daily energy. Three predictions were written down before any of these reports was opened. **All three failed.**
+
+| Prediction | Result |
+|---|---|
+| Standby averaged over 6 GW in 2023 and 2024 | No: 5.0 and 5.1 |
+| Standby fell by 0.4 to 0.8 GW per extra GW in high weeks | No: 0.31 and 0.25 |
+| Coal's response rises steadily with the month's average standby | Not shown: +0.015 per GW, -0.004 to +0.064 |
+
+| June to December, weeks | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|
+| Need, GW | 164 | 168 | 164 | 176 |
+| Standing by, GW | 5.0 | 5.1 | 11.9 | 2.8 |
+| Days with under 3 GW standing by | 39% | 31% | 7% | 71% |
+| Coal per extra GW | 0.90 | 0.90 | 0.98 | 0.68 |
+| Capacity coming back per extra GW | 0.38 | 0.37 | 0.73 | 0.06 |
+| of which from standby | 0.31 | 0.25 | 0.64 | 0.19 |
+
+- **2026 does stand out.** Coal's response was lower than in each earlier year (by 0.23, 0.22 and 0.30, every interval clear of zero), and so was the capacity coming back.
+- **2025 stands out too,** with twice the usual standby. Comparing only 2025 with 2026 made standby look like the whole reason.
+- **Against 2023 and 2024 standby is a small part:** 0.12 and 0.06 of about 0.32, with intervals that include zero. Against 2024 the larger part is broken units, which came back in high weeks then (0.13) and did not in 2026 (0.19 difference, 0.07 to 0.31).
+- **A shortage of standby does go with a weaker response.** After a week with under 3 GW standing by, coal covered 0.71 (43 weeks), against 0.97 in other weeks (74), a gap of -0.27 (-0.40 to -0.13). The 3 GW limit was already in use before the new reports were opened, but this test was thought of after the predictions failed. Limits of 2, 4 and 5 GW give -0.25, -0.25 and -0.24. Without 2026 the gap is -0.19 (-0.40 to +0.02), so the earlier years alone do not settle it.
+- **Slow change within months matters.** With each month's own trend removed, coal's response in 2026 is 0.87, much like 2023 (0.86), and the gap after low standby shrinks to -0.10 (-0.19 to -0.01). Part of the fall in 2026 is need and coal drifting apart over a month, not week to week.
+
+**How to say it now:** coal answered long stretches of high need less in 2026 than in any of the three years before, because units that were out did not come back. Very little was standing by, and coal answers less after weeks like that, but low standby alone does not explain the whole change.
 
 ## Could government orders explain it? (added 2026-12-24)
 

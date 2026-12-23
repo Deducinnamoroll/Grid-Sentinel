@@ -5,7 +5,7 @@ day, for coal_return.py (added 2026-12-24).
 The Central Electricity Authority's daily maintenance report (sub-report 10 on
 https://npp.gov.in/publishedReports) lists every unit that is out, its size and a
 reason. This keeps one row per day: GW out by kind of reason, 1 June to
-22 December of 2025 and 2026. Kinds, first match wins:
+22 December of 2023 to 2026. Kinds, first match wins:
 
     long_out     out for more than a year already
     saving_coal  "conservation of main fuel"
@@ -24,7 +24,7 @@ Each file is about 66 KB. Days already in the output are skipped. A day whose
 units do not add up to the report's own total within 3% is not kept.
 
 Usage:
-    python ML/Study2/fetch_outage_reasons.py              # about 20 minutes for all days
+    python ML/Study2/fetch_outage_reasons.py              # about 40 minutes for all days
     python ML/Study2/fetch_outage_reasons.py --folder X   # read files already saved as X/2025-06-01.xls
 """
 
@@ -40,7 +40,7 @@ import urllib3
 
 OUT = Path(__file__).resolve().parent / "outage_reasons_daily.csv"
 URL = "https://npp.gov.in/public-reports/cea/daily/dgr/{:%d-%m-%Y}/dgr10-{:%Y-%m-%d}.xls"
-DAYS = [d for y in (2025, 2026) for d in pd.date_range(f"{y}-06-01", f"{y}-12-22")]
+DAYS = [d for y in (2023, 2024, 2025, 2026) for d in pd.date_range(f"{y}-06-01", f"{y}-12-22")]
 KINDS = ["long_out", "saving_coal", "no_coal", "spare", "planned", "broken"]
 SAVING = re.compile(r"CONSERVATION")
 NO_COAL = re.compile(r"(?:SHORTAGE|WANT|LACK|NON.?AVAILABILITY|LOW STOCK) OF (?:COAL|FUEL|LIGNITE)|(?:COAL|FUEL|LIGNITE) (?:SHORTAGE|STOCK|NOT AVAILABLE|SUPPLY)")

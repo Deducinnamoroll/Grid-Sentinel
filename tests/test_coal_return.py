@@ -30,3 +30,15 @@ def test_response_puts_returning_units_in_the_weekly_part():
     assert yes["between weeks"][0][1] > 0.5 and yes["between weeks"][0][3] < -0.6
     assert abs(yes["within the week"][0][1]) < 0.05 and abs(yes["within the week"][0][2] - 0.6) < 0.05
     assert abs(no["between weeks"][0][1]) < 0.01
+
+
+def test_coal_after_low_standby_is_told_apart():
+    days = pd.date_range("2025-06-02", periods=140)
+    week = np.arange(140) // 7
+    need = pd.Series(170 + 8 * np.sin(week * 1.7), index=days)
+    spare = pd.Series(np.where(week % 4 < 2, 1.0, 9.0), index=days)
+    few = np.where((week - 1) % 4 < 2, 0.5, 0.9)
+    level = need.groupby(days.to_period("M")).transform("mean")
+    x = pd.DataFrame({"need": need, "coal": few * (need - level), "spare": spare})
+    low, other, *_ = c.after_low_standby(x, prepare=lambda p: p.assign(need=p["need"] - level), n=20)
+    assert abs(low - 0.5) < 0.02 and abs(other - 0.9) < 0.02
