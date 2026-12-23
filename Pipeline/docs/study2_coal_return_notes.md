@@ -70,6 +70,7 @@ Checks on the data: the totals match `cea_outages_daily.csv`, read by a differen
 - The split is arithmetic. It shows where the fall happened, not what caused it.
 - Reasons are what plants report, and a plant may prefer one word to another. A plant short of coal can also run at part load, which these reports do not show. Running units were used as hard as in 2025, so this looks small.
 - Reasons cover June to December of two years only.
+- **Higher need is not the only possible reason standby shrank.** In 2026 the power ministry also ordered some plants to run at full capacity, among them the imported-coal plant at Mundra ([Reuters report, 27 September 2026](https://tribune.com.pk/story/2631582/india-orders-coal-plants-to-run-at-full-capacity)). We have not separated the two. One search on 2026-12-24 found no published figure for standby capacity in 2026.
 - Capacity out covers coal, lignite and nuclear together.
 - Installed capacity is from the coal stock report, which starts in mid-2024, so the split itself cannot go further back.
 - "Every half-year" is 15 points, with 2020 January to May missing.
