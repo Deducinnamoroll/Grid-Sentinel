@@ -146,6 +146,11 @@ def main():
         s = response(q, ["coal"], n=2)["between weeks"][0][0]
         swing = wc.by_pace(wc.within_month(q))["between weeks"]["need"].std()
         print(f"  {y}-{m:02d}: need {q['need'].mean():.0f} GW, spare {q['spare'].mean():.1f}, coal's response between weeks {s:+.2f}" + (" (weeks hardly differ, ignore)" if swing < 3 else ""))
+    print("  Could government orders explain it? (Mundra ordered to run from April 2026, maintenance put off April to June, factory-owned plants ordered from October)")
+    print("    " + "; ".join(f"{y}: broken down apart from Tata's Mundra plant {(r[a:b]['broken'] - r[a:b]['mundra']).clip(lower=0).mean():.1f} GW, Mundra out {r[a:b]['mundra'].mean():.1f}" for y, (a, b) in wc.YEARS.items()))
+    z = x.join(r["spare_imported"]).assign(**{"spare, not imported coal": lambda t: t["spare"] - t["spare_imported"]})
+    for name, q in (("June to December", z), ("July to September, between the orders", z[z.index.month.isin([7, 8, 9])])):
+        print(f"    {name}: {compare(q, ['coal', 'spare', 'spare, not imported coal'])['between weeks']}; average spare " + ", ".join(f"{v:.1f}" for v in q["spare"].groupby(q.index.year).mean()))
     for y, (a, b) in wc.YEARS.items():
         q = x[a:b]
         w = wc.within_month(q)

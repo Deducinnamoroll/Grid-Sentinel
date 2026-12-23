@@ -44,11 +44,13 @@ The authority's daily report gives a reason for each unit. 410 reports, 1 June t
 | Spare: reserve shutdown, standby, low schedule, low demand | 11.9 | 2.8 |
 | Short of coal, or saving it | 1.1 | 0.4 |
 | Planned work | 13.3 | 10.0 |
-| Broken down | 21.0 | 20.7 |
+| Listed as broken down | 21.0 | 20.7 |
+| The same without Tata's Mundra plant | 17.6 | 20.3 |
 | Out for over a year | 2.0 | 1.5 |
 
 - **Spare units are the ones that came back.** For each extra GW in high weeks, spare capacity fell by 0.58 GW in 2025 and 0.18 in 2026, a change of 0.40 (0.16 to 0.56). In June to August alone, before the worst of the coal shortage: 0.41 (0.18 to 0.65). Mornings and nights agree (0.42 and 0.43). With each month's own trend removed it is 0.28, but the interval just reaches zero (-0.02 to 0.49).
 - **Breakdowns added a little:** a change of 0.14 (0.01 to 0.30), which is gone once trends are removed.
+- **Correction, 2026-12-24.** We first wrote that breakdowns were the same in both years. That was wrong. Tata's 4 GW Mundra plant was shut from July 2025 to March 2026 but is listed as broken down for all of it. Without it, breakdowns were about 3 GW higher in 2026.
 - **There was nothing left to call.** In the third of weeks with the highest need, 1.1 GW was spare in 2026, against 9.5 in 2025. Spare capacity was under 3 GW on 71% of days, against 7%.
 - **November 2026 is a check inside the year.** Need fell, spare capacity rose to 8.3 GW, and coal's response between weeks returned to 0.81. October had 1.4 GW spare and a response of 0.34.
 - **December 2026 does not fit as neatly:** 1.4 GW spare, yet a response of 0.91. Need was 20 GW lower than in October, so running units probably had room. Months hold only four or five weeks, and across all 14 months spare capacity and coal's response are not clearly related (rank correlation +0.21, p 0.47).
@@ -56,6 +58,22 @@ The authority's daily report gives a reason for each unit. 410 reports, 1 June t
 **How to say it:** India's coal fleet answered long stretches of high need by calling units back from standby. In 2026 that standby was nearly used up, so it answered less. This is strong evidence for where and how, not an experiment.
 
 Checks on the data: the totals match `cea_outages_daily.csv`, read by a different program, on all 409 shared days to within 1 MW. No file was missing or refused.
+
+## Could government orders explain it? (added 2026-12-24)
+
+Not by calling these plants off standby. Three measures were found for 2026:
+
+| Measure | Dates | Why it does not explain the fall in standby |
+|---|---|---|
+| Tata's Mundra plant ordered to run ([report](https://psuwatch.com/newsupdates/govt-extends-section-11-directions-for-tata-powers-mundra-icb-plant-to-december-31)) | 1 April to 31 December | It was never counted as standby in 2025, but as broken down |
+| Planned maintenance put off ([report](https://www.goodreturns.in/news/india-delays-thermal-plant-maintenance-to-add-10000-mw-for-summer-peak-011-1501681.html)) | April to June | Over before July |
+| 112 factory-owned coal plants ordered to run ([report](https://powerline.net.in/news/mop-directs-captive-coal-plants-to-maximise-generation-till-december-2026-12583513)) | 1 October to 31 December | Began after September, and few such plants are in these reports |
+
+- **July to September falls between them** and shows the change most strongly. Spare capacity averaged 8.5 GW in 2025 and 2.1 in 2026. For each extra GW in high weeks it fell by 0.76 GW and 0.11, a change of 0.65 (0.35 to 0.85). Mundra was still under its order then.
+- **Without any plant built for imported coal** the change is 0.39 (0.17 to 0.54), against 0.40 with them. Spare capacity outside those plants fell from 10.4 GW to 2.0.
+- More supply from ordered plants should leave more units on standby, not fewer. So the orders probably hid part of the fall.
+
+What remains is higher need, about 20 GW more in the evening. That is the likely reason, not a proven one.
 
 ## Every half-year since 2019 (daily energy)
 
@@ -70,7 +88,8 @@ Checks on the data: the totals match `cea_outages_daily.csv`, read by a differen
 - The split is arithmetic. It shows where the fall happened, not what caused it.
 - Reasons are what plants report, and a plant may prefer one word to another. A plant short of coal can also run at part load, which these reports do not show. Running units were used as hard as in 2025, so this looks small.
 - Reasons cover June to December of two years only.
-- **Higher need is not the only possible reason standby shrank.** In 2026 the power ministry also ordered some plants to run at full capacity, among them the imported-coal plant at Mundra ([Reuters report, 27 September 2026](https://tribune.com.pk/story/2631582/india-orders-coal-plants-to-run-at-full-capacity)). We have not separated the two. One search on 2026-12-24 found no published figure for standby capacity in 2026.
+- One search on 2026-12-24 found no published figure for standby capacity in 2026.
+- Two ministry documents on the orders and the press release on maintenance refused our request (error 403), so dates come from news reports, and the list of imported-coal plants is our own. One search summary says the older order for all such plants ended on 30 June 2025, which we could not confirm.
 - Capacity out covers coal, lignite and nuclear together.
 - Installed capacity is from the coal stock report, which starts in mid-2024, so the split itself cannot go further back.
 - "Every half-year" is 15 points, with 2020 January to May missing.

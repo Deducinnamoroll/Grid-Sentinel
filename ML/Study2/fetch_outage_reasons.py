@@ -15,6 +15,11 @@ reason. This keeps one row per day: GW out by kind of reason, 1 June to
     planned      anything else in the planned column
     broken       everything else
 
+Two more columns, both already counted above: `mundra`, Tata's imported-coal plant
+at Mundra out for any reason (shut July 2025 to March 2026 but listed as broken
+down, then ordered to run from April 2026), and `spare_imported`, the part of
+`spare` at plants built for imported coal.
+
 Each file is about 66 KB. Days already in the output are skipped. A day whose
 units do not add up to the report's own total within 3% is not kept.
 
@@ -39,6 +44,8 @@ DAYS = [d for y in (2025, 2026) for d in pd.date_range(f"{y}-06-01", f"{y}-12-22
 KINDS = ["long_out", "saving_coal", "no_coal", "spare", "planned", "broken"]
 SAVING = re.compile(r"CONSERVATION")
 NO_COAL = re.compile(r"(?:SHORTAGE|WANT|LACK|NON.?AVAILABILITY|LOW STOCK) OF (?:COAL|FUEL|LIGNITE)|(?:COAL|FUEL|LIGNITE) (?:SHORTAGE|STOCK|NOT AVAILABLE|SUPPLY)")
+MUNDRA = re.compile(r"MUNDRA UM")
+IMPORTED = re.compile(r"MUNDRA|UDUPI|SALAYA|RATNAGIRI|TORANGALLU|ITPCL|MUTHIARA|TROMBAY|SIMHAPURI|THAMMINAPATNAM|MEENAKSHI")      # our own list, the official one could not be opened
 SPARE = re.compile(r"RESERVE SHUT|\bRSD\b|STANDBY|STAND BY|LOW SCHED|LOW SYSTEM|LOW DEMAND|NO DEMAND")
 
 
@@ -63,7 +70,7 @@ def units(x):
         if str(r[0]).strip() == "Total":
             total = mw.sum()
         elif pd.notna(r[c["unit"]]) and mw.notna().any() and not str(r[0]).strip().isdigit():
-            row = {"state": str(r[0]).strip(), "unit": str(r[c["unit"]]), "start": str(r[c["start"]]), "planned": mw.iloc[0] > 0, "mw": mw.sum(), "reason": str(r[c["reason"]]).upper()}
+            row = {"state": str(r[0]).strip(), "plant": " ".join(str(r[c["plant"]]).upper().split()), "unit": str(r[c["unit"]]), "start": str(r[c["start"]]), "planned": mw.iloc[0] > 0, "mw": mw.sum(), "reason": str(r[c["reason"]]).upper()}
             last = rows[-1] if rows else {}
             if all(last.get(k) == row[k] for k in ("state", "unit", "start", "mw")) and row["start"] != "nan":
                 last["reason"] += " " + row["reason"]        # one unit split over a page break
@@ -80,6 +87,8 @@ def summary(x, day):
     out = (pd.Timestamp(day) - pd.to_datetime(u["start"], format="%d/%m/%Y %H:%M", errors="coerce")).dt.days.fillna(0)
     u["kind"] = [kind(*v) for v in zip(u["reason"], u["planned"], out)]
     g = u.groupby("kind")["mw"].sum().reindex(KINDS, fill_value=0) / 1000
+    g["mundra"] = u.loc[u["plant"].str.contains(MUNDRA), "mw"].sum() / 1000
+    g["spare_imported"] = u.loc[(u["kind"] == "spare") & u["plant"].str.contains(IMPORTED), "mw"].sum() / 1000
     return {"date": f"{pd.Timestamp(day):%Y-%m-%d}", **g.round(3).to_dict(), "total": round(total / 1000, 3)}
 
 
