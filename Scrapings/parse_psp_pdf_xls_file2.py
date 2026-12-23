@@ -941,6 +941,14 @@ def _reconcile_daily(row):
     if fvi is not None and not (0 <= fvi <= FVI_MAX):
         print(f"  {tag}: freq_fvi {fvi} outside [0, {FVI_MAX}], nulled (source typo)")
         row["freq_fvi"] = None
+
+    # 24.03.2020 (report of 25.03.20) prints 0 as every region's maximum demand
+    # while energy was met as usual: a source error, nulled (added 2026-12-23).
+    energy = num("energy_met_total_mu")
+    if energy and energy > 0 and num("max_demand_met_total_mw") == 0:
+        print(f"  {tag}: max_demand_met_* printed as 0 with {energy} MU met, nulled (source error)")
+        for r in ("nr", "wr", "sr", "er", "ner", "total"):
+            row[f"max_demand_met_{r}_mw"] = None
     return row
 
 

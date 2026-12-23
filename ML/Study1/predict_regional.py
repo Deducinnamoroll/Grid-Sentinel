@@ -13,7 +13,7 @@ Weather and ranges (added 2026-12-23): each region's model gets the weather
 of that region's states, energy-weighted (predict.weather_for), the
 day-ahead forecast for the target day when forecasting. In the backtest
 (ML/Study1/backtest.py --areas) it cut MAPE in all five regions, the
-Northern Region's from 4.23% to 3.32%. Each row has an 80% range from that
+Northern Region's from 4.06% to 3.39%. Each row has an 80% range from that
 region's own last 180 scored errors (none until it has 30).
 
 Usage:

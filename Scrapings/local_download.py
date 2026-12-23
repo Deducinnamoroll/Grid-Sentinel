@@ -2,6 +2,10 @@
 local_download.py -- Run locally (on Windows) to download today's PSP file and
 push it to the repo. GitHub Actions will then parse and update the CSVs.
 
+Also fetches Grid-India's daily forecast error reports
+(fetch_gridindia_forecast.py, added here 2026-12-23): GitHub's runners cannot
+reach grid-india.in's API, so this PC is the only place that file is updated.
+
 Usage:
     python Scrapings/local_download.py                    # today + yesterday
     python Scrapings/local_download.py --date 2026-06-19  # specific file date
@@ -87,12 +91,24 @@ def main():
                 log.info(f"Copied to Dataset/Raw/File2_Raw: {raw_file.name}")
             new_files.append(raw_file.name)
 
-    if not new_files:
+    # Grid-India's own forecast error. A failure here must not stop the raw push.
+    err_csv = "Dataset/gridindia_forecast_error_daily.csv"
+    try:
+        from fetch_gridindia_forecast import update as update_gridindia
+        update_gridindia(False)
+    except Exception as exc:
+        log.warning(f"Grid-India forecast error fetch failed: {exc}")
+
+    git("add", "Dataset/Raw/File2_Raw/", "Dataset/Raw/File3_Raw/", err_csv)
+    staged = subprocess.run(["git", "-C", str(REPO_ROOT), "diff", "--cached", "--name-only"],
+                            capture_output=True, text=True).stdout.split()
+    if not new_files and err_csv not in staged:
         log.info("No new files downloaded -- nothing to push.")
         return
+    if not new_files:
+        new_files = ["Grid-India forecast error rows"]
 
     # Commit and push so GitHub Actions picks it up for parsing
-    git("add", "Dataset/Raw/File2_Raw/", "Dataset/Raw/File3_Raw/")
     status = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "status", "--porcelain"],
         capture_output=True, text=True

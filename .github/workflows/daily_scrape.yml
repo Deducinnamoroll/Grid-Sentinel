@@ -127,10 +127,9 @@ jobs:
         run: python Scrapings/fetch_cea.py
         continue-on-error: true
 
-      - name: Fetch Grid-India demand forecasts
-        if: steps.outcome.outputs.changed == 'true'
-        run: python Scrapings/fetch_gridindia_forecast.py
-        continue-on-error: true
+      # Grid-India's forecast error reports are fetched by the local scheduler
+      # (Scrapings/local_download.py), not here: GitHub's runners cannot reach
+      # grid-india.in's API (first tried here 2026-12-23: "did not answer").
 
       # ── 5. Study 1 next-day forecast ───────────────────────────────────────
       # Retrains fresh each run (seconds, not minutes -- see ML/Study1/predict.py's

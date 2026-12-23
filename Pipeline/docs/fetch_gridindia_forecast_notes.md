@@ -1,6 +1,6 @@
 # Notes: Scrapings/fetch_gridindia_forecast.py
 
-**Runs:** daily in `.github/workflows/daily_scrape.yml` ("Fetch Grid-India demand forecasts")
+**Runs:** on the user's PC, from `Scrapings/local_download.py` (the scheduler task, twice a day), since 2026-12-23. It was first in `.github/workflows/daily_scrape.yml`, but on its first CI run the API "did not answer": GitHub's runners cannot reach grid-india.in, the same reason the PSP downloads run locally. The PC commits the CSV with the raw files; CI then publishes it.
 **Writes:** `Dataset/gridindia_forecast_error_daily.csv`
 **Source:** Grid-India's [daily demand forecast error notes](https://grid-india.in/en/operations/demand-forecast-error-daily), published under IEGC 2023 clause 31.2(i)
 **Added:** 2026-12-23
@@ -42,6 +42,7 @@ Our live log (from July 2026) has no overlap with the `peak` rows, so there is n
 
 - **Files are listed through the site's own API** (`webapi.grid-india.in`, the calls its pages make) and downloaded from `webcdn.grid-india.in`. The certificate chain is incomplete, so requests are made with verification off, as in `download_psp_new.py`.
 - **Week-ahead forecasts were tried and left out.** Grid-India also publishes week-ahead charts as PDFs, but 178 of 252 had no readable figures, and the only issue date is the upload time, which for many files is months after the week (re-uploads). A forecast whose issue date is unknown cannot be scored fairly.
+- **Re-uploads.** Grid-India sometimes uploads a day's note again under a new file name (2025-06-23 and 2025-07-18, seen 2026-12-23, same values). Rows are kept one per date, the newest file winning, so a re-upload changes only the `file` column.
 - **A note that does not parse is reported, not guessed.** It is listed as UNREADABLE and the rest continue.
 
 ## Usage

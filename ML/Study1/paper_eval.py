@@ -1,0 +1,311 @@
+"""
+paper_eval.py -- The evaluation a paper on the national forecast needs
+(added 2026-12-23). Four parts, all on the same 2-day-ahead target as the live
+forecast (predict.py), and only with information a live run would have had:
+the day-ahead weather forecast, never the weather that happened.
+
+1. Baselines and ablation (fixed split, as backtest.py: train 2019-2022,
+   validation 2023, test 2024 on). Naive persistence, seasonal naive (the
+   same weekday a week earlier), a seasonal ARIMA, a ridge regression with
+   the same features, and LightGBM with and without the holiday correction
+   and the weather. Every arm is compared with the full model (LightGBM,
+   weather, holiday correction: the live model) by a Diebold-Mariano test on
+   absolute percentage error, with the Harvey, Leybourne and Newbold
+   small-sample correction.
+
+2. Against Grid-India. The same test of our full model against NLDC's own
+   published day-ahead peak error (measure = peak, to 2026-01-13).
+
+3. Rolling origin. Instead of one model trained on 2019-2022, the full model
+   is retrained every 28 days on everything known by then (the last year held
+   out for early stopping, then refitted on all of it) and forecasts the next
+   28 days, from 2024 (the first year with a complete stored day-ahead
+   weather forecast; before 2024 it has temperature only). Reported beside
+   the fixed split on the same days.
+
+4. Ranges (80%) on the rolling-origin forecasts. 2024 is a burn-in year that
+   builds up past errors; ranges are scored from 2025, when the seasonal
+   method has a previous year of the same season. Each method sees
+   only errors whose actual was known on the made day:
+     fixed         +/- the 80th percentile of the validation-year error (2023)
+     rolling       +/- the 80th percentile of the last 180 known errors (live)
+     seasonal      the same, from known errors whose target fell within 45
+                   calendar days of this target's day of the year, in any
+                   past year (falls back to rolling with fewer than 60)
+     ACI           rolling, with the level adjusted after every scored day
+                   (adaptive conformal inference, Gibbs and Candes 2021):
+                   alpha <- alpha + gamma * (0.2 - miss), gamma = 0.01
+     seasonal+ACI  both
+   Scored by coverage overall and in each season, the spread of monthly
+   coverage (lower: more even through the year), average width, and the
+   interval score (Gneiting and Raftery 2007; lower is better), which charges
+   width and, for misses, 2 / 0.2 times the distance outside.
+
+Usage:
+    python ML/Study1/paper_eval.py
+"""
+
+import sys
+import warnings
+from pathlib import Path
+
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+from scipy import stats
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import StandardScaler
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backtest import HORIZON, LEVEL, REPO, load  # noqa: E402
+from features import TARGET  # noqa: E402
+from weather import WEATHER_FEATURES, weather_features  # noqa: E402
+
+warnings.filterwarnings("ignore")
+LGB = dict(learning_rate=0.03, random_state=42, verbosity=-1)
+ALPHA = 1 - LEVEL
+SEASONS = {"Apr-Jun": [4, 5, 6], "Jul-Sep": [7, 8, 9], "Oct-Nov": [10, 11], "Dec-Mar": [12, 1, 2, 3]}
+
+
+def dm_test(loss_a, loss_b, h=HORIZON):
+    """Diebold-Mariano on two loss series (a minus b), HLN-corrected, Newey-West
+    variance with h-1 lags. Negative statistic: a has lower loss. Returns
+    (mean difference, statistic, two-sided p)."""
+    d = np.asarray(loss_a, dtype=float) - np.asarray(loss_b, dtype=float)
+    n = len(d)
+    dc = d - d.mean()
+    var = dc @ dc / n
+    for k in range(1, h):
+        var += 2 * (dc[k:] @ dc[:-k]) / n
+    dm = d.mean() / np.sqrt(var / n)
+    dm *= np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n)
+    return d.mean(), dm, 2 * stats.t.sf(abs(dm), df=n - 1)
+
+
+def ape(actual, pred):
+    return np.abs(actual - pred) / actual * 100
+
+
+def sarima_forecasts(daily: pd.DataFrame, made: pd.Series) -> np.ndarray:
+    """Seasonal ARIMA(1,1,1)(1,0,1)7 on log peak, fitted on 2019-2023, then run
+    over the whole series with those parameters (no refit); for each made day,
+    the 2-step forecast from the data up to it."""
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+    raw = daily.set_index("date")[TARGET].asfreq("D")
+    s = np.log(raw.where(raw > 0))  # 2020-03-24 is stored as 0 MW
+    s = s[s.index >= "2019-01-01"]
+    # Parameters from a gap-filled copy (the start-value routine cannot take the
+    # 59 missing days); the filter below then runs over the real series, gaps and all.
+    train = s[s.index <= "2023-12-31"].interpolate()
+    fit = SARIMAX(train, order=(1, 1, 1), seasonal_order=(1, 0, 1, 7)).fit(disp=False)
+    full = fit.apply(s)
+    pos = {d: i for i, d in enumerate(s.index)}
+    out = np.full(len(made), np.nan)
+    for j, d in enumerate(made):
+        i = pos.get(d)
+        if i is None or i + HORIZON >= len(s):
+            continue
+        # dynamic is an offset from start: 0 = forecast from data up to the made day only
+        p = full.get_prediction(start=i + 1, end=i + HORIZON, dynamic=0)
+        out[j] = np.exp(p.predicted_mean.iloc[-1])
+    return out
+
+
+def part1(ctx):
+    feat, today, actual, factors, u = ctx["feat"], ctx["today"], ctx["actual"], ctx["factors"], ctx["usable"]
+    tr, va = ctx["tr"], ctx["va"]
+    Xb, Xa, Xf = ctx["Xb"], ctx["Xa"], ctx["Xf"]
+    y = actual - today
+
+    def lgbm(X):
+        m = lgb.LGBMRegressor(n_estimators=1000, **LGB)
+        m.fit(X[tr], y[tr], eval_set=[(X[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        return m
+
+    m_b, m_w = lgbm(Xb), lgbm(Xa)
+    ctx["best_iter"] = m_w.best_iteration_
+    raw_b = m_b.predict(Xb[u]) + today[u]
+    raw_w = m_w.predict(Xf[u]) + today[u]
+
+    by_date = ctx["daily"].set_index("date")[TARGET]
+    seas = (feat.loc[u, "target_date"] - pd.Timedelta(days=7)).map(by_date).values
+
+    fin = np.isfinite(y)  # a few made days are themselves gaps
+    rtr, rva = tr & fin, va & fin
+    Xtr, Xva, Xte = Xa[rtr].fillna(0), Xa[rva].fillna(0), Xf[u].fillna(0)
+    sc = StandardScaler().fit(Xtr)
+    best = min((np.mean(np.abs(Ridge(alpha=a).fit(sc.transform(Xtr), y[rtr]).predict(sc.transform(Xva)) - y[rva])), a)
+               for a in (0.1, 1, 10, 100, 1000))[1]
+    ridge = Ridge(alpha=best).fit(sc.transform(Xtr), y[rtr])
+    lin = (ridge.predict(sc.transform(Xte)) + today[u]) * factors[u]
+
+    print("  fitting the seasonal ARIMA ...", flush=True)
+    sar = sarima_forecasts(ctx["daily"], feat.loc[u, "date"]) * factors[u]
+
+    arms = {
+        "Naive (made day's peak)": today[u],
+        "Seasonal naive (a week before)": seas,
+        "Seasonal ARIMA + holiday": sar,
+        f"Ridge, weather + holiday (alpha {best:g})": lin,
+        "LightGBM, base": raw_b,
+        "LightGBM + holiday": raw_b * factors[u],
+        "LightGBM + weather": raw_w,
+        "LightGBM + weather + holiday (live)": raw_w * factors[u],
+    }
+    a = actual[u]
+    months = feat.loc[u, "target_date"].dt.month.values
+    ok = np.all([np.isfinite(v) for v in arms.values()], axis=0)
+    full = ape(a, arms["LightGBM + weather + holiday (live)"])
+    td = feat.loc[u, "target_date"]
+    print(f"\n1. BASELINES AND ABLATION  {ok.sum()} test days ({td[ok].min().date()} to {td[ok].max().date()})")
+    print(f"{'arm':<42}{'MAPE':>7}{'Apr-Jun':>9}{'RMSE MW':>9}   DM vs live (p)")
+    for k, p in arms.items():
+        e = ape(a, p)
+        rmse = np.sqrt(np.mean((a[ok] - p[ok]) ** 2))
+        tail = ""
+        if not k.endswith("(live)"):
+            _, dm, pv = dm_test(e[ok], full[ok])
+            tail = f"   {dm:+6.2f} ({pv:.1g})"
+        print(f"{k:<42}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%{rmse:>9,.0f}{tail}")
+    ctx["full_ape"] = pd.Series(full, index=td.values)
+
+
+def part2(ctx):
+    gi = pd.read_csv(REPO / "Dataset/gridindia_forecast_error_daily.csv", parse_dates=["date"])
+    gi = gi[gi["measure"] == "peak"].set_index("date")["da_demand_err_pct"]
+    j = pd.concat([ctx["full_ape"].rename("ours"), gi.rename("nldc")], axis=1, join="inner").dropna().sort_index()
+    diff, dm, p = dm_test(j.ours.values, j.nldc.values)
+    _, dm7, p7 = dm_test(j.ours.values, j.nldc.values, h=8)
+    print(f"\n2. AGAINST GRID-INDIA  {len(j)} days, {j.index.min().date()} to {j.index.max().date()}")
+    print(f"  ours {j.ours.mean():.2f}%  NLDC {j.nldc.mean():.2f}%  difference {diff:+.2f} points, "
+          f"ours closer on {(j.ours < j.nldc).mean():.0%} of days")
+    print(f"  DM {dm:+.2f} (p {p:.2g}); with 7 lags for autocorrelation, {dm7:+.2f} (p {p7:.2g})")
+    for y_, g in j.groupby(j.index.year):
+        print(f"  {y_}: {len(g)} days, ours {g.ours.mean():.2f}% NLDC {g.nldc.mean():.2f}%")
+
+
+def part3(ctx, start="2024-01-01", step=28):
+    feat, today, actual, factors = ctx["feat"], ctx["today"], ctx["actual"], ctx["factors"]
+    Xa, Xf = ctx["Xa"], ctx["Xf"]
+    y = actual - today
+    tdate = feat["target_date"]
+    pred = np.full(len(feat), np.nan)
+    have_fc = Xf[WEATHER_FEATURES].notna().all(axis=1).values
+    for f0 in pd.date_range(start, feat["date"].max() + pd.Timedelta(days=1), freq=f"{step}D"):
+        f1 = f0 + pd.Timedelta(days=step)
+        known = (tdate < f0).values & np.isfinite(y)
+        test = ((feat["date"] >= f0) & (feat["date"] < f1)).values & have_fc
+        if not test.any():
+            continue
+        val = known & (tdate >= f0 - pd.Timedelta(days=365)).values
+        m = lgb.LGBMRegressor(n_estimators=2000, **LGB)
+        m.fit(Xa[known & ~val], y[known & ~val], eval_set=[(Xa[val], y[val])],
+              callbacks=[lgb.early_stopping(50, verbose=False)])
+        m2 = lgb.LGBMRegressor(n_estimators=max(m.best_iteration_, 50), **LGB).fit(Xa[known], y[known])
+        pred[test] = (m2.predict(Xf[test]) + today[test]) * factors[test]
+    ro = pd.DataFrame({"made": feat["date"], "target": tdate, "actual": actual, "pred": pred}).dropna()
+    ro["ape"] = ape(ro.actual, ro.pred)
+    ctx["ro"] = ro
+    t = ro[ro.target >= "2024-01-01"]
+    j = pd.concat([t.set_index("target")["ape"].rename("ro"), ctx["full_ape"].rename("fixed")], axis=1, join="inner")
+    print(f"\n3. ROLLING ORIGIN  retrained every {step} days from {start}; {len(ro)} forecasts")
+    print(f"  2024 on, same {len(j)} days: rolling {j.ro.mean():.2f}%  fixed split {j.fixed.mean():.2f}%")
+    for y_, g in ro.groupby(ro.target.dt.year):
+        print(f"  {y_}: {len(g)} days, MAPE {g.ape.mean():.2f}%")
+    _, dm, p = dm_test(j.ro.values, j.fixed.values)
+    print(f"  DM rolling vs fixed {dm:+.2f} (p {p:.2g})")
+
+
+def part4(ctx, window=180, min_seasonal=60, gamma=0.01):
+    ro = ctx["ro"].sort_values("made").reset_index(drop=True)
+    va, actual, today = ctx["va"], ctx["actual"], ctx["today"]
+    y = actual - today
+    trf = ctx["tr"] & np.isfinite(y)
+    m = lgb.LGBMRegressor(n_estimators=ctx["best_iter"], **LGB).fit(ctx["Xa"][trf], y[trf])
+    pv = (m.predict(ctx["Xa"][va]) + today[va]) * ctx["factors"][va]
+    k_fixed = np.quantile(np.abs(actual[va] - pv) / pv, LEVEL)
+
+    rel = (np.abs(ro.actual - ro.pred) / ro.pred).values  # error as a share of the forecast
+    made, target = ro.made.values, ro.target.values
+    doy = ro.target.dt.dayofyear.values
+    order = np.argsort(target, kind="stable")  # errors become known in target order
+    t_sorted, rel_sorted, doy_sorted = target[order], rel[order], doy[order]
+
+    def width(i, level, seasonal):
+        n = np.searchsorted(t_sorted, made[i], side="right")  # known on the made day
+        if n == 0:
+            return np.nan
+        if seasonal:
+            dd = np.abs(doy_sorted[:n] - doy[i])
+            near = np.minimum(dd, 365 - dd) <= 45
+            if near.sum() >= min_seasonal:
+                return np.quantile(rel_sorted[:n][near], level)
+        return np.quantile(rel_sorted[max(0, n - window):n], level)
+
+    res = {}
+    for name, seasonal, adaptive in [("fixed", None, False), ("rolling", False, False), ("seasonal", True, False),
+                                     ("ACI", False, True), ("seasonal+ACI", True, True)]:
+        k = np.full(len(ro), np.nan)
+        a_t, pending = ALPHA, []  # (target day, miss) not yet known
+        for i in range(len(ro)):
+            if adaptive:
+                pending.sort()
+                while pending and pending[0][0] <= made[i]:
+                    a_t += gamma * (ALPHA - pending.pop(0)[1])
+            lvl = float(np.clip(1 - a_t, 0.5, 0.995))
+            k[i] = k_fixed if seasonal is None else width(i, lvl, seasonal)
+            if adaptive and np.isfinite(k[i]):
+                pending.append((target[i], float(rel[i] > k[i])))
+        res[name] = k
+
+    a, p = ro.actual.values, ro.pred.values
+    month = ro.target.dt.month.values
+    ym = ro.target.dt.to_period("M").values
+    rows = np.flatnonzero(ro.target >= "2025-01-01")
+    print(f"\n4. RANGES ({LEVEL:.0%}) on the rolling-origin forecasts, {len(rows)} days from 2025 (2024: burn-in)")
+    print(f"{'method':<15}{'cover':>7}" + "".join(f"{s:>9}" for s in SEASONS)
+          + f"{'mo. SD':>8}{'width':>8}{'score':>8}   DM score vs rolling (p)")
+    common = rows[np.all([np.isfinite(k[rows]) for k in res.values()], axis=0)]
+
+    def daily_score(k, r):
+        lo, hi = p[r] * (1 - k[r]), p[r] * (1 + k[r])
+        return ((hi - lo) + 2 / ALPHA * (np.maximum(lo - a[r], 0) + np.maximum(a[r] - hi, 0))) / a[r] * 100
+
+    base_score = daily_score(res["rolling"], common)
+    for name, k in res.items():
+        r = common
+        lo, hi = p[r] * (1 - k[r]), p[r] * (1 + k[r])
+        inside = (a[r] >= lo) & (a[r] <= hi)
+        score = (hi - lo) + 2 / ALPHA * (np.maximum(lo - a[r], 0) + np.maximum(a[r] - hi, 0))
+        mo_sd = pd.Series(inside).groupby(ym[r]).mean().std() * 100
+        seas = "".join(f"{inside[np.isin(month[r], ms)].mean():>9.0%}" for ms in SEASONS.values())
+        tail = ""
+        if name != "rolling":
+            _, dm, pv = dm_test(daily_score(k, r), base_score)
+            tail = f"   {dm:+.2f} ({pv:.2g})"
+        print(f"{name:<15}{inside.mean():>7.1%}{seas}{mo_sd:>6.1f}pt"
+              f"{np.mean((hi - lo) / a[r]) * 100:>7.2f}%{np.mean(score / a[r]) * 100:>7.2f}%{tail}")
+
+
+def main():
+    daily, feat, base_cols, actual_wx, fc_wx, factors = load()
+    with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx)
+    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx)
+    te = (feat["date"] >= "2024-01-01").values
+    usable = (te & with_actual[WEATHER_FEATURES].notna().all(axis=1).values
+              & with_fc[WEATHER_FEATURES].notna().all(axis=1).values)
+    ctx = dict(
+        daily=daily, feat=feat, factors=factors, usable=usable,
+        today=feat[f"{TARGET}_today"].values, actual=feat[TARGET].values,
+        tr=(feat["date"] <= "2022-12-31").values,
+        va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
+        Xb=feat[base_cols], Xa=with_actual[base_cols + WEATHER_FEATURES], Xf=with_fc[base_cols + WEATHER_FEATURES],
+    )
+    part1(ctx)
+    part2(ctx)
+    part3(ctx)
+    part4(ctx)
+
+
+if __name__ == "__main__":
+    main()

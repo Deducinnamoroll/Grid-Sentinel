@@ -23,9 +23,11 @@ Train 2019 to 2022, validation 2023, test 2024-01-01 to 2026-12-21; forecast mad
 | Model | MAPE | Apr to Jun | Dec to Feb | 90th percentile error |
 |---|---|---|---|---|
 | Naive (made day's peak) | 2.97% | 3.21% | 2.16% | 6.65% |
-| No weather (the previous live model) | 2.35% | 2.71% | 1.67% | 4.98% |
-| Observed weather (upper bound) | 1.97% | 2.05% | 1.43% | 4.16% |
-| **Day-ahead forecast weather (now live)** | **2.02%** | **2.14%** | **1.42%** | **4.18%** |
+| No weather (the previous live model) | 2.35% | 2.74% | 1.66% | 4.99% |
+| Observed weather (upper bound) | 1.85% | 1.91% | 1.45% | 3.85% |
+| **Day-ahead forecast weather (now live)** | **1.94%** | **2.02%** | **1.42%** | **4.14%** |
+
+Rerun 2026-12-23 after 2020-03-24's zero maximum demand (a source error) was blanked; before that the forecast-weather arm read 2.02%. The day sat in the training years as a made day of 0 MW.
 
 The fair arm, forecast weather, gets almost all of the gain the observed weather allows, because a one-day-ahead weather forecast of a state's daily temperature is already good. The biggest gain is in the pre-monsoon summer, when air conditioning drives the peak. The most used weather features are the day-to-day change in cooling degree days and in feels-like maximum temperature.
 
@@ -33,10 +35,10 @@ The fair arm, forecast weather, gets almost all of the gain the observed weather
 
 | Model / method | Coverage | Average width |
 |---|---|---|
-| No weather, quantile LightGBM | 82.8% | 9.3% of the actual |
-| No weather, conformal (±4.0%) | 82.7% | 8.0% |
-| Forecast weather, quantile LightGBM | 64.5% | 5.3% (too narrow, overconfident) |
-| Forecast weather, conformal (±3.1%) | 78.2% | 6.2% |
+| No weather, quantile LightGBM | 78.4% | 9.1% of the actual |
+| No weather, conformal (±4.1%) | 83.4% | 8.1% |
+| Forecast weather, quantile LightGBM | 65.6% | 5.3% (too narrow, overconfident) |
+| Forecast weather, conformal (±2.9%) | 77.6% | 5.7% |
 
 Conformal ranges stay honest with either model; quantile models with weather do not. The live range is conformal (see `study1_predict_notes.md`).
 
@@ -45,8 +47,10 @@ Against Grid-India's published day-ahead error on the day's peak (719 days, 2024
 | Forecast | Mean | Median | Closer than NLDC on |
 |---|---|---|---|
 | NLDC day-ahead, as published | 2.40% | 1.90% | |
-| Ours, no weather | 2.25% | 1.74% | 55% of days |
-| Ours, forecast weather | 1.93% | 1.51% | 62% of days |
+| Ours, no weather | 2.25% | 1.78% | 56% of days |
+| Ours, forecast weather | 1.90% | 1.55% | 63% of days |
+
+A Diebold-Mariano test (`paper_eval.py`) puts the gap well past chance (p below 0.0001); see `study1_paper_eval_notes.md`.
 
 NLDC's forecast is made a day later than ours, with more information, and its error is self-reported, so read this as "on par with or slightly better than", not a clean win.
 
@@ -56,11 +60,11 @@ The same base-against-forecast-weather test per area, each area's weather built 
 
 | Area | Base MAPE | With weather |
 |---|---|---|
-| North | 4.23% | 3.32% |
-| West | 2.65% | 2.52% |
-| South | 3.71% | 3.46% |
-| East | 3.84% | 3.16% |
-| North-east | 5.19% | 4.53% |
+| North | 4.06% | 3.39% |
+| West | 2.52% | 2.35% |
+| South | 3.67% | 3.37% |
+| East | 3.90% | 3.11% |
+| North-east | 5.17% | 4.57% |
 | 22 states, median | 4.72% | 4.30% |
 
 Weather helped all five regions and 19 of 22 states; Jharkhand (1.8% worse), Kerala (4.3%) and Madhya Pradesh (2.5%) were the exceptions. The conformal 80% range with weather covered a median 77% of days across areas.

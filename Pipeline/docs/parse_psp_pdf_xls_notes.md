@@ -38,6 +38,12 @@ Verification: all 12 originally-affected rows confirmed populated after the fix,
 
 ---
 
+## Zero maximum demand on 2020-03-24, fixed 2026-12-23
+
+The report of 25.03.20 (for 24 March 2020, the day the national lockdown was announced) prints 0 as the maximum demand met in every region and nationally, while energy met is a normal 2,975 MU. The parser copied it faithfully, so `study1_daily` and `study1_hourly` (24 rows) held a peak of 0 MW. Found by `ML/Study1/paper_eval.py`, whose seasonal ARIMA takes the log of the peak.
+
+`_reconcile_daily()` (all three parser copies) now blanks `max_demand_met_{nr,wr,sr,er,ner,total}_mw` when the national figure is 0 with energy met, and `Pipeline/validate.py` fails if it comes back. The stored rows were blanked in place. The day was in every forecast model's training years as a made day of 0 MW; without it the national backtest error with weather is 1.94%, not 2.02%.
+
 ## Source-side share and FVI errors, fixed 2026-11-08
 
 Found while building the dashboard tabs: `share_res_pct` disagreed with `gen_res_mu / gen_total_mu * 100` by more than 1 point on 8 days, `share_nonfossil_pct` disagreed with `(gen_hydro_mu + gen_nuclear_mu + gen_res_mu) / gen_total_mu * 100` on 12 days, and `freq_fvi` read 49.215 on 2021-03-02 (every other day is below 0.43).

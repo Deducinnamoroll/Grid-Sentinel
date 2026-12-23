@@ -49,7 +49,7 @@ export default function RegionalForecastPanel({ rows }) {
   return (
     <SectionCard
       title="Regional peak forecast"
-      subtitle="The same model and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead. In a 2024 to 2026 backtest it beat simply repeating recent days in every region; the small North-Eastern grid is the hardest to call. Since 23 December 2026 each region's model also gets the weather forecast for its own states, which in a separate backtest cut error in all five regions (the north's from 4.23% to 3.32%); the backtest columns below are from before weather."
+      subtitle="The same model and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead. In a 2024 to 2026 backtest it beat simply repeating recent days in every region; the small North-Eastern grid is the hardest to call. Since 23 December 2026 each region's model also gets the weather forecast for its own states, which in a separate backtest cut error in all five regions (the north's from 4.06% to 3.39%); the backtest columns below are from before weather."
       accent="violet"
     >
       <div className="overflow-x-auto">

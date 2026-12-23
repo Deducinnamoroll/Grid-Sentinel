@@ -57,6 +57,7 @@ All four datasets also get two checks not repeated in each table below (added 20
 | `share_res_pct` vs gen columns | FAIL | Within 1.0 point of `gen_res_mu / gen_total_mu * 100` |
 | `share_nonfossil_pct` vs gen columns | FAIL | Within 1.0 point of `(gen_hydro_mu + gen_nuclear_mu + gen_res_mu) / gen_total_mu * 100` |
 | `freq_fvi` range | FAIL outside [0, 5], WARN above 1 | Real days 2018-2026 are 0.01 to 0.43 |
+| Zero maximum demand | FAIL | `max_demand_met_total_mw` = 0 on a day with energy met (2020-03-24 in the source; nulled by the parsers since 2026-12-23). Also run on study1_hourly and study2_scada |
 
 The 7 IR corridors checked are: ER-NR, ER-WR, ER-SR, ER-NER, NER-NR, WR-NR, WR-SR.
 

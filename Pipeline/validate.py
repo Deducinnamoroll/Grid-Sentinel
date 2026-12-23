@@ -215,6 +215,16 @@ def _check_gen_share_and_fvi(df: pd.DataFrame, label: str) -> None:
         else:
             ok(label, f"freq_fvi within [0, {FVI_WARN}]")
 
+    # A zero national maximum demand on a day with energy met is a source error
+    # (24.03.2020), nulled by _reconcile_daily in the parsers.
+    if {"max_demand_met_total_mw", "energy_met_total_mu"} <= set(df.columns):
+        zero = (df["max_demand_met_total_mw"] == 0) & (df["energy_met_total_mu"] > 0)
+        if zero.any():
+            dates = sorted(df.loc[zero, "date"].astype(str).str[:10].unique())
+            fail(label, f"max_demand_met_total_mw is 0 on {len(dates)} day(s) with energy met: {dates}")
+        else:
+            ok(label, "no zero maximum demand on a day with energy met")
+
 
 # ── study1_daily checks ───────────────────────────────────────────────────────
 
