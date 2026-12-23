@@ -97,9 +97,11 @@ import lightgbm as lgb
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from features import build_feature_table, make_ahead_target, HolidayCorrection, NATIONAL_WINDOWS, TARGET  # noqa: E402
 from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
+from model_versions import stamp  # noqa: E402
 
 NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 
@@ -111,7 +113,7 @@ FORECAST_LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_forecast.csv"
 HORIZON_DAYS = 2
 
 FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
-                 "lower_mw", "upper_mw"]
+                 "lower_mw", "upper_mw", "model_version", "logged_on"]
 
 USE_WEATHER = True
 WEATHER_ACTUAL_CSV = REPO_ROOT / "Dataset" / "weather_daily.csv"
@@ -385,6 +387,7 @@ def main():
                 "residual_mw": np.nan,
                 "lower_mw": forecast * (1 - k),
                 "upper_mw": forecast * (1 + k),
+                **stamp("national"),
             }])
             log = pd.concat([log, new_row], ignore_index=True)
 
@@ -397,7 +400,7 @@ def main():
     for c in ("prediction_made_date", "target_date"):
         log[c] = pd.to_datetime(log[c]).dt.strftime("%Y-%m-%d")
     FORECAST_LOG.parent.mkdir(parents=True, exist_ok=True)
-    log.to_csv(FORECAST_LOG, index=False)
+    log.reindex(columns=FORECAST_COLS).to_csv(FORECAST_LOG, index=False)
 
     n_backfilled = log["actual_mw"].notna().sum()
     print(f"Wrote {len(log)} row(s) -> {FORECAST_LOG} ({n_backfilled} with a known actual/residual)")

@@ -42,6 +42,8 @@ Same rationale as `ML/Study1/predict.py`: training two LightGBM classifiers on ~
 | `actual_violation` | Filled in once resolvable from later data; blank until then |
 | `actual_ramp` | Filled in alongside `actual_violation` |
 
+Since 2026-12-23 each new row also has `model_version` and `logged_on`: see `model_versions_notes.md`.
+
 ---
 
 ## Verified 2026-07-11

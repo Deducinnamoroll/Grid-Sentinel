@@ -30,14 +30,16 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, STUDY1_CSV, WEATHER_ACTUAL_CSV,  # noqa: E402
                      fill_ranges, train_and_predict, weather_for, weekday_correction)
+from model_versions import stamp  # noqa: E402
 
 REGIONS = ["nr", "wr", "sr", "er", "ner"]
 LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_regional_forecast.csv"
 COLS = ["prediction_made_date", "target_date", "region", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
-        "lower_mw", "upper_mw"]
+        "lower_mw", "upper_mw", "model_version", "logged_on"]
 
 
 def region_weather():
@@ -112,7 +114,8 @@ def main():
             f = m / c
             print(f"{r.upper()} forecast for {target.date()}: {f:,.0f} MW (weekday factor {c:.4f})")
             new.append({"prediction_made_date": made, "target_date": target, "region": r.upper(),
-                        "predicted_mw": f, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan})
+                        "predicted_mw": f, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan,
+                        **stamp("regional")})
 
     if new:
         log = pd.concat([log, pd.DataFrame(new)], ignore_index=True)
@@ -122,7 +125,7 @@ def main():
     for c in ("prediction_made_date", "target_date"):
         log[c] = pd.to_datetime(log[c]).dt.strftime("%Y-%m-%d")
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    log[COLS].to_csv(LOG, index=False)
+    log.reindex(columns=COLS).to_csv(LOG, index=False)
     print(f"Wrote {len(log)} row(s) -> {LOG} ({log['actual_mw'].notna().sum()} scored)")
 
 

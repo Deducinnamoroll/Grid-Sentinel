@@ -38,6 +38,8 @@ This is different from `03_baseline.ipynb`, which uses a fixed train/val/test sp
 | `actual_mw` | Filled in once `target_date` arrives in `study1_daily.csv`; blank until then |
 | `residual_mw` | `actual_mw - predicted_mw`, filled in alongside `actual_mw` |
 
+Since 2026-12-23 each new row also has `model_version` and `logged_on`: see `model_versions_notes.md`.
+
 ---
 
 ## Verified 2026-07-10

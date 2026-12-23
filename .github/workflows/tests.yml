@@ -10,6 +10,7 @@ on:
       - 'Scrapings/**'
       - 'Pipeline/study2_io.py'
       - 'Pipeline/dashboard_insights.py'
+      - 'ML/**/*.py'
       - 'tests/**'
       - '.github/workflows/tests.yml'
   workflow_dispatch:
@@ -27,7 +28,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install pandas openpyxl pdfplumber requests urllib3 xlrd pytest
+        run: pip install pandas openpyxl pdfplumber requests urllib3 xlrd lightgbm scikit-learn pytest
 
       - name: Run parser tests
         run: python -m pytest tests -q

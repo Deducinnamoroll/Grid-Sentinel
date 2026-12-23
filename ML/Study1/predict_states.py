@@ -35,16 +35,18 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent / "Pipeline"))
 
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, WEATHER_ACTUAL_CSV,  # noqa: E402
                      fill_ranges, train_and_predict, weather_for, weekday_correction)
 from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
+from model_versions import stamp  # noqa: E402
 
 STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
 LOG = REPO_ROOT / "Dataset" / "predictions" / "state_forecast.csv"
 COLS = ["prediction_made_date", "target_date", "state", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
-        "lower_mw", "upper_mw"]
+        "lower_mw", "upper_mw", "model_version", "logged_on"]
 TARGET = "max_demand_met_mw"
 
 
@@ -129,7 +131,8 @@ def main():
             if state not in WEEKDAY_SKIP and wx.get(state) is not None and len(log):  # tested only with weather
                 c = weekday_correction(log[log["state"] == state], made, target)
             new.append({"prediction_made_date": made, "target_date": target, "state": state,
-                        "predicted_mw": m / c, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan})
+                        "predicted_mw": m / c, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan,
+                        **stamp("states")})
             n += 1
         print(f"{made.date()} -> {target.date()}: {n} state forecast(s)")
 
@@ -146,7 +149,7 @@ def main():
     for c in ("prediction_made_date", "target_date"):
         log[c] = pd.to_datetime(log[c]).dt.strftime("%Y-%m-%d")
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    log[COLS].to_csv(LOG, index=False)
+    log.reindex(columns=COLS).to_csv(LOG, index=False)
     print(f"Wrote {len(log)} row(s) -> {LOG} ({log['actual_mw'].notna().sum()} scored)")
 
 

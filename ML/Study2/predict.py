@@ -50,17 +50,20 @@ import lightgbm as lgb
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from features import build_feature_table, build_study1_residual_signal, fit_platt, model_spec  # noqa: E402
 
 # study2_scada.csv is stored slim; load_study2() re-joins study1_daily's columns.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "Pipeline"))
 from study2_io import load_study2  # noqa: E402
+from model_versions import stamp  # noqa: E402
 
 STUDY2_CSV = REPO_ROOT / "Dataset" / "study2_scada.csv"
 RISK_LOG = REPO_ROOT / "Dataset" / "predictions" / "study2_risk.csv"
 
-RISK_COLS = ["date", "time", "violation_prob", "ramp_prob", "actual_violation", "actual_ramp"]
+RISK_COLS = ["date", "time", "violation_prob", "ramp_prob", "actual_violation", "actual_ramp",
+             "model_version", "logged_on"]
 
 # Early-stopping holdout: last 45 days of the training window (roughly 2x Study 1's
 # 90-day holdout in row-count terms, since this data has 96 rows/day).
@@ -213,6 +216,7 @@ def main():
         else:
             new_rows["actual_violation"] = np.nan
             new_rows["actual_ramp"] = np.nan
+            new_rows = new_rows.assign(**stamp("risk"))
             log = pd.concat([log, new_rows[RISK_COLS]], ignore_index=True)
             existing_keys.update(zip(new_rows["date"], new_rows["time"]))
 
@@ -225,7 +229,7 @@ def main():
     # rebuilt from empty). Always write bare dates, as Study 1's log does.
     log["date"] = pd.to_datetime(log["date"]).dt.strftime("%Y-%m-%d")
     RISK_LOG.parent.mkdir(parents=True, exist_ok=True)
-    log.to_csv(RISK_LOG, index=False)
+    log.reindex(columns=RISK_COLS).to_csv(RISK_LOG, index=False)
 
     n_backfilled = log["actual_violation"].notna().sum()
     print(f"Wrote {len(log)} row(s) -> {RISK_LOG} ({n_backfilled} with a known actual outcome)")
