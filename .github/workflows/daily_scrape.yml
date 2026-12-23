@@ -2,6 +2,7 @@ name: Daily PSP Scrape
 
 on:
   push:
+    branches: [main]   # without this, pushing a version tag starts a run too
     paths:
       - 'Dataset/Raw/File2_Raw/**'
       - 'Dataset/Raw/File3_Raw/**'
