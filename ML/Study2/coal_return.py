@@ -11,10 +11,12 @@ response splits exactly into those two parts.
 2. Rivals: less water, gas, the coal shortage, plants at their limit.
 3. The same response from daily energy, for every half-year since 2019: does coal
    answer less whenever units do not come back?
+4. Why units were out, from the reason given for each one (outage_reasons_daily.csv,
+   made by fetch_outage_reasons.py): which kind stopped coming back?
 
 Limits: the capacity out covers coal, lignite and nuclear together, and the
 reports do not say which units could have run. The split is arithmetic and does
-not by itself show what caused what.
+not by itself show what caused what. Reasons are as reported by the plants.
 
 Usage:
     python ML/Study2/coal_return.py     # about 15 seconds
@@ -29,6 +31,7 @@ from scipy.stats import spearmanr
 import who_covers as wc
 
 REPO = Path(__file__).resolve().parents[2]
+REASONS = REPO / "ML/Study2/outage_reasons_daily.csv"
 OUT = ["planned_mw", "forced_major_mw", "forced_minor_mw", "other_mw"]
 
 
@@ -125,6 +128,29 @@ def main():
     for a, b in (("back", "coal"), ("GW out", "back"), ("GW out", "coal")):
         r, old = spearmanr(h[a], h[b]), spearmanr(h[a][:-1], h[b][:-1])
         print(f"  rank correlation, {a} with {b}: {r.statistic:+.2f} (p {r.pvalue:.3f}, {len(h)} half-years); without the last one {old.statistic:+.2f} (p {old.pvalue:.3f})")
+
+    print("\n4. WHY UNITS WERE OUT (GW, from the reason given for each unit)")
+    r = pd.read_csv(REASONS, parse_dates=["date"]).set_index("date")
+    r["short of coal"] = r["saving_coal"] + r["no_coal"]
+    kinds = ["spare", "short of coal", "planned", "broken", "long_out"]
+    for y, (a, b) in wc.YEARS.items():
+        q = r[a:b]
+        print(f"  {y}, {len(q)} days: " + "; ".join(f"{k} {q[k].mean():.1f}" for k in kinds) + f"; days with under 3 GW spare {(q['spare'] < 3).mean():.0%}")
+        print("    spare by month: " + ", ".join(f"{m} {v:.1f}" for m, v in q["spare"].groupby(q.index.month).mean().items()) + "; short of coal: " + ", ".join(f"{m} {v:.1f}" for m, v in q["short of coal"].groupby(q.index.month).mean().items()))
+    x = days["evening, 18:00 to 23:00"][["need", "coal"]].join(r[kinds], how="inner")
+    for name, q in (("June to December", x), ("June to August", x[x.index.month <= 8])):
+        for pace, t in compare(q, ["coal", *kinds]).items():
+            print(f"  change in GW out per extra GW of need, {name}, {pace}: {t}")
+    print(f"  the same, months' own trend removed, between weeks: {compare(x, ['spare', 'broken', 'planned'], prepare=wc.detrended)['between weeks']}")
+    for (y, m), q in x.groupby([x.index.year, x.index.month]):
+        s = response(q, ["coal"], n=2)["between weeks"][0][0]
+        swing = wc.by_pace(wc.within_month(q))["between weeks"]["need"].std()
+        print(f"  {y}-{m:02d}: need {q['need'].mean():.0f} GW, spare {q['spare'].mean():.1f}, coal's response between weeks {s:+.2f}" + (" (weeks hardly differ, ignore)" if swing < 3 else ""))
+    for y, (a, b) in wc.YEARS.items():
+        q = x[a:b]
+        w = wc.within_month(q)
+        t = pd.DataFrame({"spare": q["spare"], "need": w["need"], "coal": w["coal"]}).groupby(q.index.to_period("W-SUN")).mean()
+        print(f"  {y}: spare capacity in the third of weeks with the highest need for their month {t[t['need'] >= t['need'].quantile(2 / 3)]['spare'].mean():.1f} GW, in the lowest third {t[t['need'] <= t['need'].quantile(1 / 3)]['spare'].mean():.1f}")
 
 
 if __name__ == "__main__":
