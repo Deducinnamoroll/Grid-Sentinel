@@ -137,3 +137,25 @@ Walk-forward backtest, targets 2026-01-01 to 2026-11-11, weekly retrain, holiday
 By state (median APE), the model beats both baselines in 22 of 33, clearly so in Delhi (4.5 vs 5.6 and 8.8), Haryana, Chandigarh, Tamil Nadu, Goa and Sikkim. In the other 11 (Bihar, Punjab, Jharkhand, Andhra Pradesh, Madhya Pradesh, J&K and Ladakh, and several small NER states) it is level with or slightly behind simply repeating the latest day. The dashboard therefore shows each state's live error next to both baselines rather than claiming the model is better everywhere.
 
 **Speed-up, same output:** `HolidayCorrection` used to test every day of the series (about 2,800) for a holiday key, about 2.3 s per construction, which mattered with 33 states per run. It now builds the roughly 20 keyed days a year once and looks them up; the constructor takes about 0.3 s. Keys and factors were checked identical on all 1,778 days from 2022-01-01 to 2026-11-13.
+
+## 80% range (added 2026-12-23)
+
+**What:** every national forecast now has `lower_mw` and `upper_mw`, an 80% range: the actual should fall inside on about four days in five. The half-width is the 80th percentile of the absolute percentage error over the log's last 180 scored forecasts whose actual was known on the made day (split conformal prediction). With fewer than 60 scored forecasts it falls back to 4.0%, the validation-year figure from `ML/Study1/backtest.py`. The forecast itself is unchanged.
+
+**Why this method:** in the 2024 to 2026 backtest, conformal ranges (±4.0%) covered 82.7% of days with an average width of 17,801 MW, against 83.0% and 20,725 MW for LightGBM quantile models: as honest and 14% narrower, with no extra models to train.
+
+**Older rows:** `fill_ranges` gives rows logged before this change their range the same way, from the errors known on their made day, so each is the range the live run would have shown. On the 152 scored forecasts from 2026-07-10 to 2026-12-21 the actual was inside on 123 (80.9%). The current half-width is 4.8%.
+
+**Dashboard:** the Models tab's forecast chart shades the range and states how often the actual has landed inside it.
+
+**Not done:** regional and state forecasts have no range yet; their logs would need the same columns and the panels the same band.
+
+## Weather (added 2026-12-23)
+
+**What:** the national model now also gets the weather: the target day's national temperature, feels-like maximum, humidity, rain, solar radiation and degree days, and each one's change from the made day (`ML/Study1/weather.py`). It trains on observed weather (`Dataset/weather_daily.csv`) and, when forecasting, is given the one-day-ahead weather forecast of the target day (`Dataset/weather_forecast_d1.csv`), which `Scrapings/fetch_weather.py` logs in the step before this one.
+
+**Why:** in the 2024 to 2026 backtest (`ML/Study1/backtest.py`), with only the weather forecast a live run would have, MAPE fell from 2.35% to 2.02%, and in April to June from 2.71% to 2.14%. Details in `study1_weather_backtest_notes.md`.
+
+**Fallback:** if either weather file is missing, or there is no forecast for the target day, the run prints so and forecasts without weather, as before. Regional and state forecasts pass their own target and never use weather.
+
+**Range:** the conformal range uses the log's own last 180 errors, which until about June 2027 are mostly from the model without weather. The range will be a little wider than needed (the backtest suggests ±3.1% with weather against ±4.0% without) and narrows by itself as weather-model errors replace them.

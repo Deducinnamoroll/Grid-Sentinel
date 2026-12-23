@@ -20,6 +20,24 @@ Holiday correction (added 2026-11-09): the model's forecast is scaled by the
 dip the same holiday showed in past years, for both the target day and the
 made day. See HolidayCorrection in features.py for the method and backtest.
 
+Weather (added 2026-12-23): the national model also gets the weather of the
+made day and of the target day (ML/Study1/weather.py). It is trained on the
+weather that happened and, when forecasting, given the one-day-ahead weather
+forecast of the target day from Dataset/weather_forecast_d1.csv
+(Scrapings/fetch_weather.py runs earlier in the same workflow). If that
+forecast is missing, the run falls back to the model without weather and says
+so. Regional and state forecasts (which reuse train_and_predict) are unchanged.
+Backtest: ML/Study1/backtest.py.
+
+Range (added 2026-12-23): each forecast gets an 80% range, lower_mw and
+upper_mw: the forecast plus or minus the 80th percentile of the live log's own
+absolute percentage errors over its last 180 resolved forecasts (split
+conformal; at least 60 needed, else the backtest's 4.0%). Only errors already
+known on the made day are used. In the backtest this covered 82.7% of days.
+Rows logged before ranges existed get theirs filled the same way (fill_ranges):
+the forecast itself is untouched and only errors known on its made day count,
+so the range is the one the live run would have given.
+
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:
   - Each run appends a new forecast row for the latest date currently in
@@ -59,6 +77,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from features import build_feature_table, make_ahead_target, HolidayCorrection, TARGET  # noqa: E402
+from weather import WEATHER_FEATURES, national_weather, weather_features  # noqa: E402
+
+NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 
 STUDY1_CSV = REPO_ROOT / "Dataset" / "study1_daily.csv"
 FORECAST_LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_forecast.csv"
@@ -67,7 +88,60 @@ FORECAST_LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_forecast.csv"
 # CI publishes the forecast (see the module docstring).
 HORIZON_DAYS = 2
 
-FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "actual_mw", "residual_mw"]
+FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "actual_mw", "residual_mw",
+                 "lower_mw", "upper_mw"]
+
+USE_WEATHER = True
+WEATHER_ACTUAL_CSV = REPO_ROOT / "Dataset" / "weather_daily.csv"
+WEATHER_FORECAST_CSV = REPO_ROOT / "Dataset" / "weather_forecast_d1.csv"
+
+RANGE_LEVEL = 0.80
+RANGE_WINDOW = 180
+RANGE_MIN_ERRORS = 60
+RANGE_DEFAULT = 0.040  # ML/Study1/backtest.py, validation year 2023
+
+_WEATHER = None
+
+
+def load_weather():
+    """(observed, day-ahead forecast) national weather, or None if unavailable.
+    Built once per run: national_weather() takes several seconds."""
+    global _WEATHER
+    if _WEATHER is None:
+        try:
+            actual = national_weather(pd.read_csv(WEATHER_ACTUAL_CSV, parse_dates=["date"]))
+            fc = national_weather(pd.read_csv(WEATHER_FORECAST_CSV, parse_dates=["target_date"])
+                                  .rename(columns={"target_date": "date"}))
+            _WEATHER = (actual, fc)
+        except FileNotFoundError as exc:
+            print(f"No weather data ({exc.filename}); forecasting without weather.")
+            _WEATHER = False
+    return _WEATHER or None
+
+
+def fill_ranges(log: pd.DataFrame) -> pd.DataFrame:
+    """Fill lower_mw/upper_mw on rows that have none (rows from before ranges
+    were added on 2026-12-23), each from the errors known on its made day."""
+    for c in ("lower_mw", "upper_mw"):
+        if c not in log:
+            log[c] = np.nan
+    for i in log.index[log["lower_mw"].isna() & log["predicted_mw"].notna()]:
+        k = range_halfwidth(log, pd.Timestamp(log.at[i, "prediction_made_date"]))
+        log.at[i, "lower_mw"] = log.at[i, "predicted_mw"] * (1 - k)
+        log.at[i, "upper_mw"] = log.at[i, "predicted_mw"] * (1 + k)
+    return log
+
+
+def range_halfwidth(log: pd.DataFrame, made_date) -> float:
+    """80th percentile of the last RANGE_WINDOW resolved absolute percentage
+    errors whose actual was known by `made_date`."""
+    if log.empty or "residual_mw" not in log:
+        return RANGE_DEFAULT
+    done = log[log["residual_mw"].notna() & (pd.to_datetime(log["target_date"]) <= made_date)]
+    done = done.sort_values("target_date").tail(RANGE_WINDOW)
+    if len(done) < RANGE_MIN_ERRORS:
+        return RANGE_DEFAULT
+    return float(np.quantile((done["residual_mw"] / done["predicted_mw"]).abs(), RANGE_LEVEL))
 
 CALENDAR_COLS = ("dow", "month", "year", "is_weekend", "day_of_year")
 
@@ -96,17 +170,33 @@ def _backfill_actuals(log: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
 def train_and_predict(df: pd.DataFrame, target_col: str = TARGET):
     """Returns (forecast_mw, latest_data_date, target_date). `target_col` is the
     national peak by default; predict_regional.py passes a regional peak."""
+    national = target_col == NATIONAL_TARGET
     TARGET = target_col  # noqa: N806 -- shadows the module constant on purpose
     feat_df = build_feature_table(df, col=TARGET)
     feat_df = make_ahead_target(feat_df, horizon=HORIZON_DAYS, col=TARGET)
+    feat_df["target_date"] = feat_df["date"] + pd.Timedelta(days=HORIZON_DAYS)
 
     prefixes = (f"{TARGET}_lag", f"{TARGET}_roll")
     feature_cols = [c for c in feat_df.columns if
                      c.startswith(prefixes) or c in CALENDAR_COLS]
 
+    wx = load_weather() if (USE_WEATHER and national) else None
+    predict_row = feat_df.iloc[[-1]]  # latest row: TARGET is NaN here (its target day is in the future)
+    if wx is not None:
+        actual_wx, fc_wx = wx
+        # Train on the weather that happened; forecast with the target day's
+        # day-ahead weather forecast, the only weather known in advance.
+        live = weather_features(predict_row, made_wx=actual_wx, target_wx=fc_wx)
+        if live[WEATHER_FEATURES].notna().all(axis=1).iloc[0]:
+            feat_df = weather_features(feat_df, made_wx=actual_wx, target_wx=actual_wx)
+            predict_row = live
+            feature_cols = feature_cols + WEATHER_FEATURES
+            print("Using weather (target day: day-ahead forecast)")
+        else:
+            print("No day-ahead weather forecast for the target day; forecasting without weather.")
+
     trainable = feat_df.dropna(subset=[f"{TARGET}_lag365"]).reset_index(drop=True)
     train_rows = trainable[trainable[TARGET].notna()]
-    predict_row = feat_df.iloc[[-1]]  # latest row: TARGET is NaN here (its target day is in the future)
 
     if predict_row[f"{TARGET}_lag365"].isna().any():
         raise RuntimeError("Not enough history for the latest row to build lag365 -- cannot predict.")
@@ -188,8 +278,9 @@ def main():
     log = _backfill_actuals(log, df)
     for made_date in made_dates:
         forecast, today, target = train_and_predict(df[df["date"] <= made_date].reset_index(drop=True))
+        k = range_halfwidth(log, today)
         print(f"Prediction made on data through {today.date()}")
-        print(f"Forecast for {target.date()}: {forecast:,.1f} MW")
+        print(f"Forecast for {target.date()}: {forecast:,.1f} MW (80% range +/-{k:.1%})")
 
         already_predicted = (log["target_date"] == target).any() if not log.empty else False
         if already_predicted:
@@ -201,12 +292,15 @@ def main():
                 "predicted_mw": forecast,
                 "actual_mw": np.nan,
                 "residual_mw": np.nan,
+                "lower_mw": forecast * (1 - k),
+                "upper_mw": forecast * (1 + k),
             }])
             log = pd.concat([log, new_row], ignore_index=True)
 
     # A backfilled forecast's target day is usually already in the data, so fill its actual now.
     log = _backfill_actuals(log, df)
     log = log.sort_values("target_date").reset_index(drop=True)
+    log = fill_ranges(log)
     # Rows appended to an empty log are plain Timestamps in an object column,
     # which to_csv writes as "YYYY-MM-DD 00:00:00". Always write bare dates.
     for c in ("prediction_made_date", "target_date"):
