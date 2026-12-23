@@ -66,11 +66,14 @@ class HolidayCorrection:
                  "Bihu", "Kali Puja", "Mahasaptami", "Mahashtami", "Mahanavami", "Ugadi", "Gudi Padwa", "Vaisakhi",
                  "Chhath Puja", "Uttarayan", "Makar Sankranti")
     DIWALI_WINDOW = (-3, 5)
+    # Days around other festivals keyed like Diwali's (name -> (first, last)
+    # offset). Off by default; the national forecast passes NATIONAL_WINDOWS.
+    WINDOWS = {}
     STATE_MIN_DIP = 0.03
     EXCLUDE_YEARS = (2020,)
     MIN_PAST = 2
 
-    def __init__(self, series: pd.Series, subdivs=()):
+    def __init__(self, series: pd.Series, subdivs=(), windows=None):
         """series: the target column indexed by date (all data up to the made day).
         subdivs: state codes whose own holidays are added (none: central list only)."""
         import holidays  # imported here so the notebooks don't need it
@@ -99,6 +102,15 @@ class HolidayCorrection:
         for t, name in self.hol.items():
             if t not in self._keys:
                 self._keys[t] = self._key_name(name)
+        self.windows = self.WINDOWS if windows is None else windows
+        for t, name in sorted(self.hol.items()):
+            fest = next((f for f in self.windows if f in name), None)
+            if fest:
+                a, b = self.windows[fest]
+                for k in range(a, b + 1):
+                    d = t + pd.Timedelta(days=k)
+                    if k and d not in self._keys:
+                        self._keys[d] = f"{fest}{k:+d}"
         rows = []
         valid = series.dropna()
         for t in sorted(self._keys):
@@ -143,6 +155,13 @@ class HolidayCorrection:
         anchor drags the forecast down (backtest: 3.25% vs 3.82% MAPE on days
         with a holiday at either end, against target-only)."""
         return (1 + self.expected(target, made)) / (1 + self.expected(made, made))
+
+
+# Festival windows for the national forecast (added 2026-12-23): the days
+# around these are keyed and corrected like Diwali's. With regional weather it
+# took the national backtest from 1.94% to 1.88% (ML/Study1/paper_eval.py part
+# 7). Not tested for regions and states, which keep the plain list.
+NATIONAL_WINDOWS = {"Holi": (-1, 2), "Dussehra": (-1, 1), "Id-ul-Fitr": (-1, 1), "Id-ul-Zuha": (-1, 1)}
 
 
 # Dashboard state name -> the holidays package's state code (added 2026-12-23).

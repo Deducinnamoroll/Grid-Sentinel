@@ -54,9 +54,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from features import (REGION_SUBDIVS, STATE_SUBDIVS, HolidayCorrection, TARGET,  # noqa: E402
+from features import (NATIONAL_WINDOWS, REGION_SUBDIVS, STATE_SUBDIVS, HolidayCorrection, TARGET,  # noqa: E402
                       build_feature_table, make_ahead_target)
-from weather import AREA_VARS, WEATHER_FEATURES, area_weather, feature_names, national_weather, weather_features  # noqa: E402
+from weather import AREA_VARS, MODEL_FEATURES as WEATHER_FEATURES, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 HORIZON = 2
@@ -75,15 +75,15 @@ def load():
     fc_wx = None
     if fc_path.exists():
         fc_wx = national_weather(pd.read_csv(fc_path, parse_dates=["target_date"]).rename(columns={"target_date": "date"}))
-    corr = HolidayCorrection(daily.set_index("date")[TARGET])
+    corr = HolidayCorrection(daily.set_index("date")[TARGET], windows=NATIONAL_WINDOWS)
     factors = np.array([corr.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
     return daily, feat, base_cols, actual_wx, fc_wx, factors
 
 
 def main():
     daily, feat, base_cols, actual_wx, fc_wx, factors = load()
-    with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx)
-    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx) if fc_wx is not None else None
+    with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
+    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS) if fc_wx is not None else None
 
     tr = (feat["date"] <= "2022-12-31").values
     va = ((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values

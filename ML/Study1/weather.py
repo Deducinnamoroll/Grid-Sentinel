@@ -13,6 +13,13 @@ it gets the target day's weather and its change from the made day.
 Regional and state forecasts (added 2026-12-23) use area_weather() over that
 region's states, or the one state, with AREA_FEATURES (no Northern Region
 temperature, which only the national model needs).
+
+The national demand model also gets each region's maximum temperature (and
+its change) and rain, MODEL_VARS (added 2026-12-23): national averages hide
+local heat and storms. In ML/Study1/paper_eval.py part 7, with the festival
+windows, it took the backtest from 1.94% to 1.88% (rolling origin 1.87% to
+1.84%, better in every year). WEATHER_FEATURES (national only) is unchanged
+for Study 2 and Study 3.
 """
 
 from pathlib import Path
@@ -27,7 +34,11 @@ BASE_VARS = ["tmax_c", "tmean_c", "app_tmax_c", "rh_mean_pct", "precip_mm", "sw_
 DERIVED = {"cdd": lambda t: (t - 24).clip(lower=0), "hdd": lambda t: (18 - t).clip(lower=0)}
 AREA_VARS = BASE_VARS + list(DERIVED)
 NATIONAL_VARS = AREA_VARS + ["nr_tmean_c"]
-CHANGE_VARS = ["tmax_c", "tmean_c", "app_tmax_c", "cdd", "hdd", "nr_tmean_c", "precip_mm"]
+REGIONS = ["NR", "WR", "SR", "ER", "NER"]
+REGIONAL_VARS = [f"{r.lower()}_tmax_c" for r in REGIONS] + [f"{r.lower()}_precip_mm" for r in REGIONS]
+MODEL_VARS = NATIONAL_VARS + REGIONAL_VARS  # the national demand model (predict.py)
+CHANGE_VARS = (["tmax_c", "tmean_c", "app_tmax_c", "cdd", "hdd", "nr_tmean_c", "precip_mm"]
+               + [f"{r.lower()}_tmax_c" for r in REGIONS])
 
 
 def feature_names(vars_=NATIONAL_VARS) -> list:
@@ -36,6 +47,7 @@ def feature_names(vars_=NATIONAL_VARS) -> list:
 
 WEATHER_FEATURES = feature_names(NATIONAL_VARS)
 AREA_FEATURES = feature_names(AREA_VARS)
+MODEL_FEATURES = feature_names(MODEL_VARS)
 
 
 def state_weights() -> pd.Series:
@@ -66,10 +78,15 @@ def area_weather(wx: pd.DataFrame, states=None) -> pd.DataFrame:
 
 def national_weather(wx: pd.DataFrame) -> pd.DataFrame:
     """One row per date of national values (AREA_VARS) plus the Northern
-    Region's mean temperature, which has the widest seasonal swing."""
+    Region's mean temperature, which has the widest seasonal swing, and each
+    region's maximum temperature and rain (REGIONAL_VARS)."""
     out = area_weather(wx)
-    nr_states = wx.loc[wx["region"] == "NR", "state"].unique()
-    out["nr_tmean_c"] = area_weather(wx, nr_states)["tmean_c"]
+    for reg in REGIONS:
+        part = area_weather(wx, wx.loc[wx["region"] == reg, "state"].unique())
+        if reg == "NR":
+            out["nr_tmean_c"] = part["tmean_c"]
+        out[f"{reg.lower()}_tmax_c"] = part["tmax_c"]
+        out[f"{reg.lower()}_precip_mm"] = part["precip_mm"]
     return out.dropna().rename_axis("date").reset_index()
 
 

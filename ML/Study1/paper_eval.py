@@ -58,6 +58,20 @@ the day-ahead weather forecast, never the weather that happened.
    how the error is spread: the share of all squared error from the worst 5%
    of days, and the mean error by kind of day.
 
+7. Candidate improvements (added 2026-12-23), suggested by part 6, each
+   against the live model on the same days and split:
+     regional weather  each region's maximum temperature, its change from the
+                       made day, and rain (15 features), since national
+                       averages hide local heat and storms
+     spread            how unevenly the weather moves: the energy-weighted
+                       spread of the states' temperature change, the share of
+                       energy in states cooling by 3 C or more, and in states
+                       forecast 10 mm of rain or more
+     festival windows  days around Holi, Dussehra and the two Eids keyed like
+                       Diwali's window (HolidayCorrection.WINDOWS)
+   Scored overall, in April to June, and on days within two days of a
+   festival, with a Diebold-Mariano test against live.
+
 Reproducibility: the run prints the data snapshot it used (last date and a
 short SHA-256 of study1_daily.csv and the two weather files) and the library
 versions. LightGBM is seeded (random_state 42) and run with deterministic
@@ -85,7 +99,7 @@ from sklearn.preprocessing import StandardScaler
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backtest import HORIZON, LEVEL, REPO, load  # noqa: E402
 from features import TARGET  # noqa: E402
-from weather import WEATHER_FEATURES, weather_features  # noqa: E402
+from weather import MODEL_FEATURES, MODEL_VARS, WEATHER_FEATURES, weather_features  # noqa: E402
 
 warnings.filterwarnings("ignore")
 LGB = dict(learning_rate=0.03, random_state=42, verbosity=-1, deterministic=True, force_row_wise=True)
@@ -217,7 +231,7 @@ def part3(ctx, start="2024-01-01", step=28):
     y = actual - today
     tdate = feat["target_date"]
     pred = np.full(len(feat), np.nan)
-    have_fc = Xf[WEATHER_FEATURES].notna().all(axis=1).values
+    have_fc = Xf[MODEL_FEATURES].notna().all(axis=1).values
     for f0 in pd.date_range(start, feat["date"].max() + pd.Timedelta(days=1), freq=f"{step}D"):
         f1 = f0 + pd.Timedelta(days=step)
         known = (tdate < f0).values & np.isfinite(y)
@@ -418,6 +432,78 @@ def part6(ctx, top=20):
     print(f"  of the {top} worst, the forecast was too high on {over} and too low on {top - over}")
 
 
+def part7(ctx):
+    """Candidate improvements against the live model as it was before
+    2026-12-23 (national weather only, festival windows off)."""
+    from features import HolidayCorrection
+    from weather import state_weights
+    feat, u, a = ctx["feat"], ctx["usable"], ctx["actual"]
+    today, tr, va = ctx["today"], ctx["tr"], ctx["va"]
+    y = a - today
+    act = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
+    fc = (pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"])
+          .rename(columns={"target_date": "date"}))
+    w = state_weights()
+
+    def spread(target_raw):
+        ww = w / w[w.index.isin(act["state"].unique())].sum()
+        ta = target_raw.pivot_table(index="date", columns="state", values="tmax_c")
+        ma = act.pivot_table(index="date", columns="state", values="tmax_c")
+        rain = target_raw.pivot_table(index="date", columns="state", values="precip_mm")
+        st = [c for c in ta.columns if c in ww.index]
+        wv = ww.reindex(st).values
+        chg = ta.reindex(feat["target_date"])[st].values - ma.reindex(feat["date"])[st].values
+        rn = rain.reindex(feat["target_date"])[st].values
+        n = np.nansum(np.isfinite(chg) * wv, axis=1)
+        mean = np.nansum(chg * wv, axis=1) / n
+        sd = np.sqrt(np.nansum((chg - mean[:, None]) ** 2 * wv, axis=1) / n)
+        out = pd.DataFrame({"sp_chg_sd": sd, "sp_cool3": np.nansum((chg <= -3) * wv, axis=1),
+                            "sp_rain10": np.nansum((rn >= 10) * wv, axis=1)}, index=feat.index)
+        out[~np.isfinite(chg).all(axis=1)] = np.nan
+        return out
+
+    old_cols = ctx["base_cols"] + WEATHER_FEATURES
+
+    def run(cols=None, extra=None, factors=None):
+        Xa, Xf = ctx["Xa"], ctx["Xf"]
+        if cols is not None:
+            Xa, Xf = Xa[cols], Xf[cols]
+        if extra is not None:
+            Xa, Xf = pd.concat([Xa, extra[0]], axis=1), pd.concat([Xf, extra[1]], axis=1)
+        m = lgb.LGBMRegressor(n_estimators=1000, **LGB)
+        m.fit(Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        return (m.predict(Xf[u]) + today[u]) * (ctx["factors"] if factors is None else factors)[u]
+
+    plain = HolidayCorrection(ctx["daily"].set_index("date")[TARGET])
+    fac_old = np.array([plain.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
+    near_fest = np.zeros(len(feat), bool)
+    for t_, n_ in plain.hol.items():
+        if any(k in n_ for k in ("Holi", "Dussehra", "Id-ul-Fitr", "Id-ul-Zuha", "Diwali")):
+            near_fest |= (np.abs((feat["target_date"] - t_).dt.days) <= 2).values
+    arms = {
+        "before (2026-12-22)": run(old_cols, factors=fac_old),
+        "+ regional weather": run(factors=fac_old),
+        "+ festival windows": run(old_cols),
+        "both (live now)": ctx["live_pred"],
+        "both + spread": run(extra=(spread(act), spread(fc))),
+    }
+    aa = a[u]
+    months = feat.loc[u, "target_date"].dt.month.values
+    nf = near_fest[u]
+    ok = np.all([np.isfinite(v) for v in arms.values()], axis=0)
+    ref = ape(aa, arms["before (2026-12-22)"])
+    print(f"\n7. CANDIDATE IMPROVEMENTS  {ok.sum()} test days; {(nf & ok).sum()} within 2 days of a festival")
+    print(f"{'arm':<24}{'MAPE':>7}{'Apr-Jun':>9}{'festival':>10}   DM vs before (p)")
+    for k, p_ in arms.items():
+        e = ape(aa, p_)
+        tail = ""
+        if not k.startswith("before"):
+            _, dm, pv = dm_test(e[ok], ref[ok])
+            tail = f"   {dm:+6.2f} ({pv:.2g})"
+        print(f"{k:<24}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%"
+              f"{e[ok & nf].mean():>9.2f}%{tail}")
+
+
 def _snapshot():
     def sha(name):
         return hashlib.sha256((REPO / "Dataset" / name).read_bytes()).hexdigest()[:12]
@@ -430,28 +516,28 @@ def _snapshot():
 
 
 def main():
-    parts = {1, 2, 3, 4, 5, 6}
+    parts = {1, 2, 3, 4, 5, 6, 7}
     if "--parts" in sys.argv:
         parts = {int(x) for x in sys.argv[sys.argv.index("--parts") + 1].split(",")}
     if 4 in parts:
         parts.add(3)
-    if parts & {2, 6}:
+    if parts & {2, 6, 7}:
         parts.add(1)
     _snapshot()
     daily, feat, base_cols, actual_wx, fc_wx, factors = load()
-    with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx)
-    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx)
+    with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
+    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS)
     te = (feat["date"] >= "2024-01-01").values
-    usable = (te & with_actual[WEATHER_FEATURES].notna().all(axis=1).values
-              & with_fc[WEATHER_FEATURES].notna().all(axis=1).values)
+    usable = (te & with_actual[MODEL_FEATURES].notna().all(axis=1).values
+              & with_fc[MODEL_FEATURES].notna().all(axis=1).values)
     ctx = dict(
         daily=daily, feat=feat, factors=factors, usable=usable,
         today=feat[f"{TARGET}_today"].values, actual=feat[TARGET].values,
         tr=(feat["date"] <= "2022-12-31").values,
         va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
-        Xb=feat[base_cols], Xa=with_actual[base_cols + WEATHER_FEATURES], Xf=with_fc[base_cols + WEATHER_FEATURES],
+        Xb=feat[base_cols], Xa=with_actual[base_cols + MODEL_FEATURES], Xf=with_fc[base_cols + MODEL_FEATURES], base_cols=base_cols,
     )
-    for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6)]:
+    for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6), (7, part7)]:
         if n in parts:
             fn(ctx)
 

@@ -86,8 +86,8 @@ import lightgbm as lgb
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from features import build_feature_table, make_ahead_target, HolidayCorrection, TARGET  # noqa: E402
-from weather import AREA_VARS, NATIONAL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
+from features import build_feature_table, make_ahead_target, HolidayCorrection, NATIONAL_WINDOWS, TARGET  # noqa: E402
+from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 
 NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 
@@ -143,7 +143,7 @@ def weather_for(states=None):
         return None
     actual, fc = raw
     if states is None:
-        return national_weather(actual), national_weather(fc), NATIONAL_VARS
+        return national_weather(actual), national_weather(fc), MODEL_VARS
     a, f = area_weather(actual, states), area_weather(fc, states)
     if a.empty:
         return None
@@ -275,7 +275,8 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
     target = today + pd.Timedelta(days=HORIZON_DAYS)
 
     # Holiday correction (added 2026-11-09): see HolidayCorrection in features.py.
-    corr = HolidayCorrection(df.set_index("date")[TARGET])
+    corr = HolidayCorrection(df.set_index("date")[TARGET],
+                             windows=NATIONAL_WINDOWS if target_col == NATIONAL_TARGET else None)
     factor = corr.factor(today, target)
     if factor != 1.0:
         print(f"Holiday correction x{factor:.3f} (made day: {corr.key(today) or 'none'}, "

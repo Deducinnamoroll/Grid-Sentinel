@@ -84,3 +84,19 @@ python ML/Study1/paper_eval.py --parts 1,5,6  # some parts (4 runs 3 first; 2 an
 ```
 
 Needs `statsmodels` and `scikit-learn` on top of the usual requirements.
+
+## Part 7 and the model change, 2026-12-23
+
+Part 7 tested fixes suggested by part 6, against the model as it was on 2026-12-22 (1,063 test days):
+
+| Arm | MAPE | Apr-Jun | Near festivals (75 days) | DM vs before (p) |
+|---|---|---|---|---|
+| Before | 1.94% | 2.02% | 2.42% | |
+| + regional weather (each region's tmax, its change, rain) | 1.89% | 2.01% | 2.63% | -2.10 (0.036) |
+| + festival windows (Holi, Dussehra, both Eids) | 1.92% | 2.06% | 2.35% | -1.40 (0.16) |
+| Both (live from 2026-12-23) | 1.88% | 2.05% | 2.53% | -2.68 (0.0075) |
+| Both + weather spread across states | 1.90% | 2.10% | 2.47% | -1.62 (0.11) |
+
+On the rolling origin, both together went from 1.87% to 1.84%, better in 2024, 2025 and 2026 (p 0.10). Adopted for the national forecast only (`weather.MODEL_VARS`, `features.NATIONAL_WINDOWS`); regions and states are unchanged. Days near festivals got slightly worse with regional weather, which is worth watching.
+
+The tables in parts 1 to 6 above are from before this change. After it: live 1.88% (every baseline still worse, p <= 0.001); against Grid-India 1.84% vs 2.40%, closer on 65% of days (DM p 2e-11); rolling origin 1.84% vs 1.88% fixed (p 0.24); seasonal range coverage 78.8% overall, 80% in April to June. Rerun `paper_eval.py` for the full refreshed tables.
