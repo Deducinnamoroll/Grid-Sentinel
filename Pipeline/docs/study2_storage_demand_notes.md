@@ -9,7 +9,7 @@
 
 ## In plain English
 
-Part of India's reported peak demand is now storage filling up. Grid-India counts pumping and battery charging inside "demand met". Until November most charging happened around midday, close to when demand now peaks. Taking it out lowers the daily peak by 1.6 GW on average in June 2026 and by 4.5 GW (2.1%) in November. That is more than the average error of our own two-day-ahead forecast (1.69% in the backtest).
+Part of India's reported peak demand is now storage filling up. Grid-India counts pumping and battery charging inside "demand met". Most charging happens between 08:00 and 17:00, and that is now also when demand usually peaks: mostly around 15:00 in summer and around 09:00 in November and December. Taking it out lowers the daily peak by 1.6 GW on average in June 2026 and by 4.5 GW (2.1%) in November. That is more than the average error of our own two-day-ahead forecast (1.69% in the backtest).
 
 By December storage had also started charging in the middle of the night, which it hardly did in June.
 
@@ -25,6 +25,8 @@ By December storage had also started charging in the middle of the night, which 
 | November | 221.8 | 217.4 | **4.49 (4.37 to 4.60)** | **2.1%** | 100%, 86% |
 | December (22 days) | 241.3 | 239.6 | 1.69 (1.12 to 2.23) | 0.7% | 100%, 100% |
 
+- The same with hourly averages instead of single 15-minute readings: 1.56 GW in June, 4.56 in November, 1.96 in December.
+- December is lower because charging starts later in the morning, after the 09:00 peak, and part of it moved to the night.
 - The time of the peak moves by more than an hour on 17% of days.
 - **When it charges.** 30 GWh a day in June, 66 in December. The share taken between 22:00 and 06:00 went from 1% to 41%. The average between 01:00 and 04:00 rose from about 1 GW on 10 November to about 8 GW on 21 December. Coal and lignite made 85% of power while storage charged at night in December.
 - **From one cycle a day to two.** Energy moved per day, in GWh:
@@ -53,4 +55,6 @@ The TimeSeries sheet of the daily report says, under the table, that demand met 
 
 ## Is it new?
 
-Two web searches (2026-12-23) found nothing that measures this for India, but several reports describe midday charging. An EAC-PM working paper, "The Duck and The Camel" (WP/53/2026), works with 15-minute net load and storage; its site would not load here, so **it must be read before we claim anything is new**.
+The closest work we found is EAC-PM Working Paper 53 (July 2026), "The Duck and The Camel" ([PDF](https://eacpm.gov.in/wp-content/uploads/2026/07/2026.07.03_Working_Paper_Current.pdf)). It uses the same 15-minute data. Its storage section (pages 25 to 28) measures India's discharge only, on 22 days (10 to 31 May 2026, 23.8 GWh a day), before charging was published, and shows charging with California's data. It treats demand met as electricity consumed (page 6), and describes winter's two humps (page 13) without linking them to storage. Pages read: 1, 4 to 6, 13, 25, 26, 28 and 29; page 27 did not load, so **read the rest before submission**.
+
+Three web searches (2026-12-23) found nothing that takes charging out of India's peak or shows the move to two cycles a day. Write "we found no", not "first".
