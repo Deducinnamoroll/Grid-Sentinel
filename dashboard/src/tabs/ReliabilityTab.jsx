@@ -5,6 +5,7 @@ import {
 } from 'recharts'
 import DrawalPanel from '../components/DrawalPanel'
 import StressCalendar from '../components/StressCalendar'
+import ShortageDrivers from '../components/ShortageDrivers'
 import { SectionCard, StatCard, StatGrid, ChartBox, ChartTooltip } from '../components/ui'
 import { AXIS, GRID, LEGEND, DATE_AXIS } from '../lib/chart'
 import { zipColumns } from '../lib/data'
@@ -130,6 +131,10 @@ export default function ReliabilityTab({ data }) {
       <SectionCard title="Energy shortage" subtitle="Demand that could not be met, monthly average per day, by region." accent="rose">
         <RegionBars title="Energy not served (MU/day), monthly average" cols={data.shortageMonthly} unit="MU/day" digits={2} />
       </SectionCard>
+      </LazyMount>
+
+      <LazyMount minHeight={720}>
+      {data.coalShortage && <ShortageDrivers coal={data.coalShortage} />}
       </LazyMount>
 
       <LazyMount minHeight={900}>

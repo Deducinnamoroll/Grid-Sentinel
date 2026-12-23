@@ -36,6 +36,9 @@ export default function Footer() {
             Weather data by <Link href="https://open-meteo.com/">Open-Meteo.com</Link> (CC BY 4.0): daily weather and day-ahead weather forecasts for 23 states, used by the demand forecast.
           </p>
           <p>
+            <Link href="https://npp.gov.in/publishedReports">CEA reports on the National Power Portal</Link>: coal stock, forced outages and hydro reservoir levels, for what goes with unserved energy.
+          </p>
+          <p>
             <Link href="https://grid-india.in/en/operations/demand-forecast-error-daily">Grid-India forecast error notes</Link>: the operator's own day-ahead forecast error, the benchmark for ours.
           </p>
           <p>

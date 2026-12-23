@@ -615,8 +615,19 @@ def build_reliability(daily):
         shortageMu=("shortageMu", "sum"), days=("date", "nunique"),
     ).reset_index()
 
+    # Study 3 (added 2026-12-23): monthly energy not served against days of
+    # coal stock at power stations (CEA monthly coal statement, from 2023-04).
+    coal = None
+    coal_csv = DATASET_DIR / "cea_coal_monthly.csv"
+    if coal_csv.exists():
+        cm = pd.read_csv(coal_csv)[["month", "days_of_stock"]]
+        sh = d.assign(month=d["date"].dt.strftime("%Y-%m")).groupby("month")["shortageMu"].mean().rename("shortage")
+        cm = cm.merge(sh.reset_index(), on="month", how="left").rename(columns={"days_of_stock": "coalDays"})
+        coal = columnar(cm, {"coalDays": 1, "shortage": 2})
+
     return {
         "asOf": d_out["date"].iloc[-1],
+        "coalShortage": coal,
         "daily": columnar(d_out, {"fvi": 3, "below": 2, "inBand": 2, "above": 2, "outage": 0,
                                   "shortageMu": 2, "peakShortageMw": 0}),
         "outageMonthly": columnar(om, {c: 0 for c in om.columns if c != "month"}),
@@ -715,12 +726,15 @@ def build_state_forecast(recent_days=90):
             }
         r = g[g["target_date"] > g["target_date"].max() - pd.Timedelta(days=recent_days)]
         out[state] = {
-            "latest": {"target": latest["target_date"].strftime("%Y-%m-%d"), "predicted": _fnum(latest["predicted_mw"], 0)},
+            "latest": {"target": latest["target_date"].strftime("%Y-%m-%d"), "predicted": _fnum(latest["predicted_mw"], 0),
+                       "lower": _fnum(latest.get("lower_mw"), 0), "upper": _fnum(latest.get("upper_mw"), 0)},
             "live": live,
             "recent": {
                 "date": r["target_date"].dt.strftime("%Y-%m-%d").tolist(),
                 "forecast": [_fnum(v, 0) for v in r["predicted_mw"]],
                 "actual": [_fnum(v, 0) for v in r["actual_mw"]],
+                "lower": [_fnum(v, 0) for v in r.get("lower_mw", pd.Series(np.nan, index=r.index))],
+                "upper": [_fnum(v, 0) for v in r.get("upper_mw", pd.Series(np.nan, index=r.index))],
             },
         }
     return out

@@ -16,7 +16,13 @@ Writes three datasets, one row per day (and per region or reservoir):
                                   at power stations against the normative
                                   requirement, critical plants, receipt and
                                   consumption. The portal keeps these only from
-                                  2025 (earlier dates return 404).
+                                  mid-2024 (earlier dates return 404).
+  Dataset/cea_coal_monthly.csv    Monthly coal statement (added 2026-12-23):
+                                  all-India receipt, consumption and closing
+                                  stock for the month, and days of stock at
+                                  that month's burn rate. From April 2023, the
+                                  first month the portal and CEA's own archive
+                                  keep; nothing public covers 2022.
 
 Files are read by header text, not column position: CEA inserted blank
 columns in later years, so positions moved. A day the portal does not have is
@@ -25,6 +31,7 @@ skipped, not guessed.
 Usage:
     python Scrapings/fetch_cea.py                         # daily: the last 10 days, any that are missing
     python Scrapings/fetch_cea.py --from 2019-01-01       # backfill (resumable: skips stored days)
+    python Scrapings/fetch_cea.py --only coal_monthly     # just the monthly coal statements
 """
 
 import argparse
@@ -54,6 +61,9 @@ URLS = {
     "coal": BASE + "/fuel/{dmy}/dailyCoal1-{ymd}.xls",
 }
 FIRST_DAY = {"outages": "2019-01-01", "hydro": "2019-01-01", "coal": "2024-01-01"}
+MONTHLY_CSV = REPO_ROOT / "Dataset" / "cea_coal_monthly.csv"
+MONTHLY_URL = "https://npp.gov.in/public-reports/cea/monthly/fuel/{y}/{MON}/monthCoal1-{y}-{Mon}.pdf"
+FIRST_MONTH = "2023-04"
 REGIONS = {"Northern": "NR", "Western": "WR", "Southern": "SR", "Eastern": "ER", "North Eastern": "NER"}
 
 SESSION = requests.Session()
@@ -229,15 +239,69 @@ def _save(path: Path, old: pd.DataFrame, new: list):
     df.to_csv(path, index=False)
 
 
+def parse_monthly_coal(text: str, month: pd.Period) -> dict:
+    """The statement's 'Total ALL INDIA' line, in thousand tonnes. Two layouts:
+    from 2024, 10 numbers (capacity, receipt from CIL, SCCL, captive,
+    e-auction, import, others, total receipt, consumption, closing stock);
+    in 2023, 15 (capacity, allocation, opening stock, the same seven receipt
+    columns, % of allocation received, consumption of domestic, imported and
+    total coal, closing stock)."""
+    m = re.search(r"Total ALL INDIA((?:\s+(?:[\d.]+|NA))+)", text)
+    if not m:
+        raise ValueError("no 'Total ALL INDIA' line")
+    v = [float(x) if x != "NA" else float("nan") for x in m.group(1).split()]
+    if len(v) == 10:
+        sources, receipt, consumption, closing = v[1:7], v[7], v[8], v[9]
+    elif len(v) == 15:
+        sources, receipt, consumption, closing = v[3:9], v[9], v[13], v[14]
+    else:
+        raise ValueError(f"unexpected layout: {len(v)} numbers on the all-India line")
+    if abs(sum(sources) - receipt) > 2:
+        raise ValueError(f"receipt sources {sum(sources):.1f} do not add up to the total {receipt:.1f}")
+    return {"month": str(month), "capacity_mw": v[0], "receipt_kt": receipt, "import_kt": sources[4],
+            "consumption_kt": consumption, "closing_stock_kt": closing,
+            "days_of_stock": round(closing / (consumption / month.days_in_month), 2)}
+
+
+def update_monthly_coal() -> int:
+    import pdfplumber
+    old = pd.read_csv(MONTHLY_CSV) if MONTHLY_CSV.exists() else pd.DataFrame(columns=["month"])
+    have = set(old["month"].astype(str))
+    last = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).to_period("M") - 1
+    new, failed = [], []
+    for month in pd.period_range(FIRST_MONTH, last, freq="M"):
+        if str(month) in have:
+            continue
+        url = MONTHLY_URL.format(y=month.year, MON=month.strftime("%b").upper(), Mon=month.strftime("%b"))
+        try:
+            r = SESSION.get(url, timeout=60, verify=False)
+            if r.status_code == 404 or "html" in r.headers.get("content-type", ""):
+                continue
+            r.raise_for_status()
+            with pdfplumber.open(io.BytesIO(r.content)) as pdf:
+                text = "\n".join(pg.extract_text() or "" for pg in pdf.pages)
+            new.append(parse_monthly_coal(text, month))
+        except Exception as exc:
+            failed.append(f"{month}: {exc}")
+        time.sleep(0.5)
+    if new:
+        pd.concat([old, pd.DataFrame(new)], ignore_index=True).sort_values("month").to_csv(MONTHLY_CSV, index=False)
+    print(f"coal monthly: {len(new)} new month(s), {len(failed)} unreadable")
+    for f in failed[:10]:
+        print(f"  UNREADABLE {f}")
+    return len(failed)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("Usage:")[0].strip())
     p.add_argument("--from", dest="start", help="Backfill from this day (YYYY-MM-DD).")
-    p.add_argument("--only", choices=list(PARSERS), help="Just one of the three reports.")
+    p.add_argument("--only", choices=list(PARSERS) + ["coal_monthly"], help="Just one of the reports.")
     args = p.parse_args()
     today = pd.Timestamp.now(tz="Asia/Kolkata").normalize().tz_localize(None)
     start = pd.Timestamp(args.start) if args.start else today - pd.Timedelta(days=10)
-    kinds = [args.only] if args.only else list(PARSERS)
-    failures = sum(update(k, start, today - pd.Timedelta(days=1)) for k in kinds)
+    kinds = [args.only] if args.only else list(PARSERS) + ["coal_monthly"]
+    failures = sum(update_monthly_coal() if k == "coal_monthly" else update(k, start, today - pd.Timedelta(days=1))
+                   for k in kinds)
     # Unreadable files are reported, not fatal: CEA data must never block the
     # NLDC update in the same workflow.
     if failures:

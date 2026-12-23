@@ -66,6 +66,8 @@ It takes about 15 to 20 seconds locally. Most of that is reloading the SCADA fil
 | `summary` | `overview.json` | a few plain-English sentences about the latest day |
 | `calendar` | `reliability.json` | per day since 2019: peak as a % of that year's peak, % of the day frequency was out of band, MU unserved |
 
+**Added 2026-12-23:** `coalShortage` in `reliability.json`: per month from 2023-04, days of coal stock at power stations (`Dataset/cea_coal_monthly.csv`) and the month's average daily energy not served. Null if the coal file is missing. Drawn by the Reliability tab's "What goes with unserved energy" panel, with Study 3's effects (`study3_shortage_drivers_notes.md`).
+
 The reported time of the national peak was checked against the 15-minute SCADA demand: same hour on 83% of days, the rest on a neighbouring hour.
 
 Every file has an `asOf` date. Before 2026-11-08 the script wrote one `dashboard.json` (~2.5 MB) that every visitor downloaded in full; the script now deletes that file if it finds it.
