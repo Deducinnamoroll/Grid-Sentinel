@@ -173,7 +173,10 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
     """Base and forecast-weather MAPE on the 2024-on test days that have a
     day-ahead weather forecast, and 80% conformal coverage for each. With
     `errors`, also the per-day absolute percentage errors of naive, base and
-    weather (keys naive_ape, base_ape, wx_ape; used by paper_eval.py)."""
+    weather (keys naive_ape, base_ape, wx_ape; used by paper_eval.py), of the
+    weather model with the national festival windows (wx_win_ape), and of a
+    blend of the weather model with holiday-corrected persistence, its weight
+    chosen on the validation year from 0, 0.1, ..., 1 (blend_w, blend_ape)."""
     feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
     feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
     base_cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
@@ -191,6 +194,8 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
     out = {"n": int(te.sum())}
     if errors:
         out["naive_ape"] = np.abs(actual[te] - today[te]) / actual[te] * 100
+        corr_w = HolidayCorrection(series.set_index("date")[col], windows=NATIONAL_WINDOWS)
+        fac_w = np.array([corr_w.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
     for name, Xtr, Xte in [("base", feat[base_cols], feat[base_cols]),
                            ("wx", wa[base_cols + wcols], wf[base_cols + wcols])]:
         m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
@@ -203,6 +208,15 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
         out[name + "_k"] = k * 100
         if errors:
             out[name + "_ape"] = np.abs(actual[te] - p) / actual[te] * 100
+        if errors and name == "wx":
+            raw = m.predict(Xte[te]) + today[te]
+            out["wx_win_ape"] = np.abs(actual[te] - raw * fac_w[te]) / actual[te] * 100
+            nv, ok = today[va] * fac[va], np.isfinite(actual[va])
+            w = min(np.round(np.arange(0, 1.01, 0.1), 1),
+                    key=lambda w_: np.mean(np.abs(actual[va][ok] - (w_ * pv[ok] + (1 - w_) * nv[ok])) / actual[va][ok]))
+            out["blend_w"] = float(w)
+            pb = w * p + (1 - w) * today[te] * fac[te]
+            out["blend_ape"] = np.abs(actual[te] - pb) / actual[te] * 100
     return out
 
 

@@ -1,0 +1,195 @@
+{
+ "run": "2026-12-23",
+ "source": "ML/Study1/paper_eval.py part 5",
+ "areas": {
+  "NR": {
+   "kind": "region",
+   "n": 1063,
+   "naive": 4.19,
+   "weather": 3.39,
+   "beats_naive": true
+  },
+  "WR": {
+   "kind": "region",
+   "n": 1063,
+   "naive": 3.33,
+   "weather": 2.35,
+   "beats_naive": true
+  },
+  "SR": {
+   "kind": "region",
+   "n": 1063,
+   "naive": 4.89,
+   "weather": 3.37,
+   "beats_naive": true
+  },
+  "ER": {
+   "kind": "region",
+   "n": 1063,
+   "naive": 3.9,
+   "weather": 3.11,
+   "beats_naive": true
+  },
+  "NER": {
+   "kind": "region",
+   "n": 1063,
+   "naive": 5.62,
+   "weather": 4.57,
+   "beats_naive": true
+  },
+  "Andhra Pradesh": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.52,
+   "weather": 4.26,
+   "beats_naive": false
+  },
+  "Assam": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.41,
+   "weather": 4.92,
+   "beats_naive": true
+  },
+  "Bihar": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.75,
+   "weather": 4.59,
+   "beats_naive": false
+  },
+  "Chhattisgarh": {
+   "kind": "state",
+   "n": 1062,
+   "naive": 3.88,
+   "weather": 3.51,
+   "beats_naive": true
+  },
+  "Delhi": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.41,
+   "weather": 4.87,
+   "beats_naive": true
+  },
+  "Gujarat": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 5.33,
+   "weather": 4.05,
+   "beats_naive": true
+  },
+  "Himachal Pradesh": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.28,
+   "weather": 4.0,
+   "beats_naive": true
+  },
+  "Haryana": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 7.49,
+   "weather": 5.6,
+   "beats_naive": true
+  },
+  "J&K and Ladakh": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 3.75,
+   "weather": 3.78,
+   "beats_naive": false
+  },
+  "Jharkhand": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.61,
+   "weather": 4.77,
+   "beats_naive": false
+  },
+  "Karnataka": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.42,
+   "weather": 4.77,
+   "beats_naive": true
+  },
+  "Kerala": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 5.09,
+   "weather": 4.23,
+   "beats_naive": true
+  },
+  "Madhya Pradesh": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 3.56,
+   "weather": 3.71,
+   "beats_naive": false
+  },
+  "Maharashtra": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 3.74,
+   "weather": 2.76,
+   "beats_naive": true
+  },
+  "Odisha": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.97,
+   "weather": 4.66,
+   "beats_naive": true
+  },
+  "Punjab": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 8.3,
+   "weather": 7.51,
+   "beats_naive": true
+  },
+  "Rajasthan": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.51,
+   "weather": 4.35,
+   "beats_naive": false
+  },
+  "Tamil Nadu": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.52,
+   "weather": 3.71,
+   "beats_naive": true
+  },
+  "Telangana": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 10.05,
+   "weather": 9.6,
+   "beats_naive": false
+  },
+  "Uttar Pradesh": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 4.58,
+   "weather": 4.15,
+   "beats_naive": true
+  },
+  "Uttarakhand": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 5.65,
+   "weather": 3.86,
+   "beats_naive": true
+  },
+  "West Bengal": {
+   "kind": "state",
+   "n": 1063,
+   "naive": 6.15,
+   "weather": 4.74,
+   "beats_naive": true
+  }
+ }
+}

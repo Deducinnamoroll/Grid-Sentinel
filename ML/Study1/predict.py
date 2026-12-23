@@ -50,6 +50,16 @@ coverage through the year, at a slightly narrower width (5.84% against 5.91%). T
 in July 2026, so it falls back to the rolling range until it holds about a
 year of errors. Regional and state ranges stay rolling (not tested seasonally).
 
+Weekday bias (added 2026-12-23): the model over-forecast Sundays (+1.5% on
+average in 2024-2026, every year) and under-forecast Tuesdays (-1.4%), since a
+Sunday forecast starts from a Friday and a Tuesday one from a Sunday. The
+national forecast is divided by 1 + half the mean signed error of the last 26
+forecasts for the same target weekday known on the made day (at least 4).
+ML/Study1/paper_eval.py part 8: 1.88% -> 1.80% on the fixed split (DM p 1e-7),
+1.84% -> 1.81% on the rolling origin (p 0.006). The error is measured on the
+model's own forecast before this correction, logged as model_mw, so
+corrections do not stack. Regional and state forecasts are not corrected.
+
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:
   - Each run appends a new forecast row for the latest date currently in
@@ -100,12 +110,16 @@ FORECAST_LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_forecast.csv"
 # CI publishes the forecast (see the module docstring).
 HORIZON_DAYS = 2
 
-FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "actual_mw", "residual_mw",
+FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
                  "lower_mw", "upper_mw"]
 
 USE_WEATHER = True
 WEATHER_ACTUAL_CSV = REPO_ROOT / "Dataset" / "weather_daily.csv"
 WEATHER_FORECAST_CSV = REPO_ROOT / "Dataset" / "weather_forecast_d1.csv"
+
+WEEKDAY_K = 26        # weekday bias: same-weekday forecasts averaged
+WEEKDAY_SHRINK = 0.5  # ...and the share of their mean error removed
+WEEKDAY_MIN = 4
 
 RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
@@ -189,6 +203,25 @@ def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_err
     if len(done) < min_errors:
         return default
     return float(np.quantile((done["residual_mw"] / done["predicted_mw"]).abs(), RANGE_LEVEL))
+
+
+def weekday_correction(log: pd.DataFrame, made_date, target_date) -> float:
+    """Divide the model's forecast by this: 1 + WEEKDAY_SHRINK times the mean
+    signed error ((forecast - actual) / actual) of the model's last WEEKDAY_K
+    forecasts for the target's weekday whose actual was known by `made_date`.
+    Measured on model_mw (the forecast before this correction) where logged,
+    else predicted_mw (rows from before 2026-12-23, which had none). 1.0 with
+    fewer than WEEKDAY_MIN such forecasts."""
+    if log.empty or "actual_mw" not in log:
+        return 1.0
+    t = pd.to_datetime(log["target_date"])
+    model = log["model_mw"] if "model_mw" in log else pd.Series(np.nan, index=log.index)
+    model = model.fillna(log["predicted_mw"])
+    ok = (log["actual_mw"] > 0) & model.notna() & (t <= made_date) & (t.dt.dayofweek == pd.Timestamp(target_date).dayofweek)
+    done = log[ok].assign(_t=t[ok], _m=model[ok]).sort_values("_t").tail(WEEKDAY_K)
+    if len(done) < WEEKDAY_MIN:
+        return 1.0
+    return float(1 + WEEKDAY_SHRINK * ((done["_m"] - done["actual_mw"]) / done["actual_mw"]).mean())
 
 
 CALENDAR_COLS = ("dow", "month", "year", "is_weekend", "day_of_year")
@@ -330,7 +363,11 @@ def main():
 
     log = _backfill_actuals(log, df)
     for made_date in made_dates:
-        forecast, today, target = train_and_predict(df[df["date"] <= made_date].reset_index(drop=True))
+        model_fc, today, target = train_and_predict(df[df["date"] <= made_date].reset_index(drop=True))
+        c = weekday_correction(log, today, target)
+        forecast = model_fc / c
+        if c != 1.0:
+            print(f"Weekday correction /{c:.4f} ({target.day_name()}); model alone said {model_fc:,.1f} MW")
         k = range_halfwidth(log, today, target_date=target)
         print(f"Prediction made on data through {today.date()}")
         print(f"Forecast for {target.date()}: {forecast:,.1f} MW (80% range +/-{k:.1%})")
@@ -343,6 +380,7 @@ def main():
                 "prediction_made_date": today,
                 "target_date": target,
                 "predicted_mw": forecast,
+                "model_mw": model_fc,
                 "actual_mw": np.nan,
                 "residual_mw": np.nan,
                 "lower_mw": forecast * (1 - k),

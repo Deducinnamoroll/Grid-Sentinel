@@ -152,6 +152,12 @@ By state (median APE), the model beats both baselines in 22 of 33, clearly so in
 
 **Regions and states (added 2026-12-23):** their logs have the same `lower_mw` and `upper_mw`, set the same way per region or state, but with no default: an area with fewer than 30 scored forecasts (`AREA_RANGE_MIN_ERRORS`) gets no range rather than a guessed one. On the logs as they stood on 2026-12-23, 615 of 770 regional rows and 1,881 of 2,904 state rows have a range, and the actual was inside on 81.2% of regional and 87.1% of state forecasts (state ranges are still wide, since their logs are short). The regional and state panels shade the band too.
 
+## Weekday bias correction (added 2026-12-23)
+
+The model over-forecast Sundays by 1.5% on average in 2024 to 2026, every year, and under-forecast Tuesdays by 1.4%: a Sunday forecast is made from a Friday's peak and a Tuesday one from a Sunday's. `weekday_correction()` divides the national forecast by 1 + half the mean signed error of the model's last 26 forecasts for the same target weekday whose actual was known on the made day (needs at least 4, else no correction). It brought the backtest error from 1.88% to 1.80% (DM p < 0.0001) and the rolling origin from 1.84% to 1.81% (p 0.006); the full table is part 8 of `study1_paper_eval_notes.md`.
+
+The log gained a column, `model_mw`: the forecast before the correction. The bias is measured on `model_mw` (or on `predicted_mw` for rows from before the change, which had no correction), so the correction never feeds on itself. On 2026-12-22's log the factors were 1.0044 for Sundays (forecast lowered by 0.44%), 0.9958 for Tuesdays and 0.9921 for Thursdays. Regional and state forecasts are not corrected.
+
 ## State festivals: tested, not used (2026-12-23)
 
 **Question:** the holiday correction uses India's central gazetted list. Would state festivals (Ganesh Chaturthi, Pongal, Onam, Durga Puja, Bihu and so on) help the regional and state forecasts?

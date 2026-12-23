@@ -48,6 +48,10 @@ the day-ahead weather forecast, never the weather that happened.
    p-values are adjusted for multiple testing (Holm, which controls the
    chance of any false claim; and Benjamini-Hochberg, the false discovery
    rate), and the count significant at 5% after adjustment is reported.
+   5b: the same areas with the national festival windows, and with a blend
+   of the model and holiday-corrected persistence (weight chosen on 2023).
+   With --write, the per-area results go to ML/Study1/area_results.json,
+   which Pipeline/build_dashboard_data.py reads for the States tab.
 
 6. Worst days (added 2026-12-23). The 20 largest errors of the live model in
    part 1, each with what the data says about it: the holiday named for the
@@ -72,6 +76,15 @@ the day-ahead weather forecast, never the weather that happened.
    Scored overall, in April to June, and on days within two days of a
    festival, with a Diebold-Mariano test against live.
 
+8. Weekday bias (added 2026-12-23). The live model over-forecasts Sundays
+   (+1.5% on average, every year) and under-forecasts Tuesdays (-1.4%): a
+   Sunday forecast starts from a Friday, a Tuesday one from a Sunday. Each
+   forecast is divided by 1 + the mean signed error of the last K forecasts
+   for the same target weekday whose actual was known on the made day (at
+   least 4), optionally shrunk by half; scored on the fixed-split and the
+   rolling-origin forecasts, with a Diebold-Mariano test against no
+   correction.
+
 Reproducibility: the run prints the data snapshot it used (last date and a
 short SHA-256 of study1_daily.csv and the two weather files) and the library
 versions. LightGBM is seeded (random_state 42) and run with deterministic
@@ -81,6 +94,7 @@ settings, so the same data and versions give the same numbers; two runs on
 Usage:
     python ML/Study1/paper_eval.py               # every part, about 5 minutes
     python ML/Study1/paper_eval.py --parts 1,2,6 # some parts (3 is needed by 4)
+    python ML/Study1/paper_eval.py --parts 5 --write  # also refresh area_results.json
 """
 
 import hashlib
@@ -363,14 +377,20 @@ def part5(ctx):
     rows = []
     for name, kind, series, col, st in areas:
         r = area_eval(series, col, area_weather(actual_raw, st), area_weather(fc_raw, st), errors=True)
-        ok = np.isfinite(r["naive_ape"]) & np.isfinite(r["base_ape"]) & np.isfinite(r["wx_ape"])
+        ok = np.all([np.isfinite(r[k]) for k in ("naive_ape", "base_ape", "wx_ape", "wx_win_ape", "blend_ape")], axis=0)
         _, dm_w, p_w = dm_test(r["wx_ape"][ok], r["base_ape"][ok])
         _, dm_n, p_n = dm_test(r["wx_ape"][ok], r["naive_ape"][ok])
+        _, dm_win, p_win = dm_test(r["wx_win_ape"][ok], r["wx_ape"][ok])
+        _, dm_b, p_b = dm_test(r["blend_ape"][ok], r["wx_ape"][ok])
+        _, dm_bn, p_bn = dm_test(r["blend_ape"][ok], r["naive_ape"][ok])
         rows.append(dict(area=name, kind=kind, n=int(ok.sum()), naive=r["naive_ape"][ok].mean(),
                          base=r["base_ape"][ok].mean(), wx=r["wx_ape"][ok].mean(),
-                         dm_wx=dm_w, p_wx=p_w, dm_naive=dm_n, p_naive=p_n))
+                         dm_wx=dm_w, p_wx=p_w, dm_naive=dm_n, p_naive=p_n,
+                         win=r["wx_win_ape"][ok].mean(), dm_win=dm_win, p_win=p_win,
+                         blend_w=r["blend_w"], blend=r["blend_ape"][ok].mean(), dm_blend=dm_b, p_blend=p_b,
+                         dm_blend_naive=dm_bn, p_blend_naive=p_bn))
     t = pd.DataFrame(rows)
-    for c in ("wx", "naive"):
+    for c in ("wx", "naive", "blend_naive"):
         t[f"holm_{c}"], t[f"bh_{c}"] = holm_bh(t[f"p_{c}"])
     print(f"\n5. REGIONS AND STATES  {len(t)} areas, fixed split, test days from 2024 with a weather forecast")
     print(f"{'area':<18}{'n':>5}{'naive':>8}{'base':>7}{'weather':>9}   DM wx vs base (Holm p)   DM wx vs naive (Holm p)")
@@ -384,6 +404,27 @@ def part5(ctx):
               f"BH {((g.bh_wx < 0.05) & (g.dm_wx < 0)).sum()}; worse and significant (Holm): "
               f"{((g.holm_wx < 0.05) & (g.dm_wx > 0)).sum()}. Beats naive (Holm): "
               f"{((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()} of {len(g)}")
+
+    print(f"\n5b. FESTIVAL WINDOWS AND A NAIVE BLEND, same days (blend weight on the model, chosen on 2023)")
+    print(f"{'area':<18}{'weather':>8}{'+windows':>9}   DM (p){'':>6}{'w':>5}{'blend':>8}   DM vs wx (p)   blend vs naive (Holm p)")
+    for _, x in t.iterrows():
+        print(f"{x.area:<18}{x.wx:>7.2f}%{x.win:>8.2f}%   {x.dm_win:+5.2f} ({x.p_win:.2g}){'':>2}{x.blend_w:>5.1f}"
+              f"{x.blend:>7.2f}%   {x.dm_blend:+5.2f} ({x.p_blend:.2g})   {x.dm_blend_naive:+5.2f} ({x.holm_blend_naive:.2g})")
+    for kind, g in t.groupby("kind", sort=False):
+        print(f"  {kind}s: windows better in {(g.win < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> "
+              f"{g.win.median():.2f}%); blend better in {(g.blend < g.wx).sum()}, worse in {(g.blend > g.wx).sum()} "
+              f"(median {g.blend.median():.2f}%); blend beats naive (Holm): "
+              f"{((g.holm_blend_naive < 0.05) & (g.dm_blend_naive < 0)).sum()} of {len(g)}")
+    ctx["areas"] = t
+    if ctx.get("write_results"):
+        import json
+        out = {"run": pd.Timestamp.today().strftime("%Y-%m-%d"), "source": "ML/Study1/paper_eval.py part 5",
+               "areas": {x.area: {"kind": x.kind, "n": int(x.n), "naive": round(x.naive, 2), "weather": round(x.wx, 2),
+                                  "beats_naive": bool(x.holm_naive < 0.05 and x.dm_naive < 0)}
+                         for _, x in t.iterrows()}}
+        path = REPO / "ML" / "Study1" / "area_results.json"
+        path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+        print(f"  wrote {path.relative_to(REPO)}")
 
 
 def part6(ctx, top=20):
@@ -504,6 +545,51 @@ def part7(ctx):
               f"{e[ok & nf].mean():>9.2f}%{tail}")
 
 
+def weekday_bias(made, target, pred, actual, k=8, shrink=1.0, min_n=4):
+    """Forecasts corrected by the recent mean signed error on the same target
+    weekday, using only errors whose target day is on or before the made day."""
+    made, target = pd.to_datetime(pd.Series(made)).values, pd.to_datetime(pd.Series(target))
+    dow = target.dt.dayofweek.values
+    target = target.values
+    err = (pred - actual) / actual
+    out = pred.astype(float).copy()
+    order = np.argsort(target, kind="stable")
+    for i in range(len(pred)):
+        known = order[target[order] <= made[i]]
+        same = known[(dow[known] == dow[i]) & np.isfinite(err[known])][-k:]
+        if len(same) >= min_n:
+            out[i] = pred[i] / (1 + shrink * err[same].mean())
+    return out
+
+
+def part8(ctx):
+    feat, u = ctx["feat"], ctx["usable"]
+    sets = {"fixed split": (feat.loc[u, "date"].values, feat.loc[u, "target_date"].values,
+                            ctx["live_pred"], ctx["actual"][u])}
+    if "ro" in ctx:
+        ro = ctx["ro"]
+        sets["rolling origin"] = (ro.made.values, ro.target.values, ro.pred.values, ro.actual.values)
+    print("\n8. WEEKDAY BIAS CORRECTION  (mean signed error of the last K same-weekday forecasts)")
+    print(f"{'forecasts':<16}{'variant':<18}{'MAPE':>7}{'Sunday':>8}{'Tuesday':>9}   DM vs none (p)")
+    for name, (m, t, p_, a_) in sets.items():
+        ok = np.isfinite(p_) & np.isfinite(a_)
+        m, t, p_, a_ = m[ok], t[ok], p_[ok], a_[ok]
+        dow = pd.to_datetime(pd.Series(t)).dt.dayofweek.values
+        base = ape(a_, p_)
+        scored = np.arange(len(p_)) >= 0
+        variants = {"none": p_}
+        for k in (8, 13, 26):
+            for sh in (1.0, 0.5):
+                variants[f"K={k}{', half' if sh < 1 else ''}"] = weekday_bias(m, t, p_, a_, k=k, shrink=sh)
+        for vn, v in variants.items():
+            e = ape(a_, v)
+            tail = ""
+            if vn != "none":
+                _, dm, pv = dm_test(e[scored], base[scored])
+                tail = f"   {dm:+6.2f} ({pv:.2g})"
+            print(f"{name:<16}{vn:<18}{e.mean():>6.2f}%{e[dow == 6].mean():>7.2f}%{e[dow == 1].mean():>8.2f}%{tail}")
+
+
 def _snapshot():
     def sha(name):
         return hashlib.sha256((REPO / "Dataset" / name).read_bytes()).hexdigest()[:12]
@@ -516,12 +602,13 @@ def _snapshot():
 
 
 def main():
-    parts = {1, 2, 3, 4, 5, 6, 7}
+    parts = {1, 2, 3, 4, 5, 6, 7, 8}
+    write_results = "--write" in sys.argv
     if "--parts" in sys.argv:
         parts = {int(x) for x in sys.argv[sys.argv.index("--parts") + 1].split(",")}
     if 4 in parts:
         parts.add(3)
-    if parts & {2, 6, 7}:
+    if parts & {2, 6, 7, 8}:
         parts.add(1)
     _snapshot()
     daily, feat, base_cols, actual_wx, fc_wx, factors = load()
@@ -536,8 +623,9 @@ def main():
         tr=(feat["date"] <= "2022-12-31").values,
         va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
         Xb=feat[base_cols], Xa=with_actual[base_cols + MODEL_FEATURES], Xf=with_fc[base_cols + MODEL_FEATURES], base_cols=base_cols,
+        write_results=write_results,
     )
-    for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6), (7, part7)]:
+    for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6), (7, part7), (8, part8)]:
         if n in parts:
             fn(ctx)
 

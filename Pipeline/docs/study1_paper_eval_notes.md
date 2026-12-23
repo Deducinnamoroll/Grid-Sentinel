@@ -61,7 +61,31 @@ Largest gains: East 3.90% to 3.11%, North 4.06% to 3.39%, West Bengal 5.72% to 4
 - Some are explained: 2024-11-01, the day after Diwali, fell further than the -10% correction (+8.5%). Before the festival windows, 2025-03-17 (the Monday after Holi, -8.0%) and 2026-03-24 (-7.0%) were also among the worst 20; with them, neither is.
 - Of the 20 worst, the forecast was too high on 16.
 
-These led to part 7. What is left: Sundays, and days with no visible cause in national or regional data.
+These led to parts 7 and 8. What is left: days with no visible cause in national or regional data.
+
+**5b. Festival windows and a naive blend, by area** (same days as part 5; added 2026-12-23). Two ideas for the areas: the national festival windows, and a weighted average of the weather model and holiday-corrected persistence, its weight on the model chosen on 2023 from 0, 0.1, ..., 1.
+
+- Festival windows: better in 2 of 5 regions and 9 of 22 states, medians unchanged (regions 3.37% to 3.36%, states 4.30% to 4.32%). Significantly better (unadjusted p < 0.05) in Tamil Nadu and Uttarakhand, significantly worse in Maharashtra, West Bengal, Andhra Pradesh and Karnataka. Not adopted: what helps nationally (Holi, Dussehra and Eid move national demand) is noise at state level, where each festival matters in some states only.
+- Blend: 2023 picked a weight of 1 (the model alone) for every region and 19 of 22 states, so on test days nothing changes. Of the others, Jharkhand (weight 0.9) improved from 4.77% to 4.72% (DM p < 0.001) but still does not beat naive; Maharashtra (0.9) did not move; Chhattisgarh (0) got worse, 3.51% to 3.84%. No state moves from "does not beat naive" to "beats it". Not adopted. Persistence is already the model's starting point (it predicts the change from the made day), so averaging with it adds little.
+
+So the seven flagged states stay flagged. What would help them is not a different blend but a reason their peak moves: Telangana's series has large jumps the data does not explain, and the others are steady enough that persistence is hard to beat.
+
+**8. Weekday bias** (added 2026-12-23). The live model over-forecasts Sundays (+1.5% on average, in every year: +1.6%, +1.3%, +1.5%) and under-forecasts Tuesdays (-1.4%). A Sunday forecast starts from a Friday's peak and a Tuesday one from a Sunday's; the model learns the average weekday step but leaves a bias. Each forecast is divided by 1 + the mean signed error of the last K forecasts for the same target weekday whose actual was known on the made day (at least 4), in full or half:
+
+| Forecasts | Variant | MAPE | Sunday | Tuesday | DM vs none (p) |
+|---|---|---|---|---|---|
+| Fixed split | none | 1.88% | 2.46% | 2.15% | |
+| Fixed split | K=8 | 1.85% | 2.22% | 1.92% | -0.76 (0.45) |
+| Fixed split | K=8, half | 1.79% | 2.20% | 1.93% | -4.58 (<0.0001) |
+| Fixed split | K=26 | 1.81% | 2.13% | 1.88% | -2.58 (0.01) |
+| Fixed split | **K=26, half (live)** | **1.80%** | 2.19% | 1.95% | -5.37 (<0.0001) |
+| Rolling origin | none | 1.84% | 2.26% | 1.95% | |
+| Rolling origin | K=8 | 1.89% | 2.27% | 1.96% | +1.36 (0.17) |
+| Rolling origin | K=8, half | 1.80% | 2.18% | 1.87% | -2.04 (0.04) |
+| Rolling origin | K=26 | 1.84% | 2.19% | 1.86% | -0.10 (0.92) |
+| Rolling origin | **K=26, half (live)** | **1.81%** | 2.18% | 1.86% | -2.74 (0.006) |
+
+The full correction overshoots (recent bias is a noisy estimate of next week's), so half is consistently better, on both sets of forecasts. K=26 (half a year) is the most stable of the half corrections across both and is what went live; K=8 and K=13 are within noise of it. Regional and state forecasts are not corrected (not tested). The live log has a new column, `model_mw`, the forecast before this correction, so the bias is always measured on the model's own errors and corrections do not stack.
 
 **Reproducibility.** Every table above comes from one command. LightGBM runs with `random_state=42`, `deterministic=True` and `force_row_wise=True`; two full runs on 2026-12-23 printed byte-identical output. Each run prints its data snapshot first, here `study1_daily.csv` to 2026-12-22 (sha256 d98a2aab7571), `weather_daily` 55978e74f7f2, `weather_forecast_d1` ce8119b67150, and Python 3.14.3, lightgbm 4.6.0, statsmodels 0.15.0, scikit-learn 1.9.0, scipy 1.18.0, pandas 3.0.2, numpy 2.4.4. The data grow daily, so a later run gives slightly different numbers; for a paper, tag the commit used and cite that snapshot.
 
@@ -80,7 +104,8 @@ These led to part 7. What is left: Sundays, and days with no visible cause in na
 
 ```
 python ML/Study1/paper_eval.py                # every part, about 5 minutes
-python ML/Study1/paper_eval.py --parts 1,5,6  # some parts (4 runs 3 first; 2 and 6 run 1 first)
+python ML/Study1/paper_eval.py --parts 1,5,6  # some parts (4 runs 3 first; 2, 6 and 8 run 1 first)
+python ML/Study1/paper_eval.py --parts 5 --write  # also rewrite ML/Study1/area_results.json
 ```
 
 Needs `statsmodels` and `scikit-learn` on top of the usual requirements.
