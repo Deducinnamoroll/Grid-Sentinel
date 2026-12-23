@@ -110,6 +110,28 @@ jobs:
               || echo "changed=true" >> $GITHUB_OUTPUT
           fi
 
+      # ── 4b. Outside data: weather, CEA reports, Grid-India's forecasts ────
+      # Added 2026-12-23. Weather runs first because the Study 1 forecast reads
+      # tomorrow's weather forecast from Dataset/weather_forecast_d1.csv. Each
+      # script is its own step so one source being down cannot stop the others,
+      # and none of them can block the NLDC data commit. Open-Meteo is free for
+      # non-commercial use (CC BY 4.0); a daily run uses under 100 of its
+      # 10,000 daily calls. See the scripts' notes in Pipeline/docs/.
+      - name: Fetch weather
+        if: steps.outcome.outputs.changed == 'true'
+        run: python Scrapings/fetch_weather.py
+        continue-on-error: true
+
+      - name: Fetch CEA outage, hydro and coal reports
+        if: steps.outcome.outputs.changed == 'true'
+        run: python Scrapings/fetch_cea.py
+        continue-on-error: true
+
+      - name: Fetch Grid-India demand forecasts
+        if: steps.outcome.outputs.changed == 'true'
+        run: python Scrapings/fetch_gridindia_forecast.py
+        continue-on-error: true
+
       # ── 5. Study 1 next-day forecast ───────────────────────────────────────
       # Retrains fresh each run (seconds, not minutes -- see ML/Study1/predict.py's
       # notes on why no separate model artifact is stored). Runs only when new
@@ -186,6 +208,9 @@ jobs:
                   Dataset/predictions/study1_forecast.csv Dataset/predictions/study2_risk.csv \
                   Dataset/predictions/study1_regional_forecast.csv \
                   Dataset/predictions/state_forecast.csv \
+                  Dataset/weather_daily.csv Dataset/weather_forecast_d1.csv \
+                  Dataset/cea_outages_daily.csv Dataset/cea_hydro_daily.csv Dataset/cea_coal_daily.csv \
+                  Dataset/gridindia_forecast_error_daily.csv \
                   Dataset/Raw/File2_Raw/ Dataset/Raw/File3_Raw/ \
                   dashboard/public/data/
           git commit -m "chore: daily PSP update $(date -u +%Y-%m-%d)"
