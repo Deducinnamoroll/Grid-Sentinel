@@ -83,6 +83,14 @@ def main():
         days = s.loc[month == m, "date"].nunique()
         print(f"  {m}: {total[m] / 4000 / days:.0f} GWh a day, {w.sum() / total[m]:.0%} between 22:00 and 06:00; coal and lignite made {coal:.0%} of power while it charged then")
 
+    print("  one cycle a day or two?  GWh a day")
+    use = pd.DataFrame({"charged 00:00 to 05:00": s["storage_demand_mw"].where(h < 5),
+                        "given back 05:00 to 10:00": s["storage_gen_mw"].where((h >= 5) & (h < 10)),
+                        "charged 08:00 to 17:00": s["storage_demand_mw"].where((h >= 8) & (h < 17)),
+                        "given back 17:00 to 24:00": s["storage_gen_mw"].where(h >= 17)}) / 4000
+    use = use.groupby(s["date"]).sum()
+    print(use.groupby(use.index.to_period("M")).mean().round(1).T.to_string())
+
     print("\n3. CLIMB FROM THE MIDDAY LOW TO THE EVENING HIGH OF DEMAND MINUS WIND AND SOLAR (GW)")
     base = s["net_demand_met_mw"] - s["storage_demand_mw"]
     def climb(x):

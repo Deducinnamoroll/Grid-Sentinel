@@ -27,6 +27,16 @@ By December storage had also started charging in the middle of the night, which 
 
 - The time of the peak moves by more than an hour on 17% of days.
 - **When it charges.** 30 GWh a day in June, 66 in December. The share taken between 22:00 and 06:00 went from 1% to 41%. The average between 01:00 and 04:00 rose from about 1 GW on 10 November to about 8 GW on 21 December. Coal and lignite made 85% of power while storage charged at night in December.
+- **From one cycle a day to two.** Energy moved per day, in GWh:
+
+  | | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+  |---|---|---|---|---|---|---|---|
+  | Charged 00:00 to 05:00 | 0.2 | 1.2 | 1.8 | 1.0 | 2.7 | 8.3 | 24.8 |
+  | Given back 05:00 to 10:00 | 1.2 | 1.8 | 5.1 | 5.3 | 6.0 | 9.9 | 21.9 |
+  | Charged 08:00 to 17:00 | 27.9 | 29.5 | 32.7 | 32.6 | 39.2 | 41.1 | 38.4 |
+  | Given back 17:00 to 24:00 | 15.1 | 17.0 | 23.6 | 24.2 | 27.9 | 30.6 | 34.0 |
+
+  In summer storage filled at midday and emptied in the evening. By December it also filled overnight and emptied into the morning peak. That fits winter, when demand has a morning and an evening peak with solar between them: the morning climb of demand minus wind and solar was 50 GW in December against 1 GW in June.
 - **What it does for the evening.** The climb of demand minus wind and solar, from the midday low to the evening high, is 7 GW (9%) smaller with storage in June and 16 GW (18%) smaller in December.
 - **Forecasting.** No gain yet from predicting the peak without storage: repeating the peak of 2 days before misses by 3.16% against 3.18% (interval of the difference -0.16 to +0.10). The live forecast's errors are not related to changes in charging either (slope 0.38, interval -0.43 to 1.14, 151 days).
 

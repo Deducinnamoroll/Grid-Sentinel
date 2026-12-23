@@ -21,6 +21,7 @@ Each parser is run on one real NLDC report from every era in which the report la
 | `tests/test_dashboard_insights.py` (8 tests) | none, a small made-up daily frame | records, rank and record steps; each rule of the latest-day summary (all-time record, month record, "highest since", shortage wording); the stress calendar's demand share and gaps. Added 2026-12-22; the month-record test found that every first-year day would have been called a month record |
 | `tests/test_cea_monthly.py` (4 tests) | none, the all-India lines of two real CEA monthly coal statements | both layouts (15 numbers in 2023, 10 from 2024) against each PDF's own totals; that receipt sources must add up; that an unknown layout is reported, not guessed. Added 2026-12-23 |
 | `tests/test_shape_audit.py` (6 tests) | none, made-up frequency and the real daily file | the violation model's hour-shape inputs and the ridge half of the demand forecast do not change when later data does; the weekday correction counts only its own version; a missing day falls back to the LightGBM. Added 2026-12-23 |
+| `tests/test_heat_response.py` (1 test) | none, made-up days | a planted temperature effect is recovered and a shock week is dropped. Added 2026-12-23 |
 | `tests/test_storage_demand.py` (2 tests) | none, made-up days | the peak without storage charging, and its time, are found; short days are dropped. Added 2026-12-23 |
 | `tests/test_hour_boundary.py` (3 tests) | none, made-up frequency | the hourly jump measure recovers a planted jump and skips gaps. Added 2026-12-23 |
 
