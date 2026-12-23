@@ -80,6 +80,8 @@ Every file has an `asOf` date. Before 2026-11-08 the script wrote one `dashboard
 
 ---
 
+**Added 2026-12-23:** `stateForecast[state].backtest` in `states.json`, from the hand-kept `STATE_BACKTEST` table: the weather model's 2024 to 2026 backtest error, naive persistence's, and `beatsNaive` (significant after Holm adjustment over 27 areas) from `ML/Study1/paper_eval.py` part 5. `null` for the 11 states without weather, which that test did not cover. The States tab shows the backtest line under each state's forecast and, where `beatsNaive` is false (7 states), a note to treat the forecast as a rough guide. Update the table by hand after rerunning part 5.
+
 ## Decisions worth knowing
 
 **Monthly series are per-day averages, not sums.** The current month is always partial; a monthly sum would show a fake dip at the end of every chart. Averages compare fairly.

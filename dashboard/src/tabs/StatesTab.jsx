@@ -255,7 +255,8 @@ const fmtRange = (v) => (v == null ? 'N/A' : Array.isArray(v) ? `${fmtNum(v[0])}
 
 // The selected state's peak-demand forecast (ML/Study1/predict_states.py):
 // next forecast, live accuracy against a same-weekday-last-week baseline, and
-// the last 90 days of forecast vs actual.
+// the last 90 days of forecast vs actual, and the 2024-2026 backtest verdict
+// (paper_eval.py part 5), flagged where the model did not clearly beat naive.
 function StateForecast({ fc, state, color }) {
   const rows = useMemo(
     () =>
@@ -274,6 +275,7 @@ function StateForecast({ fc, state, color }) {
   const live = fc.live
   const baselines = live ? [live.latestDayMape, live.lastWeekMape].filter((v) => v !== null) : []
   const better = baselines.length > 0 && live.mape < Math.min(...baselines)
+  const bt = fc.backtest
   return (
     <ChartBox className="mt-4" title={`${state}: daily peak forecast vs actual (MW)`} note="Two days ahead, with the state's weather forecast where it has one; shaded: 80% range">
       <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400">
@@ -294,6 +296,19 @@ function StateForecast({ fc, state, color }) {
           </span>
         )}
       </div>
+      {bt && !bt.beatsNaive && (
+        <p className="mb-3 border-l-2 border-amber-400/70 pl-3 text-xs leading-relaxed text-amber-200/90">
+          Treat this forecast as a rough guide. In a 2024 to 2026 backtest it was not clearly better than simply
+          repeating the latest day ({bt.mape.toFixed(1)}% against {bt.naive.toFixed(1)}% average error, a gap
+          within chance once 27 areas are tested), because {state}'s peak{' '}
+          {bt.naive >= 8 ? 'jumps from day to day in ways the model cannot see coming' : 'changes little from day to day, so yesterday is already a good guess'}.
+        </p>
+      )}
+      {bt && bt.beatsNaive && (
+        <p className="mb-3 text-xs text-slate-500">
+          2024 to 2026 backtest: {bt.mape.toFixed(1)}% average error, against {bt.naive.toFixed(1)}% for repeating the latest day.
+        </p>
+      )}
       <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>

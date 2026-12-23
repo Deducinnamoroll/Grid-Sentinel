@@ -686,6 +686,23 @@ def build_regions(daily):
 
 # --- State forecasts (States tab, added 2026-11-12) ---------------------------
 
+# From ML/Study1/paper_eval.py part 5 (run 2026-12-23; fixed split, 1,063 test
+# days from 2024-01-20): the weather model's backtest error, naive persistence's
+# (repeat the made day's peak), and whether the model beat naive significantly
+# (Diebold-Mariano, Holm-adjusted over 27 areas, 5%). States without weather
+# were not in that test. Update by hand after a rerun.
+STATE_BACKTEST = {
+    "Andhra Pradesh": (4.26, 4.52, False), "Assam": (4.92, 6.41, True), "Bihar": (4.59, 4.75, False),
+    "Chhattisgarh": (3.51, 3.88, True), "Delhi": (4.87, 6.41, True), "Gujarat": (4.05, 5.33, True),
+    "Himachal Pradesh": (4.00, 6.28, True), "Haryana": (5.60, 7.49, True), "J&K and Ladakh": (3.78, 3.75, False),
+    "Jharkhand": (4.77, 4.61, False), "Karnataka": (4.77, 6.42, True), "Kerala": (4.23, 5.09, True),
+    "Madhya Pradesh": (3.71, 3.56, False), "Maharashtra": (2.76, 3.74, True), "Odisha": (4.66, 4.97, True),
+    "Punjab": (7.51, 8.30, True), "Rajasthan": (4.35, 4.51, False), "Tamil Nadu": (3.71, 6.52, True),
+    "Telangana": (9.60, 10.05, False), "Uttar Pradesh": (4.15, 4.58, True), "Uttarakhand": (3.86, 5.65, True),
+    "West Bengal": (4.74, 6.15, True),
+}
+
+
 def build_state_forecast(recent_days=90):
     """Per state: the latest forecast, live accuracy of the logged forecasts
     against two naive baselines read from the data (repeat the latest known
@@ -729,6 +746,8 @@ def build_state_forecast(recent_days=90):
             "latest": {"target": latest["target_date"].strftime("%Y-%m-%d"), "predicted": _fnum(latest["predicted_mw"], 0),
                        "lower": _fnum(latest.get("lower_mw"), 0), "upper": _fnum(latest.get("upper_mw"), 0)},
             "live": live,
+            "backtest": ({"mape": STATE_BACKTEST[state][0], "naive": STATE_BACKTEST[state][1],
+                          "beatsNaive": STATE_BACKTEST[state][2]} if state in STATE_BACKTEST else None),
             "recent": {
                 "date": r["target_date"].dt.strftime("%Y-%m-%d").tolist(),
                 "forecast": [_fnum(v, 0) for v in r["predicted_mw"]],
