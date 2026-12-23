@@ -1,6 +1,6 @@
 # Notes: ML/Study1/paper_eval.py
 
-**Runs:** by hand (not in CI); about 3 minutes
+**Runs:** by hand (not in CI); about 5 minutes
 **Reads:** `Dataset/study1_daily.csv`, `Dataset/weather_daily.csv`, `Dataset/weather_forecast_d1.csv`, `Dataset/gridindia_forecast_error_daily.csv`
 **Writes:** nothing; prints its results
 **Added:** 2026-12-23
@@ -44,6 +44,27 @@ Every arm is worse than the live model, and each of its two additions (weather, 
 
 No method has a significantly better interval score than the live one. The live (rolling) range under-covers April to June (72% for an 80% range), the season when the grid is most stressed; the seasonal method brings that to 84% at almost the same width. That is a real but modest finding, not a new method that wins. The national live range switched to the seasonal method on 2026-12-23 (see `study1_predict_notes.md`).
 
+**5. Regions and states** (fixed split, 1,063 test days from 2024 with a day-ahead weather forecast; 27 areas, so p-values are adjusted with Holm, which bounds the chance of any false claim, and with Benjamini-Hochberg, the false discovery rate):
+
+| | Weather beats no weather (mean) | Significant after Holm (BH) | Weather significantly worse | Weather model significantly beats naive (Holm) |
+|---|---|---|---|---|
+| Regions | 5 of 5 | 5 (5) | 0 | 5 of 5 |
+| States | 19 of 22 | 15 (18) | 0 | 15 of 22 |
+
+Largest gains: East 3.90% to 3.11%, North 4.06% to 3.39%, West Bengal 5.72% to 4.74%, Haryana 6.55% to 5.60%. Weather is a little worse in Jharkhand, Kerala and Madhya Pradesh, none significantly. **Seven states do not clearly beat naive persistence** (repeating the made day's peak) after adjustment: Andhra Pradesh, Bihar, J&K and Ladakh, Jharkhand, Madhya Pradesh, Rajasthan and Telangana; in J&K, Jharkhand and Madhya Pradesh the model is slightly worse than naive on average. These are states whose peak is steady from day to day (naive is already 3.6% to 4.8%), or, for Telangana (10%), whose series has large jumps the model cannot foresee. A paper should report them; the States tab already shows each state's live error beside two naive baselines.
+
+**6. Worst days** (the live model's 20 largest errors of 1,063, all 6.2% to 10.7%):
+
+- The worst 5% of days (54) carry 32% of all squared error.
+- By kind of day (mean absolute error): holiday within a day of the target 2.26% against 1.88% on other days; a made day 5% or more off its previous week (the forecast starts from an odd base) 2.22% against 1.88%; Sundays 2.41%, the worst weekday, against 1.70% on Mondays. Rainy days (the wettest 10%) are no worse (1.89%).
+- The national day-ahead weather forecast is rarely the cause: it missed the national maximum temperature by 1.5 C or more on only 12 days. Averaged over 23 states, local storms and heat do not show, so some of the worst days (2026-05-30, +10.7%; 2024-04-23, +8.2%) have no visible cause in the national data.
+- Some are explained: 2024-11-01, the day after Diwali, fell further than the -10% correction (+7.7%); 2025-03-17, the Monday after Holi, was forecast from a Holi weekend 7% below normal (-8.0%); 2026-03-24 from a made day 9% low (-7.0%).
+- Of the 20 worst, the forecast was too high on 13.
+
+Suggested next steps from this: regional weather (or the spread of weather across states) as national features, and the made day's own holiday status, which the correction ignores.
+
+**Reproducibility.** Every table above comes from one command. LightGBM runs with `random_state=42`, `deterministic=True` and `force_row_wise=True`; two full runs on 2026-12-23 printed byte-identical output. Each run prints its data snapshot first, here `study1_daily.csv` to 2026-12-22 (sha256 d98a2aab7571), `weather_daily` 55978e74f7f2, `weather_forecast_d1` ce8119b67150, and Python 3.14.3, lightgbm 4.6.0, statsmodels 0.15.0, scikit-learn 1.9.0, scipy 1.18.0, pandas 3.0.2, numpy 2.4.4. The data grow daily, so a later run gives slightly different numbers; for a paper, tag the commit used and cite that snapshot.
+
 ## Data issue found along the way
 
 2020-03-24 had a stored national peak of 0 MW (an error in NLDC's report). It broke the ARIMA's log, and it had sat in every model's training data. Fixed at the source; see `parse_psp_pdf_xls_notes.md`. All figures above are after the fix.
@@ -52,12 +73,14 @@ No method has a significantly better interval score than the live one. The live 
 
 - The full day-ahead weather forecast is stored only from 2024 (temperature only before), so the rolling origin starts in 2024 and the range comparison has one burn-in year.
 - The ARIMA's parameters are fitted once (2019 to 2023, gap days interpolated for the fit only) and then filtered forward; refitting it would be fairer to it but slow.
-- One target (national peak, two days ahead). The regional and state versions are in `backtest.py --areas`.
+- Regional and state results (part 5) use the fixed split only; no rolling origin or range study per area.
+- The worst-day tags are the data's own signals (holiday list, weather, unserved energy), not a check of news reports for each day.
 
 ## Usage
 
 ```
-python ML/Study1/paper_eval.py
+python ML/Study1/paper_eval.py                # every part, about 5 minutes
+python ML/Study1/paper_eval.py --parts 1,5,6  # some parts (4 runs 3 first; 2 and 6 run 1 first)
 ```
 
 Needs `statsmodels` and `scikit-learn` on top of the usual requirements.

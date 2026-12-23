@@ -41,10 +41,36 @@ the day-ahead weather forecast, never the weather that happened.
    interval score (Gneiting and Raftery 2007; lower is better), which charges
    width and, for misses, 2 / 0.2 times the distance outside.
 
+5. Regions and states (added 2026-12-23). For each of the 5 regions and each
+   state with weather (backtest.area_eval: the same fixed split, each area's
+   own states' weather), a Diebold-Mariano test of weather against no weather
+   and of the weather model against naive persistence. With 27 tests, the
+   p-values are adjusted for multiple testing (Holm, which controls the
+   chance of any false claim; and Benjamini-Hochberg, the false discovery
+   rate), and the count significant at 5% after adjustment is reported.
+
+6. Worst days (added 2026-12-23). The 20 largest errors of the live model in
+   part 1, each with what the data says about it: the holiday named for the
+   target day (and its correction), the weekday, how unusual the made day
+   itself was (its peak against the 7 days before; a low made day drags the
+   forecast down), how far the day-ahead weather forecast missed the national
+   maximum temperature, the rain that fell, and unserved energy that day. Then
+   how the error is spread: the share of all squared error from the worst 5%
+   of days, and the mean error by kind of day.
+
+Reproducibility: the run prints the data snapshot it used (last date and a
+short SHA-256 of study1_daily.csv and the two weather files) and the library
+versions. LightGBM is seeded (random_state 42) and run with deterministic
+settings, so the same data and versions give the same numbers; two runs on
+2026-12-23 printed identical output.
+
 Usage:
-    python ML/Study1/paper_eval.py
+    python ML/Study1/paper_eval.py               # every part, about 5 minutes
+    python ML/Study1/paper_eval.py --parts 1,2,6 # some parts (3 is needed by 4)
 """
 
+import hashlib
+import platform
 import sys
 import warnings
 from pathlib import Path
@@ -62,7 +88,7 @@ from features import TARGET  # noqa: E402
 from weather import WEATHER_FEATURES, weather_features  # noqa: E402
 
 warnings.filterwarnings("ignore")
-LGB = dict(learning_rate=0.03, random_state=42, verbosity=-1)
+LGB = dict(learning_rate=0.03, random_state=42, verbosity=-1, deterministic=True, force_row_wise=True)
 ALPHA = 1 - LEVEL
 SEASONS = {"Apr-Jun": [4, 5, 6], "Jul-Sep": [7, 8, 9], "Oct-Nov": [10, 11], "Dec-Mar": [12, 1, 2, 3]}
 
@@ -168,6 +194,7 @@ def part1(ctx):
             tail = f"   {dm:+6.2f} ({pv:.1g})"
         print(f"{k:<42}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%{rmse:>9,.0f}{tail}")
     ctx["full_ape"] = pd.Series(full, index=td.values)
+    ctx["live_pred"] = arms["LightGBM + weather + holiday (live)"]
 
 
 def part2(ctx):
@@ -287,7 +314,130 @@ def part4(ctx, window=180, min_seasonal=60, gamma=0.01):
               f"{np.mean((hi - lo) / a[r]) * 100:>7.2f}%{np.mean(score / a[r]) * 100:>7.2f}%{tail}")
 
 
+def holm_bh(p):
+    """Holm and Benjamini-Hochberg adjusted p-values."""
+    p = np.asarray(p, dtype=float)
+    n, o = len(p), np.argsort(p)
+    holm = np.empty(n)
+    holm[o] = np.minimum(1, np.maximum.accumulate((n - np.arange(n)) * p[o]))
+    bh = np.empty(n)
+    bh[o] = np.minimum(1, np.minimum.accumulate((p[o] * n / np.arange(1, n + 1))[::-1])[::-1])
+    return holm, bh
+
+
+def part5(ctx):
+    from backtest import area_eval
+    from weather import area_weather
+    sys.path.insert(0, str(REPO / "Pipeline"))
+    from predict_states import load_state_series  # noqa: E402
+    from build_dashboard_data import STATE_RENAME  # noqa: E402
+    actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
+    fc_raw = (pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"])
+              .rename(columns={"target_date": "date"}))
+    daily = ctx["daily"]
+    areas = []
+    for reg in ["NR", "WR", "SR", "ER", "NER"]:
+        st = actual_raw.loc[actual_raw["region"] == reg, "state"].unique()
+        col = f"max_demand_met_{reg.lower()}_mw"
+        areas.append((reg, "region", daily[["date", col]], col, st))
+    wide = load_state_series()
+    for raw in sorted(actual_raw["state"].unique()):
+        name = STATE_RENAME.get(raw, raw)
+        if name in wide.columns:
+            sdf = pd.DataFrame({"date": wide.index, "max_demand_met_mw": wide[name].values})
+            areas.append((name, "state", sdf, "max_demand_met_mw", [raw]))
+    rows = []
+    for name, kind, series, col, st in areas:
+        r = area_eval(series, col, area_weather(actual_raw, st), area_weather(fc_raw, st), errors=True)
+        ok = np.isfinite(r["naive_ape"]) & np.isfinite(r["base_ape"]) & np.isfinite(r["wx_ape"])
+        _, dm_w, p_w = dm_test(r["wx_ape"][ok], r["base_ape"][ok])
+        _, dm_n, p_n = dm_test(r["wx_ape"][ok], r["naive_ape"][ok])
+        rows.append(dict(area=name, kind=kind, n=int(ok.sum()), naive=r["naive_ape"][ok].mean(),
+                         base=r["base_ape"][ok].mean(), wx=r["wx_ape"][ok].mean(),
+                         dm_wx=dm_w, p_wx=p_w, dm_naive=dm_n, p_naive=p_n))
+    t = pd.DataFrame(rows)
+    for c in ("wx", "naive"):
+        t[f"holm_{c}"], t[f"bh_{c}"] = holm_bh(t[f"p_{c}"])
+    print(f"\n5. REGIONS AND STATES  {len(t)} areas, fixed split, test days from 2024 with a weather forecast")
+    print(f"{'area':<18}{'n':>5}{'naive':>8}{'base':>7}{'weather':>9}   DM wx vs base (Holm p)   DM wx vs naive (Holm p)")
+    for _, x in t.iterrows():
+        print(f"{x.area:<18}{x.n:>5}{x.naive:>7.2f}%{x.base:>6.2f}%{x.wx:>8.2f}%   "
+              f"{x.dm_wx:+6.2f} ({x.holm_wx:.2g}){'':>9}{x.dm_naive:+6.2f} ({x.holm_naive:.2g})")
+    for kind, g in t.groupby("kind", sort=False):
+        better = (g.wx < g.base).sum()
+        print(f"  {kind}s: weather better in {better} of {len(g)}; significant at 5% after adjustment "
+              f"(DM < 0): Holm {((g.holm_wx < 0.05) & (g.dm_wx < 0)).sum()}, "
+              f"BH {((g.bh_wx < 0.05) & (g.dm_wx < 0)).sum()}; worse and significant (Holm): "
+              f"{((g.holm_wx < 0.05) & (g.dm_wx > 0)).sum()}. Beats naive (Holm): "
+              f"{((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()} of {len(g)}")
+
+
+def part6(ctx, top=20):
+    from features import HolidayCorrection
+    feat, u, a = ctx["feat"], ctx["usable"], ctx["actual"][ctx["usable"]]
+    pred = ctx["live_pred"]
+    td = feat.loc[u, "target_date"].reset_index(drop=True)
+    err = (pred - a) / a * 100  # signed: positive = forecast too high
+    hol = HolidayCorrection(ctx["daily"].set_index("date")[TARGET]).hol
+    near = [next((f"{n} ({(pd.Timestamp(h) - d).days:+d}d)" for h, n in sorted(hol.items())
+                  if abs((pd.Timestamp(h) - d).days) <= 1), "") for d in td]
+    xa, xf = ctx["Xa"][u].reset_index(drop=True), ctx["Xf"][u].reset_index(drop=True)
+    wx_miss = (xf["wx_tmax_c_t"] - xa["wx_tmax_c_t"]).values  # forecast minus observed, deg C
+    rain = xa["wx_precip_mm_t"].values  # observed national rain on the target day
+    made_anom = (ctx["today"][u] / feat.loc[u, f"{TARGET}_roll7_mean"].values - 1) * 100
+    short = td.map(ctx["daily"].set_index("date")["energy_shortage_total_mu"]).values
+    fac = ctx["factors"][u]
+    order = np.argsort(-np.abs(err))
+    ok = np.isfinite(err)
+    print(f"\n6. WORST DAYS  the live model's {top} largest errors of {ok.sum()} (part 1, fixed split)")
+    print(f"{'target day':<12}{'day':<5}{'error':>7}  {'holiday near target (corr.)':<34}{'made day':>9}"
+          f"{'tmax fc miss':>13}{'rain mm':>8}{'short MU':>9}")
+    for i in order[:top]:
+        h = f"{near[i]} ({(fac[i] - 1) * 100:+.0f}%)" if near[i] else ""
+        print(f"{td[i].date()!s:<12}{td[i].strftime('%a'):<5}{err[i]:>+6.1f}%  {h:<34}{made_anom[i]:>+8.1f}%"
+              f"{wx_miss[i]:>+11.1f}C{rain[i]:>8.1f}{short[i]:>9.1f}")
+    e2 = err[ok] ** 2
+    k = int(np.ceil(0.05 * ok.sum()))
+    print(f"  worst 5% of days ({k}) carry {np.sort(e2)[::-1][:k].sum() / e2.sum():.0%} of the squared error")
+    ae = np.abs(err)
+    is_h = np.array([bool(n) for n in near])
+    big_miss = np.abs(wx_miss) >= 1.5
+    wet = rain >= np.nanpercentile(rain[ok], 90)
+    odd_made = np.abs(made_anom) >= 5
+    groups = {"holiday within a day of target": is_h, "other days": ~is_h,
+              "made day 5% or more off its last week": odd_made, "made day within 5%": ~odd_made,
+              f"wettest 10% of target days ({np.nanpercentile(rain[ok], 90):.1f} mm or more)": wet,
+              "weather forecast missed tmax by 1.5C or more": big_miss & ok,
+              "weather forecast within 1.5C": ~big_miss & ok,
+              "Sunday": (td.dt.dayofweek == 6).values, "Monday": (td.dt.dayofweek == 0).values,
+              "Apr-Jun": td.dt.month.isin([4, 5, 6]).values, "monsoon Jul-Sep": td.dt.month.isin([7, 8, 9]).values}
+    for name, m in groups.items():
+        m = m & ok
+        print(f"  {name:<46}{m.sum():>5} days  mean error {ae[m].mean():.2f}%")
+    over = (err[order[:top]] > 0).sum()
+    print(f"  of the {top} worst, the forecast was too high on {over} and too low on {top - over}")
+
+
+def _snapshot():
+    def sha(name):
+        return hashlib.sha256((REPO / "Dataset" / name).read_bytes()).hexdigest()[:12]
+    import lightgbm, scipy, sklearn, statsmodels
+    last = pd.read_csv(REPO / "Dataset/study1_daily.csv", usecols=["date"])["date"].max()
+    print(f"Data: study1_daily.csv to {last} (sha256 {sha('study1_daily.csv')}), weather_daily {sha('weather_daily.csv')}, "
+          f"weather_forecast_d1 {sha('weather_forecast_d1.csv')}")
+    print(f"Python {platform.python_version()}, lightgbm {lightgbm.__version__}, statsmodels {statsmodels.__version__}, "
+          f"scikit-learn {sklearn.__version__}, scipy {scipy.__version__}, pandas {pd.__version__}, numpy {np.__version__}")
+
+
 def main():
+    parts = {1, 2, 3, 4, 5, 6}
+    if "--parts" in sys.argv:
+        parts = {int(x) for x in sys.argv[sys.argv.index("--parts") + 1].split(",")}
+    if 4 in parts:
+        parts.add(3)
+    if parts & {2, 6}:
+        parts.add(1)
+    _snapshot()
     daily, feat, base_cols, actual_wx, fc_wx, factors = load()
     with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx)
     with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx)
@@ -301,10 +451,9 @@ def main():
         va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
         Xb=feat[base_cols], Xa=with_actual[base_cols + WEATHER_FEATURES], Xf=with_fc[base_cols + WEATHER_FEATURES],
     )
-    part1(ctx)
-    part2(ctx)
-    part3(ctx)
-    part4(ctx)
+    for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6)]:
+        if n in parts:
+            fn(ctx)
 
 
 if __name__ == "__main__":

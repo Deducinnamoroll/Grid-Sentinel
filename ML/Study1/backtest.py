@@ -169,9 +169,11 @@ def main():
     print("\nTop features (split count), weather model:\n" + imp.head(10).to_string())
 
 
-def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx):
+def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
     """Base and forecast-weather MAPE on the 2024-on test days that have a
-    day-ahead weather forecast, and 80% conformal coverage for each."""
+    day-ahead weather forecast, and 80% conformal coverage for each. With
+    `errors`, also the per-day absolute percentage errors of naive, base and
+    weather (keys naive_ape, base_ape, wx_ape; used by paper_eval.py)."""
     feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
     feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
     base_cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
@@ -187,6 +189,8 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx):
     today, actual = feat[f"{col}_today"].values, feat[col].values
     y = actual - today
     out = {"n": int(te.sum())}
+    if errors:
+        out["naive_ape"] = np.abs(actual[te] - today[te]) / actual[te] * 100
     for name, Xtr, Xte in [("base", feat[base_cols], feat[base_cols]),
                            ("wx", wa[base_cols + wcols], wf[base_cols + wcols])]:
         m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
@@ -197,6 +201,8 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx):
         out[name] = np.mean(np.abs(actual[te] - p) / actual[te]) * 100
         out[name + "_cov"] = np.mean(np.abs(actual[te] - p) <= k * p)
         out[name + "_k"] = k * 100
+        if errors:
+            out[name + "_ape"] = np.abs(actual[te] - p) / actual[te] * 100
     return out
 
 
