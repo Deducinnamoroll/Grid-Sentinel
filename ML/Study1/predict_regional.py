@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, STUDY1_CSV, WEATHER_ACTUAL_CSV,  # noqa: E402
                      fill_ranges, train_and_predict, weather_for, weekday_correction)
-from model_versions import stamp  # noqa: E402
+from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
 REGIONS = ["nr", "wr", "sr", "er", "ner"]
 LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_regional_forecast.csv"
@@ -110,7 +110,7 @@ def main():
                 continue
             m, _, _ = train_and_predict(cut, target_col=_col(r), weather=wx.get(r))
             # weekday bias correction, as nationally (predict.weekday_correction)
-            c = weekday_correction(log[log["region"] == r.upper()], made, target) if len(log) else 1.0
+            c = weekday_correction(log[log["region"] == r.upper()], made, target, version=MODEL_VERSIONS["regional"]) if len(log) else 1.0
             f = m / c
             print(f"{r.upper()} forecast for {target.date()}: {f:,.0f} MW (weekday factor {c:.4f})")
             new.append({"prediction_made_date": made, "target_date": target, "region": r.upper(),

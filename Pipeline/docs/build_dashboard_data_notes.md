@@ -80,7 +80,7 @@ Every file has an `asOf` date. Before 2026-11-08 the script wrote one `dashboard
 
 ---
 
-**Added 2026-12-23:** `stateForecast[state].backtest` in `states.json`, from `ML/Study1/area_results.json` (written by `paper_eval.py --parts 5 --write`): the weather model's 2024 to 2026 backtest error, naive persistence's, and `beatsNaive` (significant after Holm adjustment over 27 areas) from `ML/Study1/paper_eval.py` part 5. `null` for the 11 states without weather, which that test did not cover. The States tab shows the backtest line under each state's forecast and, where `beatsNaive` is false (7 states), a note to treat the forecast as a rough guide. Rerunning part 5 with `--write` updates the file, and the next build picks it up; nothing is typed in by hand. A missing file means no backtest lines.
+**Added 2026-12-23:** `stateForecast[state].backtest` in `states.json`, from `ML/Study1/area_results.json` (written by `blend_eval.py --areas --write`): the live recipe's 2024 to 2026 backtest error for all 33 states and UTs, naive persistence's, and `beatsNaive` (significant after Holm adjustment over 38 areas). The States tab shows the backtest line under each state's forecast and, where `beatsNaive` is false (only Tripura), a note to treat the forecast as a rough guide. Rerunning with `--write` updates the file, and the next dashboard build picks it up.
 
 ## Decisions worth knowing
 

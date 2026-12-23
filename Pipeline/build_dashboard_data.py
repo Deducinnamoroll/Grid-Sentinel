@@ -699,10 +699,9 @@ def build_regions(daily):
 
 # --- State forecasts (States tab, added 2026-11-12) ---------------------------
 
-# Per-state backtest verdicts from ML/Study1/paper_eval.py part 5 (fixed split,
-# test days from 2024; beats_naive: the weather model beat repeating the made
-# day's peak, Diebold-Mariano, Holm-adjusted over 27 areas, 5%). Written by
-# `paper_eval.py --parts 5 --write`; states without weather are not in it.
+# Per-state backtest verdicts from ML/Study1/blend_eval.py --areas --write (fixed
+# split, test days from 2024, the live recipe; beats_naive: it beat repeating the
+# made day's peak, Diebold-Mariano, Holm-adjusted over 38 areas, 5%).
 AREA_RESULTS = REPO_ROOT / "ML" / "Study1" / "area_results.json"
 
 
@@ -710,7 +709,7 @@ def _state_backtest() -> dict:
     if not AREA_RESULTS.exists():
         return {}
     areas = json.loads(AREA_RESULTS.read_text(encoding="utf-8"))["areas"]
-    return {k: v for k, v in areas.items() if v["kind"] == "state"}
+    return {k: v for k, v in areas.items() if v["kind"].startswith("state")}
 
 
 def build_state_forecast(recent_days=90):
@@ -757,7 +756,7 @@ def build_state_forecast(recent_days=90):
             "latest": {"target": latest["target_date"].strftime("%Y-%m-%d"), "predicted": _fnum(latest["predicted_mw"], 0),
                        "lower": _fnum(latest.get("lower_mw"), 0), "upper": _fnum(latest.get("upper_mw"), 0)},
             "live": live,
-            "backtest": ({"mape": bt[state]["weather"], "naive": bt[state]["naive"],
+            "backtest": ({"mape": bt[state]["model"], "naive": bt[state]["naive"],
                           "beatsNaive": bt[state]["beats_naive"]} if state in bt else None),
             "recent": {
                 "date": r["target_date"].dt.strftime("%Y-%m-%d").tolist(),

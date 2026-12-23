@@ -41,7 +41,7 @@ sys.path.insert(0, str(HERE.parent.parent / "Pipeline"))
 from predict import (AREA_RANGE_MIN_ERRORS, HORIZON_DAYS, REPO_ROOT, WEATHER_ACTUAL_CSV,  # noqa: E402
                      fill_ranges, train_and_predict, weather_for, weekday_correction)
 from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
-from model_versions import stamp  # noqa: E402
+from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
 STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
 LOG = REPO_ROOT / "Dataset" / "predictions" / "state_forecast.csv"
@@ -129,7 +129,7 @@ def main():
                 continue
             c = 1.0
             if state not in WEEKDAY_SKIP and wx.get(state) is not None and len(log):  # tested only with weather
-                c = weekday_correction(log[log["state"] == state], made, target)
+                c = weekday_correction(log[log["state"] == state], made, target, version=MODEL_VERSIONS["states"])
             new.append({"prediction_made_date": made, "target_date": target, "state": state,
                         "predicted_mw": m / c, "model_mw": m, "actual_mw": np.nan, "residual_mw": np.nan,
                         **stamp("states")})

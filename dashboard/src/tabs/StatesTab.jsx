@@ -300,7 +300,7 @@ function StateForecast({ fc, state, color }) {
         <p className="mb-3 border-l-2 border-amber-400/70 pl-3 text-xs leading-relaxed text-amber-200/90">
           Treat this forecast as a rough guide. In a 2024 to 2026 backtest it was not clearly better than simply
           repeating the latest day ({bt.mape.toFixed(1)}% against {bt.naive.toFixed(1)}% average error, a gap
-          within chance once 27 areas are tested), because {state}'s peak{' '}
+          within chance once 38 areas are tested), because {state}'s peak{' '}
           {bt.naive >= 8 ? 'jumps from day to day in ways the model cannot see coming' : 'changes little from day to day, so yesterday is already a good guess'}.
         </p>
       )}

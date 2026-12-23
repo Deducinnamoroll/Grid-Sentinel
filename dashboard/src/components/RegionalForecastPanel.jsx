@@ -8,10 +8,10 @@ import { REGION_LIGHT } from '../lib/colors'
 const REGIONS = ['NR', 'WR', 'SR', 'ER', 'NER']
 // "10 Nov": the shared short format is month and year, which reads wrong for a single day.
 const fmtDay = fmtDayMonth
-// Walk-forward backtest, 2024-01 to 2026-11, 1,039 forecasts per region
-// (Pipeline/docs/study1_predict_notes.md): model MAPE, and the better of two
-// naive baselines (repeat the made day, or same weekday a week earlier).
-const BACKTEST = { NR: [3.91, 4.19], WR: [2.65, 3.35], SR: [3.53, 4.91], ER: [3.76, 3.94], NER: [4.96, 5.64] }
+// Backtest of the live recipe, 2024-01 to 2026-12, 1,063 forecasts per region
+// (ML/Study1/area_results.json, from blend_eval.py --areas): model MAPE, and
+// repeating the made day.
+const BACKTEST = { NR: [2.96, 4.19], WR: [2.07, 3.33], SR: [2.95, 4.89], ER: [2.89, 3.90], NER: [3.89, 5.62] }
 
 export default function RegionalForecastPanel({ rows }) {
   const [region, setRegion] = useState('NR')
@@ -49,7 +49,7 @@ export default function RegionalForecastPanel({ rows }) {
   return (
     <SectionCard
       title="Regional peak forecast"
-      subtitle="The same model and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead. In a 2024 to 2026 backtest it beat simply repeating recent days in every region; the small North-Eastern grid is the hardest to call. Since 23 December 2026 each region's model also gets the weather forecast for its own states, which in a separate backtest cut error in all five regions (the north's from 4.06% to 3.39%), and takes out half of its recent same-weekday bias, which cut it again in every region (median 3.37% to 3.17%); the backtest columns below are from before weather."
+      subtitle="The same two-model average and holiday correction as the national forecast, trained separately for each region's daily peak, two days ahead, with the weather forecast for that region's own states and half of its recent same-weekday bias taken out. In a 2024 to 2026 backtest it clearly beat repeating the latest day in every region; the small North-Eastern grid is the hardest to call. Weather cut the error in all five regions, and averaging the two models (since 24 December 2026) cut it again in all five (median 3.20% to 2.95%)."
       accent="violet"
     >
       <div className="overflow-x-auto">

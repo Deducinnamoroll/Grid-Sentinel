@@ -50,8 +50,6 @@ the day-ahead weather forecast, never the weather that happened.
    rate), and the count significant at 5% after adjustment is reported.
    5b: the same areas with the national festival windows, and with a blend
    of the model and holiday-corrected persistence (weight chosen on 2023).
-   With --write, the per-area results go to ML/Study1/area_results.json,
-   which Pipeline/build_dashboard_data.py reads for the States tab.
 
 6. Worst days (added 2026-12-23). The 20 largest errors of the live model in
    part 1, each with what the data says about it: the holiday named for the
@@ -94,7 +92,6 @@ settings, so the same data and versions give the same numbers; two runs on
 Usage:
     python ML/Study1/paper_eval.py               # every part, about 5 minutes
     python ML/Study1/paper_eval.py --parts 1,2,6 # some parts (3 is needed by 4)
-    python ML/Study1/paper_eval.py --parts 5 --write  # also refresh area_results.json
 """
 
 import hashlib
@@ -436,15 +433,6 @@ def part5(ctx):
         print(f"  {kind}s: better in {(g.wd < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> {g.wd.median():.2f}%); "
               f"significant after Holm: better {((g.holm_wd < 0.05) & (g.dm_wd < 0)).sum()}, worse {((g.holm_wd < 0.05) & (g.dm_wd > 0)).sum()}")
     ctx["areas"] = t
-    if ctx.get("write_results"):
-        import json
-        out = {"run": pd.Timestamp.today().strftime("%Y-%m-%d"), "source": "ML/Study1/paper_eval.py part 5",
-               "areas": {x.area: {"kind": x.kind, "n": int(x.n), "naive": round(x.naive, 2), "weather": round(x.wx, 2),
-                                  "beats_naive": bool(x.holm_naive < 0.05 and x.dm_naive < 0)}
-                         for _, x in t.iterrows()}}
-        path = REPO / "ML" / "Study1" / "area_results.json"
-        path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
-        print(f"  wrote {path.relative_to(REPO)}")
 
 
 def part6(ctx, top=20):
@@ -606,7 +594,6 @@ def _snapshot():
 
 def main():
     parts = {1, 2, 3, 4, 5, 6, 7, 8}
-    write_results = "--write" in sys.argv
     if "--parts" in sys.argv:
         parts = {int(x) for x in sys.argv[sys.argv.index("--parts") + 1].split(",")}
     if 4 in parts:
@@ -626,7 +613,6 @@ def main():
         tr=(feat["date"] <= "2022-12-31").values,
         va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
         Xb=feat[base_cols], Xa=with_actual[base_cols + MODEL_FEATURES], Xf=with_fc[base_cols + MODEL_FEATURES], base_cols=base_cols,
-        write_results=write_results,
     )
     for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6), (7, part7), (8, part8)]:
         if n in parts:

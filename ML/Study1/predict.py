@@ -26,7 +26,7 @@ weather that happened and, when forecasting, given the one-day-ahead weather
 forecast of the target day from Dataset/weather_forecast_d1.csv
 (Scrapings/fetch_weather.py runs earlier in the same workflow). If that
 forecast is missing, the run falls back to the model without weather and says
-so. Regional and state forecasts (which reuse train_and_predict) are unchanged.
+so.
 Backtest: ML/Study1/backtest.py.
 
 Range (added 2026-12-23): each forecast gets an 80% range, lower_mw and
@@ -60,15 +60,17 @@ ML/Study1/paper_eval.py part 8: 1.88% -> 1.80% on the fixed split (DM p 1e-7),
 model's own forecast before this correction, logged as model_mw, so
 corrections do not stack. Regional and most state forecasts get the same correction (predict_regional.py, predict_states.py).
 
-Blend (added 2026-12-23, national-v2): the national forecast is the plain
-average of the LightGBM and a ridge regression in which today's peak and last
+Blend (added 2026-12-23, national-v2, regional-v2, states-v2): the forecast is
+the plain average of the LightGBM and a ridge regression in which today's peak and last
 week's count differently for each weekday (weekday_lags in features.py, after
 Clements, Hurn and Li 2016), both trained on the same rows and inputs.
-ML/Study1/blend_eval.py: 1.82% -> 1.70% on the fixed split (DM p 4e-8), 1.81%
--> 1.70% walk-forward (p 2e-7). The weekday correction then uses only errors of
+ML/Study1/blend_eval.py: 1.82% -> 1.69% on the fixed split (DM p 1e-8), 1.81%
+-> 1.69% walk-forward (p 4e-8). The weekday correction then uses only errors of
 this version, since the blend's bias is about half the LightGBM's; it starts
 once four forecasts for a weekday are scored, about a month in. Without it the
-blend scored 1.71%.
+blend scored 1.71%. The same blend beat the LightGBM in all 5 regions and all 33
+states (blend_eval.py --areas; significant in 34 of the 38 after Holm), so those
+forecasts use it too. If a day the ridge needs is missing, the LightGBM is used alone.
 
 Maintains a persistent forecast/residual log at
 Dataset/predictions/study1_forecast.csv:
@@ -136,7 +138,7 @@ WEEKDAY_K = 26        # weekday bias: same-weekday forecasts averaged
 WEEKDAY_SHRINK = 0.5  # ...and the share of their mean error removed
 WEEKDAY_MIN = 4
 
-RIDGE_ALPHA = 1.0  # chosen on 2023 in blend_eval.py
+RIDGE_ALPHA = 1.0  # 1 to 100 all beat the LightGBM (study1_blend_eval_notes.md)
 
 RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
@@ -270,15 +272,22 @@ def _backfill_actuals(log: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
     return log
 
 
-def _ridge_delta(train_rows, predict_row, feature_cols, df, col) -> float:
-    """The ridge half of the national blend: predicted change from today's peak."""
+def _ridge_delta(train_rows, predict_row, feature_cols, df, col):
+    """The ridge half of the blend: predicted change from today's peak. Trained
+    on rows with every input present; None if the forecast row is missing one."""
     by = df.set_index("date")[col]
 
     def inputs(rows):
         last_week = (rows["target_date"] - pd.Timedelta(days=7)).map(by).values
         return weekday_lags(rows[feature_cols], rows["date"].dt.dayofweek.values, rows[f"{col}_today"].values, last_week)
 
-    rows = train_rows[train_rows[f"{col}_today"].notna()]
+    def complete(rows):
+        last_week = (rows["target_date"] - pd.Timedelta(days=7)).map(by)
+        return rows[feature_cols + [f"{col}_today"]].notna().all(axis=1) & last_week.notna()
+
+    if not complete(predict_row).iloc[0]:
+        return None
+    rows = train_rows[complete(train_rows)]
     X, y = inputs(rows), rows[col] - rows[f"{col}_today"]
     scaler = StandardScaler().fit(X)
     ridge = Ridge(alpha=RIDGE_ALPHA).fit(scaler.transform(X), y)
@@ -341,8 +350,11 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
     )
 
     pred_delta = model.predict(predict_row[feature_cols])[0]
-    if target_col == NATIONAL_TARGET:
-        pred_delta = (pred_delta + _ridge_delta(train_rows, predict_row, feature_cols, df, TARGET)) / 2
+    ridge_delta = _ridge_delta(train_rows, predict_row, feature_cols, df, TARGET)
+    if ridge_delta is None:
+        print("A recent day is missing; forecasting with the LightGBM alone.")
+    else:
+        pred_delta = (pred_delta + ridge_delta) / 2
     forecast = pred_delta + predict_row[f"{TARGET}_today"].values[0]
 
     today = pd.Timestamp(predict_row["date"].values[0])

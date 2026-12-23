@@ -108,7 +108,6 @@ The full correction overshoots (recent bias is a noisy estimate of next week's),
 ```
 python ML/Study1/paper_eval.py                # every part, about 5 minutes
 python ML/Study1/paper_eval.py --parts 1,5,6  # some parts (4 runs 3 first; 2, 6 and 8 run 1 first)
-python ML/Study1/paper_eval.py --parts 5 --write  # also rewrite ML/Study1/area_results.json
 ```
 
 Needs `statsmodels` and `scikit-learn` on top of the usual requirements.

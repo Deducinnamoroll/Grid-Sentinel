@@ -19,8 +19,8 @@ import pandas as pd
 
 MODEL_VERSIONS = {
     "national": "national-v2",
-    "regional": "regional-v1",
-    "states": "states-v1",
+    "regional": "regional-v2",
+    "states": "states-v2",
     "risk": "risk-v2",
 }
 

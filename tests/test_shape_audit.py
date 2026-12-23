@@ -78,3 +78,16 @@ def test_weekday_correction_counts_only_its_own_version():
     assert abs(weekday_correction(log, made, target, version="new") - 1.02) < 1e-9
     assert weekday_correction(log.iloc[:9], made, target, version="new") == 1.0
     assert weekday_correction(log.drop(columns="model_version"), made, target, version="new") == 1.0
+
+
+def test_blend_falls_back_when_an_input_is_missing(capsys):
+    """With last week's day missing the ridge has no input for it, so the
+    forecast must come from the LightGBM alone, not from a zero."""
+    import predict as p
+    df = pd.read_csv(ROOT / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    gap = df["date"].iloc[-1] - pd.Timedelta(days=5)  # the target's weekday, a week before it
+    whole, _, _ = p.train_and_predict(df)
+    assert "LightGBM alone" not in capsys.readouterr().out
+    holed, _, _ = p.train_and_predict(df[df["date"] != gap].reset_index(drop=True))
+    assert "LightGBM alone" in capsys.readouterr().out
+    assert abs(holed / whole - 1) < 0.05
