@@ -23,6 +23,7 @@ Each parser is run on one real NLDC report from every era in which the report la
 | `tests/test_shape_audit.py` (6 tests) | none, made-up frequency and the real daily file | the violation model's hour-shape inputs and the ridge half of the demand forecast do not change when later data does; the weekday correction counts only its own version; a missing day falls back to the LightGBM. Added 2026-12-23 |
 | `tests/test_heat_response.py` (1 test) | none, made-up days | a planted temperature effect is recovered and a shock week is dropped. Added 2026-12-23 |
 | `tests/test_coal_morning.py` (3 tests) | none, made-up days | climbs leave charging out of need, the gap is what the usual share does not explain, and the limits of the 2027 predictions. Added 2026-12-24 |
+| `tests/test_rule_change_2022.py` (2 tests) | none, made-up days | the break is found and ranked first, state changes are in percent, and small states are left out. Added 2026-12-24 |
 | `tests/test_storage_timing.py` (2 tests) | none, made-up evenings | the best schedule levels the peak within its energy and power, and the plan never uses the day before. Added 2026-12-24 |
 | `tests/test_past_night_charging.py` (1 test) | none, made-up nights | 2 GW of night charging added after the training year is recovered by all three versions. Added 2026-12-24 |
 | `tests/test_storage_demand.py` (2 tests) | none, made-up days | the peak without storage charging, and its time, are found; short days are dropped. Added 2026-12-23 |
