@@ -16,6 +16,8 @@ schedule, against eight years of days.
    gradually, and which pair of dates fits best when none is given.
 4. States: change in net drawal against schedule, 8 weeks each side, compared
    with the same weeks a year earlier.
+5. The next rule change, 16 September 2024, which made the charge follow
+   frequency in fine steps when a link already existed: was there a jump?
 
 Limits: one event, no country to compare with, and other causes in the same week
 cannot be excluded.
@@ -33,6 +35,7 @@ from scipy.stats import wilcoxon
 
 REPO = Path(__file__).resolve().parents[2]
 CHANGE = pd.Timestamp("2022-12-05")
+FINER = pd.Timestamp("2024-09-16")
 BACK = pd.Timestamp("2022-12-28"), pd.Timestamp("2023-02-08")
 PERIODS = {"no link, 5 to 27 Dec 2022": ("2022-12-05", "2022-12-27"),
            "link outside the band only, 28 Dec 2022 to 7 Feb 2023": ("2022-12-28", "2023-02-07"),
@@ -178,6 +181,13 @@ def main():
     print(f"  across 2023-07-10, when frequency recovered: {(x < 0).sum()} of {len(x)} moved towards drawing less; median {x.median():+.2f}")
     q = pd.DataFrame({"band": n["freq_pct_499_5005"], "net": total}).dropna()["2022-07":"2024-06"].resample("7D").mean()
     print(f"  week by week, July 2022 to June 2024: correlation of time in the band with net drawal {q.corr().iloc[0, 1]:+.2f}, of their weekly changes {q.diff().corr().iloc[0, 1]:+.2f}")
+
+    print("\n5. 16 SEPTEMBER 2024: THE CHARGE FOLLOWS FREQUENCY IN FINE STEPS (time in the band, points)")
+    for name, y in (("as measured", n["freq_pct_499_5005"]), ("known causes removed", clean)):
+        for days in (28, 56):
+            j = step(y, days, int(0.7 * days))
+            k, of, _, _ = rank(j, FINER, days + 7)
+            print(f"  {name}, {days} days each side: {j[FINER]:+.1f}; as large on {k} of {of} other dates; a rise must pass {j.quantile(0.975):+.1f} to stand out")
 
 
 if __name__ == "__main__":

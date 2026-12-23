@@ -58,6 +58,12 @@ As measured, it went that way. But with known causes removed both sides fell at 
 
 **What may have ended it is not known.** Market-based tertiary reserves started on 1 June 2023, about six weeks before frequency recovered, but the committee reports very few bids (pages 14 and 54), so they are an unlikely cause.
 
+## The next rule change: no visible jump (added 2026-12-24)
+
+From 16 September 2024 the charge follows frequency in fine steps, 0.01 Hz at a time, for sellers and buyers ([regulations](https://cercind.gov.in/regulations/194-GAZ.pdf), pages 7 and 11). A link already existed by then. Time in the band rose 3.1 points in 28 days as measured, and 1.2 with known causes removed. Changes that large are common (1,875 of 2,799 other dates). Over 56 days: +4.1 and +2.7.
+
+This is not proof of no effect. A rise had to pass about 5 points to stand out, so a smaller one could be hidden. It does fit a simple reading: losing the link did far more than refining it.
+
 ## What the orders did
 
 | From | Change | Source |

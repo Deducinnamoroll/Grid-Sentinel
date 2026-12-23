@@ -1,6 +1,6 @@
 # Notes: ML/Study2/who_covers.py
 
-**Runs:** by hand, about 20 seconds; nothing in the daily workflow uses it
+**Runs:** by hand, about 30 seconds; nothing in the daily workflow uses it
 **Reads:** `Dataset/study2_scada.csv`
 **Tests:** `tests/test_who_covers.py`
 **Added:** 2026-12-24
@@ -9,7 +9,7 @@
 
 ## In plain English
 
-Some days need more power than others in the same month. This asks which plants supply the extra. Coal does most of it, but less than a year ago. Hydro and gas do far more than their size suggests. Storage does almost none.
+Some days need more power than others in the same month. This asks which plants supply the extra. Coal does most of it. In weeks when need stays high it does much less than a year ago, and hydro and gas do more. From one day to the next, little has changed. Storage does almost none.
 
 ## Results, 1 June to 22 December, evenings (18:00 to 23:00)
 
@@ -25,6 +25,27 @@ GW added for each extra GW of need, with 95% intervals, and the source's plain s
 - **Change in a year:** coal -0.19 (-0.28 to -0.07), hydro and storage +0.12 (+0.04 to +0.20), gas +0.08 (+0.02 to +0.13).
 - **Mornings and nights** move the same way for coal: -0.13 (-0.23 to -0.03) and -0.12 (-0.24 to 0.00).
 - **It is not weekends:** Mondays to Fridays alone give coal 0.79 and 0.58.
+
+## Weeks against days (added 2026-12-24)
+
+The usual method abroad compares one hour with the next (Hawkes 2010; Siler-Evans and others 2012). Comparing one day with the next gave coal 0.76 and 0.72, a far smaller fall than the table above. So need was split into weeks that run high for their month and days that run high for their week:
+
+| Evening, coal | 2025 | 2026 | Change |
+|---|---|---|---|
+| Weeks high for their month | 0.83 | 0.51 | -0.32 (-0.45 to -0.15) |
+| Days high for their week | 0.75 | 0.70 | -0.05 (-0.19 to +0.06) |
+| Difference between the two | | | -0.27 (-0.44 to -0.05) |
+
+- **Hydro with storage** went from 0.07 to 0.30 between weeks and stayed at 0.17 within them. **Gas** went from 0.07 to 0.20 between weeks, 0.11 to 0.13 within.
+- **Mornings** agree: coal 0.96 to 0.75 between weeks, 0.86 to 0.83 within. **Nights** lean the same way, but the interval reaches zero.
+- **Checks.** Coal's fall between weeks holds with each month's own trend removed (-0.20, -0.30 to -0.07), in June to August alone (-0.23, -0.43 to -0.05) and without December (-0.34, -0.47 to -0.16).
+- **Weaker part.** That weeks changed more than days is not certain once the trend is removed (-0.14, -0.27 to +0.01) or in June to August (-0.14, -0.37 to +0.10).
+
+**How to say it:** coal covers less of long stretches of high need; its reply from day to day shows no clear change. The 0.79 to 0.61 figure mixes the two. An earlier version of the README gave only that figure. Why this happened is not known: possible reasons are more water, plants already near full output, or gas bought ahead for hot weeks.
+
+## After low frequency
+
+For each 0.1 Hz that frequency reads low, sources add little in the next 15 minutes (2026): hydro 43 MW, coal 27 (interval includes zero), gas 11, storage 9, and storage charging drops by 5. In 2025 coal added 119. Anything plants do within seconds is already in the reading, so this is not a measure of automatic control. Relative to its size storage answers about as much as hydro does, so do not say storage ignores frequency.
 
 ## Is it the coal shortage?
 
