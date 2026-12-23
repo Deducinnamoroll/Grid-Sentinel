@@ -39,6 +39,7 @@ By December storage was also charging in the middle of the night, which it hardl
   | Given back 17:00 to 24:00 | 15.1 | 17.0 | 23.6 | 24.2 | 27.9 | 30.6 | 34.0 |
 
   In summer storage filled at midday and emptied in the evening. By December it also filled overnight and emptied into the morning peak. That fits winter, when demand has a morning and an evening peak with solar between them: the morning climb of demand minus wind and solar was 50 GW in December against 1 GW in June.
+- **The record itself.** India's highest peak is 270.8 GW on 21 May 2026, 0.6 GW above 16 July (270.2). On 16 July storage charging raised the peak by 2.2 GW; for 21 May charging was not published. The gap between the two days is smaller than the effect of storage, so which day had the higher demand without storage is not known.
 - **More power more than more hours.** Daily charging grew 2.18 times from June to December. The highest charging power of an average day grew 1.85 times (4.5 to 8.3 GW), the hours at that power 1.18 times (6.8 to 8.0). So about four fifths of the growth is power. That is power used, not installed capacity.
 - **Share of all energy.** Charging was 0.5% of demand met in June and 1.4% in December.
 - **The published discharge is not all storage.** Storage cannot give back more than it takes, yet published discharge was 111% of charging in both August and September, and higher than charging on 71% and 90% of days. At 85% efficiency, about 9 GWh a day in those months must have come from elsewhere. The likely source is river water: some pumped storage plants also run as ordinary hydro in the monsoon. We have not confirmed that. Discharge figures are therefore an upper limit, ours and those of others who use this column.
@@ -52,6 +53,7 @@ The TimeSeries sheet of the daily report says, under the table, that demand met 
 ## Tried and dropped (2026-12-24)
 
 - **Storage switching as a cause of frequency swings.** Frequency falls 12.5 mHz for each GW that storage adds in 15 minutes, but that is time of day: within the same month and slot it is 2.1 mHz (interval -5.8 to 1.6).
+- **Forecasting demand and charging separately.** Every 15 minutes, two days ahead, 50 days of learning, refitted weekly: 2.73% both ways (interval of the difference -0.011 to +0.015).
 - **Do steeper mornings bring more night charging?** Across the year they rise together, but from October to December a plain upward trend explains it better, so no claim.
 
 ## Limits
