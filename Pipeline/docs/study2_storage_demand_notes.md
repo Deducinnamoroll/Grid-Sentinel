@@ -11,7 +11,7 @@
 
 Part of India's reported peak demand is now storage filling up. Grid-India counts pumping and battery charging inside "demand met". Most charging happens between 08:00 and 17:00, and that is now also when demand usually peaks: mostly around 15:00 in summer and around 09:00 in November and December. Taking it out lowers the daily peak by 1.6 GW on average in June 2026 and by 4.5 GW (2.1%) in November. That is more than the average error of our own two-day-ahead forecast (1.69% in the backtest).
 
-By December storage had also started charging in the middle of the night, which it hardly did in June.
+By December storage was also charging in the middle of the night, which it hardly did in June. It probably did so last winter too, before the figures were published (see `study2_past_night_charging_notes.md`), so this looks partly seasonal.
 
 ## Results (203 days, 2026-06-01 to 2026-12-22)
 
@@ -29,7 +29,7 @@ By December storage had also started charging in the middle of the night, which 
 - December is lower because charging starts later in the morning, after the 09:00 peak, and part of it moved to the night.
 - The time of the peak moves by more than an hour on 17% of days.
 - **When it charges.** 30 GWh a day in June, 66 in December. The share taken between 22:00 and 06:00 went from 1% to 41%. The average between 01:00 and 04:00 rose from about 1 GW on 10 November to about 8 GW on 21 December. Coal and lignite made 85% of power while storage charged at night in December.
-- **From one cycle a day to two.** Energy moved per day, in GWh:
+- **One cycle a day in summer, two in winter.** Energy moved per day, in GWh:
 
   | | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
   |---|---|---|---|---|---|---|---|
@@ -39,6 +39,9 @@ By December storage had also started charging in the middle of the night, which 
   | Given back 17:00 to 24:00 | 15.1 | 17.0 | 23.6 | 24.2 | 27.9 | 30.6 | 34.0 |
 
   In summer storage filled at midday and emptied in the evening. By December it also filled overnight and emptied into the morning peak. That fits winter, when demand has a morning and an evening peak with solar between them: the morning climb of demand minus wind and solar was 50 GW in December against 1 GW in June.
+- **More power more than more hours.** Daily charging grew 2.18 times from June to December. The highest charging power of an average day grew 1.85 times (4.5 to 8.3 GW), the hours at that power 1.18 times (6.8 to 8.0). So about four fifths of the growth is power. That is power used, not installed capacity.
+- **Share of all energy.** Charging was 0.5% of demand met in June and 1.4% in December.
+- **The published discharge is not all storage.** Storage cannot give back more than it takes, yet published discharge was 111% of charging in both August and September, and higher than charging on 71% and 90% of days. At 85% efficiency, about 9 GWh a day in those months must have come from elsewhere. The likely source is river water: some pumped storage plants also run as ordinary hydro in the monsoon. We have not confirmed that. Discharge figures are therefore an upper limit, ours and those of others who use this column.
 - **What it does for the evening.** The climb of demand minus wind and solar, from the midday low to the evening high, is 7 GW (9%) smaller with storage in June and 16 GW (18%) smaller in December.
 - **Forecasting.** No gain yet from predicting the peak without storage: repeating the peak of 2 days before misses by 3.16% against 3.18% (interval of the difference -0.16 to +0.10). The live forecast's errors are not related to changes in charging either (slope 0.38, interval -0.43 to 1.14, 151 days).
 
@@ -46,7 +49,14 @@ By December storage had also started charging in the middle of the night, which 
 
 The TimeSeries sheet of the daily report says, under the table, that demand met "includes storage load comprising pumping and BESS charging". Wording about storage first shows up in our copies in early May 2026, when the storage column was added; reports up to at least late August 2025 do not mention it. The peak here comes from the 15-minute table and matches the official daily peak (median ratio 0.9989).
 
+## Tried and dropped (2026-12-24)
+
+- **Storage switching as a cause of frequency swings.** Frequency falls 12.5 mHz for each GW that storage adds in 15 minutes, but that is time of day: within the same month and slot it is 2.1 mHz (interval -5.8 to 1.6).
+- **Do steeper mornings bring more night charging?** Across the year they rise together, but from October to December a plain upward trend explains it better, so no claim.
+
 ## Limits
+
+- Evening figures use published discharge, which seems to include river water in August to October, so they overstate what storage did in those months.
 
 - Less than one year of data. Season and new capacity cannot be told apart, and December's smaller effect at the peak shows this is not a steady climb.
 - Pumped hydro charged before June 2026 too, but the amount was not published. So growth in demand against last year cannot be corrected, and the 4.5 GW is a level, not the growth caused by storage.

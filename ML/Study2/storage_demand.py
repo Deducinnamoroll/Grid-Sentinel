@@ -11,8 +11,11 @@ Intervals: 95%, whole weeks drawn with replacement inside each month.
 It also asks when storage charges, what else is running then, how much storage
 lowers the evening climb, and whether the peak is easier to predict without it.
 
+Discharge is as published and seems to include some river water in the monsoon
+(section 5): it exceeds charging in August and September.
+
 Limits: one year has not passed, so season and growth in capacity cannot be
-told apart; charging before June 2026 was inside demand too but not published,
+fully told apart (see past_night_charging.py for last winter); charging before June 2026 was inside demand too but not published,
 so growth against last year cannot be corrected.
 
 Usage:
@@ -109,6 +112,18 @@ def main():
         e = pd.DataFrame({k: 100 * (c[k] - c[k].shift(lag)).abs() / c[k] for k in ("reported", "own")}).dropna()
         lo, hi = ci(e["own"] - e["reported"])
         print(f"  {lag} days: reported {e.reported.mean():.2f}%, without storage {e.own.mean():.2f}%; difference {lo:+.2f} to {hi:+.2f}")
+
+
+    print("\n5. MORE POWER OR MORE HOURS, AND DOES THE ENERGY ADD UP?")
+    day = pd.DataFrame({"top": s.groupby("date")["storage_demand_mw"].max() / 1000,
+                        "taken": s.groupby("date")["storage_demand_mw"].sum() / 4000, "back": s.groupby("date")["storage_gen_mw"].sum() / 4000})
+    k = day.groupby(day.index.to_period("M")).mean()
+    k["hours at top power"], k["back/taken"] = k["taken"] / k["top"], k["back"] / k["taken"]
+    k["% of all demand"] = 100 * total / s["demand_met_mw"].groupby(month).sum()
+    print(k.round(2).to_string())
+    a, b = k.iloc[0], k.iloc[-1]
+    print(f"  growth in daily charging {b.taken / a.taken:.2f}x = power {b.top / a.top:.2f}x times hours {b['hours at top power'] / a['hours at top power']:.2f}x; "
+          f"power is {np.log(b.top / a.top) / np.log(b.taken / a.taken):.0%} of it")
 
 
 if __name__ == "__main__":
