@@ -2,7 +2,7 @@
 
 **Structured, analysis-ready data scraped from the National Load Despatch Centre's (NLDC) daily Power System Position (PSP) reports — updated automatically every day.**
 
-Covers the Indian national grid from 2018 onward across four complementary datasets: daily grid features, hourly regional load, 15-minute SCADA frequency data, and daily state-level power supply position.
+Covers the Indian national grid from 2018 onward across four NLDC datasets (daily grid features, hourly regional load, 15-minute SCADA frequency data, and daily state-level power supply position), plus seven supporting datasets on weather, plant outages, hydro reservoirs, coal stock and the operator's own forecast error.
 
 ---
 
@@ -10,10 +10,19 @@ Covers the Indian national grid from 2018 onward across four complementary datas
 
 | File | Rows | Cols | Period | Granularity |
 |------|------|------|--------|-------------|
-| `study1_daily.csv` | 2,812 | 144 | Dec 2018 → present | 1 row per day |
+| `study1_daily.csv` | 2,844 | 144 | Dec 2018 → present | 1 row per day |
 | `study1_hourly.csv` | 46,728 | 151 | Jan 2019 → Apr 2024 | 1 row per hour |
-| `study2_scada.csv` | 69,756 | 166 | Nov 2024 → present | 1 row per 15-min block |
-| `study3_states.csv` | 104,580 | 11 | Dec 2018 → present | 1 row per state/UT/entity per day |
+| `study2_scada.csv` | 72,732 | 166 | Nov 2024 → present | 1 row per 15-min block |
+| `study3_states.csv` | 105,890 | 11 | Dec 2018 → present | 1 row per state/UT/entity per day |
+| `weather_daily.csv` | 67,712 | 12 | Dec 2018 → present | 1 row per state per day |
+| `weather_forecast_d1.csv` | 41,308 | 11 | Jan 2022 → present | 1 row per state per target day |
+| `cea_outages_daily.csv` | 15,044 | 6 | Jan 2019 → present | 1 row per region per day |
+| `cea_hydro_daily.csv` | 79,453 | 8 | Jan 2019 → present | 1 row per reservoir per day |
+| `cea_coal_daily.csv` | 900 | 12 | Jun 2024 → present | 1 row per day |
+| `cea_coal_monthly.csv` | 40 | 7 | Apr 2023 → present | 1 row per month |
+| `gridindia_forecast_error_daily.csv` | 1,128 | 7 | Oct 2023 → present | 1 row per day |
+
+The first four files come from NLDC's PSP reports. The other seven are supporting data from other public sources, added in Dec 2026 to explain what the PSP reports show: weather (Open-Meteo), plant outages, hydro reservoirs and coal stock (Central Electricity Authority), and Grid-India's own demand forecast error. See "Supporting datasets" below.
 
 Row counts grow daily via automated updates — treat as a snapshot, not a live figure.
 
@@ -24,6 +33,8 @@ Row counts grow daily via automated updates — treat as a snapshot, not a live 
 All data is scraped from the **NLDC (National Load Despatch Centre) / Grid-India** daily PSP reports, published at [grid-india.in](https://grid-india.in/en/reports/daily-psp-report).
 
 Reports are published in PDF format (up to ~2023) and XLS format (2023 onward). Each report covers the previous calendar day.
+
+The supporting files have their own sources, listed under "Supporting datasets".
 
 **Scraper and full methodology:** [github.com/Deducinnamoroll/Grid-Sentinel](https://github.com/Deducinnamoroll/Grid-Sentinel)
 
@@ -124,6 +135,22 @@ State naming changed over the dataset's history (e.g. J&K's Aug 2019 split into 
 
 ---
 
+## Supporting datasets
+
+Each file is described column by column in `data_dictionary.xlsx` (one sheet per file).
+
+| File | Source | What it holds |
+|------|--------|---------------|
+| `weather_daily.csv` | [Open-Meteo](https://open-meteo.com/) historical weather (ERA5-based), CC BY 4.0 | Daily temperature (max, mean, min), feels-like maximum, humidity, rain, radiation and wind for 23 states (97.4% of 2019 to 2022 energy), one point per state at its main load centre. The latest days come from the forecast until the archive has them (`source` column). |
+| `weather_forecast_d1.csv` | [Open-Meteo](https://open-meteo.com/) historical forecast archive, CC BY 4.0 | The weather each state was forecast to have, as issued the day before. Use it, not `weather_daily`, to test a forecast fairly. Some variables are missing in early 2022. |
+| `cea_outages_daily.csv` | [CEA](https://npp.gov.in/publishedReports) daily generation report, sub-report 10 | Coal, lignite and nuclear capacity out on planned, forced and other maintenance, MW, per region and all-India. |
+| `cea_hydro_daily.csv` | [CEA](https://npp.gov.in/publishedReports) daily generation report, sub-report 6 | Level and stored energy of about 31 major reservoirs. 18 days have no reservoir table in the source and are absent. |
+| `cea_coal_daily.csv` | [CEA](https://npp.gov.in/publishedReports) daily coal stock report | All-India coal stock against the normative requirement, critical plants, receipt and consumption. The portal has nothing before Jun 2024. |
+| `cea_coal_monthly.csv` | [CEA](https://npp.gov.in/publishedReports) monthly coal statement | All-India receipt, consumption, closing stock and days of stock. Nothing is published before Apr 2023; 2025-10, 2025-11 and 2026-04 are missing at the source. |
+| `gridindia_forecast_error_daily.csv` | [Grid-India](https://grid-india.in/en/operations/demand-forecast-error-daily) forecast error reports | NLDC's own day-ahead and real-time all-India demand forecast error. Up to 2026-01-13 the demand error is on the day's peak (`measure` = peak); from 2026-01-14 it is the mean error over the day's blocks (`measure` = demand_met). Not comparable across the switch. |
+
+---
+
 ## Known Gaps & Limitations
 
 **study1_daily / study1_hourly — 69 missing dates (all irreducible, each individually verified against the raw archive):**
@@ -150,6 +177,8 @@ A small number of days have 95, 97, or 98 slots instead of 96 (DST / file-trunca
 
 `study1_daily`, `study2_scada`, and `study3_states` are updated automatically every day via GitHub Actions. The workflow downloads the latest PSP file from grid-india.in, parses it, appends new rows, and pushes here.
 
+The supporting datasets are updated in the same run, from their own sources.
+
 `study1_hourly` has a fixed end date of April 2024 (the hourly load source dataset is not live).
 
 ---
@@ -168,7 +197,9 @@ A small number of days have 95, 97, or 98 slots instead of 96 (DST / file-trunca
 
 **CC BY-SA 4.0** — You are free to share and adapt this dataset for any purpose, provided you give appropriate credit and distribute derivatives under the same license.
 
-Source data is published by NLDC / Grid-India under India's National Data Sharing and Accessibility Policy (NDSAP).
+Source data is published by NLDC / Grid-India under India's National Data Sharing and Accessibility Policy (NDSAP). The CEA files come from the Central Electricity Authority's reports on the National Power Portal, also government open data.
+
+`weather_daily.csv` and `weather_forecast_d1.csv`: weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit Open-Meteo when you use them.
 
 ---
 
@@ -185,5 +216,7 @@ Scraper & methodology: https://github.com/Deducinnamoroll/Grid-Sentinel
 ## Acknowledgements
 
 Data sourced from the **National Load Despatch Centre (NLDC)**, operated by **Posoco / Grid-India**, Government of India. Reports available at [grid-india.in](https://grid-india.in/en/reports/daily-psp-report).
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Outage, reservoir and coal data from the [Central Electricity Authority](https://cea.nic.in/) via the [National Power Portal](https://npp.gov.in/publishedReports).
 
 Hourly load data (used in study1_hourly) from the [India Hourly Load dataset](https://www.kaggle.com/datasets/twinkle0705/state-wise-power-consumption-in-india) on Kaggle.

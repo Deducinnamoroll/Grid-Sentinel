@@ -37,6 +37,9 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - **Weather cuts the forecast's error by about a seventh.** With only the weather forecast a live run would have, the 2024 to 2026 backtest error fell from 2.35% to 2.02%, and in the April to June air-conditioning season from 2.71% to 2.14%.
 - **The forecast holds its own against the grid operator's.** On the 719 days Grid-India published the error of its own day-ahead peak forecast (2024 to January 2026), ours, made a day earlier, averaged 1.93% against Grid-India's 2.40% and was closer on 62% of days. Grid-India's figure is self-reported, so read this as on par or slightly better, not a clean win.
 - **The forecast's 80% range is honest**: the actual fell inside it on 123 of 152 live days (81%).
+- **Weather helps the regional and state forecasts even more.** In the same backtest, it cut error in all five regions (the north's from 4.23% to 3.32%) and in 19 of 22 states (median 4.72% to 4.30%).
+- **Low coal stock goes with unserved demand.** In the 5 months since April 2023 when power stations held under 12 days of coal (September and October 2023, August to October 2026), 11.4 MU/day went unserved on average, against 4.0 in the other 34 months. Month to month, one standard deviation more coal stock (4.9 days) goes with about half the shortage (90% interval 37% to 60% less). From one day to the next within a month, it is demand running close to the year's record, heat and plant breakdowns that carry more shortage.
+- **State festivals did not improve the forecasts.** Adding each state's holidays to the holiday correction made the national and three regional forecasts slightly worse and left the states mixed, so the live forecasts keep the central list.
 - **Daily inputs cannot anticipate frequency stress.** Neither weather nor CEA's daily forced outages improved the frequency-violation model or a daily time-out-of-band forecast, which no model got meaningfully past a 30-day average (4.40 against 4.43 points of the day).
 
 ---
@@ -68,18 +71,19 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 ### Reliability
 - A stress calendar: every day since 2019 as a stripe, a row per year, coloured by peak against that year's peak, time with frequency out of band, or demand left unserved
 - Time in each frequency band, frequency variation index, forced outages and energy not served, by region and by year
+- What goes with unserved energy: monthly shortage against coal stock at power stations, and the size of each driver's effect with its interval
 - Grid discipline: each region's and state's over- and under-drawal against schedule
 
 ### Models
 - Next-day demand forecast against actuals, with an 80% range and how often the actual landed inside it, daily error and a trailing 7-day MAPE
 - Weather in the demand forecast: the day-ahead weather forecast for 23 states, weighted by each state's electricity use
-- Peak forecasts for each of the five regions, with live and backtest accuracy against naive baselines
-- Peak forecasts for each of 33 states and UTs, shown under the state trend with live error next to two naive baselines
+- Peak forecasts for each of the five regions, with each region's own weather, an 80% range, and live and backtest accuracy against naive baselines
+- Peak forecasts for each of 33 states and UTs (22 with their own weather), with an 80% range once a state has 30 scored forecasts, shown under the state trend with live error next to two naive baselines
 - Holiday correction for the forecast: scales it by the dip the same holiday showed in past years, which cut festival-day error from 12.2% to 2.9% in a 2022 to 2026 backtest
 - 96-slot risk timelines for frequency violations and ramp shocks, calibrated daily so the stated risk matches observed rates, with a calibration check that shows whether it is honest
 
 ### Pipeline
-- Four datasets updated daily, validated on every append and published to Kaggle with per-column descriptions
+- Four NLDC datasets and seven supporting ones updated daily, validated on every append and published to Kaggle with per-column descriptions
 - Self-healing: a 90-day scan fills any missed days once a fault is fixed, and a daily watchdog run fails loudly on bad data or a stall of more than 5 days
 
 ### Dashboard UX
@@ -101,15 +105,16 @@ All data comes from NLDC / Grid-India's [daily PSP reports](https://grid-india.i
 
 Counts as of 19 November 2026; they grow daily.
 
-Supporting data, collected daily into `Dataset/` (GitHub only, not on Kaggle):
+Supporting data, collected daily into `Dataset/` and published to Kaggle with the rest:
 
 | File | Rows | Period | Source | What it holds |
 |------|------|--------|--------|---------------|
-| `weather_daily.csv` | 67,712 | Dec 2018 to present | [Open-Meteo](https://open-meteo.com/) archive (ERA5), CC BY 4.0 | Daily temperature, feels-like maximum, humidity, rain, solar radiation and wind for one load centre in each of 23 states (97% of energy met) |
+| `weather_daily.csv` | 67,712 | Dec 2018 to present | [Open-Meteo](https://open-meteo.com/) archive (ERA5), CC BY 4.0 | Daily temperature, feels-like maximum, humidity, rain, solar radiation and wind for one load centre in each of 23 states (97.4% of energy met) |
 | `weather_forecast_d1.csv` | 41,285 | 2022 to present | Open-Meteo previous runs and forecast API | The same, as forecast one day ahead: what the live demand forecast is given |
 | `cea_outages_daily.csv` | 15,044 | 2019 to present | [CEA daily reports](https://npp.gov.in/publishedReports) | Coal, lignite and nuclear capacity on planned and forced outage, by region |
 | `cea_hydro_daily.csv` | 79,453 | 2019 to present | CEA daily reports | Level and stored energy of 31 major hydro reservoirs |
 | `cea_coal_daily.csv` | 900 | mid-2024 to present | CEA daily coal stock report | All-India coal stock at power stations, days of stock and critical plants |
+| `cea_coal_monthly.csv` | 40 | Apr 2023 to present | CEA monthly coal statement | All-India coal receipt, consumption, closing stock and days of stock; nothing older is published |
 | `gridindia_forecast_error_daily.csv` | 1,128 | Oct 2023 to present | [Grid-India forecast error notes](https://grid-india.in/en/operations/demand-forecast-error-daily) | Grid-India's own day-ahead and real-time forecast error, the benchmark for ours |
 
 Counts as of 23 December 2026. Each scraper's notes are in `Pipeline/docs/` (`fetch_weather_notes.md`, `fetch_cea_notes.md`, `fetch_gridindia_forecast_notes.md`). In this repository `study2_scada.csv` is stored with 23 columns, without the 143 daily columns it shares with `study1_daily.csv`, to stay under GitHub's file size limit. Kaggle has the full 166-column file, and `Pipeline/study2_io.py` rebuilds it locally. Column-level documentation, known gaps and the dataset license are in [Dataset/README.md](Dataset/README.md) and `Dataset/data_dictionary.xlsx`.
@@ -182,7 +187,8 @@ Grid-Sentinel/
 │   └── docs/             One notes file per script: what it does, why, and its history
 ├── ML/
 │   ├── Study1/           Demand forecast: features, daily predict script, notebooks
-│   └── Study2/           Violation and ramp-shock classifiers: features, predict script, notebooks
+│   ├── Study2/           Violation and ramp-shock classifiers: features, predict script, notebooks
+│   └── Study3/           What goes with unserved energy: coal stock, outages, hydro, heat
 ├── dashboard/            React dashboard (one component per tab), deployed on Vercel
 ├── Reference/            External hourly load data used for study1_hourly
 ├── docs/screenshots/     Images used in this README
@@ -237,8 +243,9 @@ Correctness is checked in code and on the data itself:
 - **New data depends on one PC being on.** The scheduler catches up the last 7 days when it next runs, but a longer outage needs a manual run.
 - **Not real time.** NLDC publishes each day's report the following afternoon, so the dashboard is at least a day behind.
 - **The frequency-violation classifier is modest** (PR-AUC 0.154 offline), and daily weather and CEA outage data did not improve it (see `Pipeline/docs/study2_outband_notes.md`). Its stated risk used to run at about half the real rate as violations rose in autumn 2026; since 2026-11-12 both risk scores are calibrated daily on the last 45 days, which brought October's average predicted violation risk from 3.9% to 8.2% against 9.1% observed. A sudden change in the event rate still takes a few weeks to show up in the calibration.
-- **Weather is one point per state**, at its main load centre, and only the national forecast uses it; the regional and state forecasts do not yet. Open-Meteo's free tier is for non-commercial use.
-- **Holidays come from the central gazetted list.** Regional festivals such as Ganesh Chaturthi, Pongal or Onam get no forecast correction, and the day after a holiday is still the hardest to forecast.
+- **Weather is one point per state**, at its main load centre, and 11 small states and UTs have none, so their forecasts run without it. Open-Meteo's free tier is for non-commercial use.
+- **Holidays come from the central gazetted list.** State festivals were tested and did not help (too few past years of each to estimate its dip), and the day after a holiday is still the hardest to forecast.
+- **The shortage study shows association, not cause**, and its coal data starts in April 2023: CEA publishes nothing older, so the 2022 shortage year cannot be tested. Some shortage is load shed by choice, which none of the data show.
 - **Source gaps.** `study1_daily` and `study1_hourly` have 69 root-caused missing dates (mostly duplicate NLDC republishes in 2020, plus a few archive gaps). `study2_scada` has 17 dates with no rows (PDF-only days) and 3 corrupted days dropped before training.
 - **Coverage varies by era.** Inter-regional line and cross-border columns exist only from about 2023, and the hourly load source ends in April 2024.
 - **Format changes break parsing until mapped.** When NLDC added new entities on 30 Sep 2026, validation stopped the pipeline until they were mapped. The workflow now turns red when that happens instead of staying green.
@@ -251,8 +258,10 @@ Correctness is checked in code and on the data itself:
 - [x] State-level demand forecasts from `study3_states` (2026-11-12)
 - [x] A small unit-test suite for the parsers, with one fixture report per format era (2026-11-12)
 - [x] Weather in the national demand forecast, and an 80% range on it (2026-12-23)
-- [ ] Weather and ranges for the regional and state forecasts
-- [ ] Regional festival calendars (Ganesh Chaturthi, Pongal, Onam, Durga Puja) for the regional and state holiday corrections
+- [x] Weather and ranges for the regional and state forecasts (2026-12-23)
+- [x] Test state festival calendars in the holiday correction (2026-12-23: did not help, not used)
+- [x] Study what goes with unserved demand, using CEA coal, outage and hydro data (2026-12-23)
+- [ ] A state-level shortage study, if state coal or outage data becomes available
 - [x] Check and tune the dashboard layout on phones (2026-11-23)
 
 ---

@@ -33,6 +33,14 @@ FILES = {
     "study1_hourly.csv": "Hourly load Jan 2019 to Apr 2024 with that day's PSP features joined on. One row per hour. Fixed end date: the hourly load source ends in Apr 2024.",
     "study2_scada.csv": "15-minute SCADA time series from Nov 2024 (NLDC TimeSeries sheet), with the day's study1_daily features (daily, inter-regional line and cross-border) joined onto each row. 96 rows per day.",
     "study3_states.csv": "Daily state-level power supply position from Dec 2018 (section C): peak demand met, shortages, energy met, drawal schedule and over/under drawal per state, UT or grid entity. One row per entity per day.",
+    # Supporting data (added 2026-12-23), each from its own source; see the README.
+    "weather_daily.csv": "Daily weather per state from Dec 2018, one point per state at its main load centre: temperature, feels-like maximum, humidity, rain, radiation, wind. Weather data by Open-Meteo.com (CC BY 4.0). One row per state per day.",
+    "weather_forecast_d1.csv": "The day-ahead weather forecast for each state and day from 2022, as issued the day before: what a forecaster would have known. Weather data by Open-Meteo.com (CC BY 4.0). One row per state per target day.",
+    "cea_outages_daily.csv": "Coal, lignite and nuclear capacity out on planned, forced (major, minor) and other maintenance, MW, per region and all-India, from 2019. Central Electricity Authority, daily generation report. One row per region per day.",
+    "cea_hydro_daily.csv": "Level and stored energy of about 31 major hydro reservoirs from 2019. Central Electricity Authority, daily generation report. One row per reservoir per day.",
+    "cea_coal_daily.csv": "All-India coal stock at power stations against the normative requirement, critical plants, receipt and consumption, from mid-2024. Central Electricity Authority daily coal stock report. One row per day.",
+    "cea_coal_monthly.csv": "All-India coal receipt, consumption, closing stock and days of stock at power stations, from Apr 2023. Central Electricity Authority monthly coal statement. One row per month.",
+    "gridindia_forecast_error_daily.csv": "Grid-India's own published day-ahead and real-time all-India demand forecast error, from Oct 2023. One row per day.",
 }
 
 MAX_COL_DESC = 1000  # keep well inside Kaggle's field limits

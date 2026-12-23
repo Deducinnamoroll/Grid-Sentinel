@@ -210,6 +210,7 @@ jobs:
                   Dataset/predictions/state_forecast.csv \
                   Dataset/weather_daily.csv Dataset/weather_forecast_d1.csv \
                   Dataset/cea_outages_daily.csv Dataset/cea_hydro_daily.csv Dataset/cea_coal_daily.csv \
+                  Dataset/cea_coal_monthly.csv \
                   Dataset/gridindia_forecast_error_daily.csv \
                   Dataset/Raw/File2_Raw/ Dataset/Raw/File3_Raw/ \
                   dashboard/public/data/
@@ -258,6 +259,10 @@ jobs:
           cp Dataset/study1_daily.csv \
              Dataset/study1_hourly.csv \
              Dataset/study3_states.csv \
+             Dataset/weather_daily.csv Dataset/weather_forecast_d1.csv \
+             Dataset/cea_outages_daily.csv Dataset/cea_hydro_daily.csv \
+             Dataset/cea_coal_daily.csv Dataset/cea_coal_monthly.csv \
+             Dataset/gridindia_forecast_error_daily.csv \
              Dataset/data_dictionary.xlsx \
              Dataset/README.md \
              Dataset/dataset-metadata.json \

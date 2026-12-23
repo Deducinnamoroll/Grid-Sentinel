@@ -22,6 +22,7 @@ Our datasets have 180 columns total, with names like `ir_er_nr_import_mu` or `fr
 | `study1_hourly` | All 151 columns from `study1_hourly.csv` |
 | `study3_states` | All 10 columns from `study3_states.csv` (added 2026-07-10) |
 | `master` | Union of all unique column names across the four datasets (180) |
+| `weather_daily`, `weather_forecast_d1`, `cea_outages_daily`, `cea_hydro_daily`, `cea_coal_daily`, `cea_coal_monthly`, `gridindia_forecast_error_daily` | One sheet per supporting dataset (added 2026-12-23). Described in the `SUPPORT` dict, per file, because shared names (`date`, `state`, `capacity_mw`) mean different things in each; the script stops if a column has no entry. Not in `master`. |
 
 The output file is committed to git and pushed to Kaggle alongside the CSVs (decided 2026-07-10 — see "Distribution" below). It is **not** part of the daily automated pipeline: regenerate and recommit it manually whenever the schema changes (new dataset or column), not on every daily data refresh.
 

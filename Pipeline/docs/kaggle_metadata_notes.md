@@ -45,5 +45,7 @@ Line endings are preserved as found.
 
 ## History
 
+- 2026-12-23: seven supporting files added to the push (weather from Open-Meteo, CEA outages, hydro and coal daily and monthly, Grid-India forecast error), each with a `FILES` description and its own dictionary sheet. Dry run: 11 files, 535 column descriptions, 132 MB. The Open-Meteo files are CC BY 4.0, which may be included in the CC BY-SA 4.0 dataset with credit; the README's License section gives it.
+
 - 2026-11-10: headers and counts come from the push folder; study2 header via `study2_io` (slim committed file).
 - 2026-11-09: added. Before this the README's counts were from an older snapshot (for example `study2_scada` showed 57,084 rows against 68,604 actual) and Kaggle had no column descriptions, which held the usability score at 0.88.
