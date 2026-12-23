@@ -51,7 +51,7 @@ import lightgbm as lgb
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from features import build_feature_table, build_study1_residual_signal, fit_platt, FEATURE_COLS  # noqa: E402
+from features import build_feature_table, build_study1_residual_signal, fit_platt, model_spec  # noqa: E402
 
 # study2_scada.csv is stored slim; load_study2() re-joins study1_daily's columns.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "Pipeline"))
@@ -115,17 +115,21 @@ def train_and_predict_day(feat_df: pd.DataFrame, target_day: pd.Timestamp):
         # early-stopping metric to average_precision raised violation_lead's PR-AUC
         # from 0.0614 to 0.0937 in the offline baseline notebooks, and gave a
         # smaller but consistent gain on ramp_lead too.
-        model = lgb.LGBMClassifier(n_estimators=500, learning_rate=0.05, random_state=42, verbosity=-1)
+        # Violation: its own inputs and steadier settings since 2026-12-23
+        # (features.model_spec; study2_violation_audit_notes.md). Deterministic
+        # so a backfilled day matches what the live run logged.
+        cols, params = model_spec(label_col)
+        model = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
         model.fit(
-            tr[FEATURE_COLS], tr[label_col],
-            eval_set=[(val[FEATURE_COLS], val[label_col])],
+            tr[cols], tr[label_col],
+            eval_set=[(val[cols], val[label_col])],
             eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
         )
         # Calibrated on this model's own holdout (the last VAL_DAYS days), so the
         # stated risk tracks the recent event rate. See fit_platt in features.py.
-        calibrate = fit_platt(model.predict_proba(val[FEATURE_COLS])[:, 1], val[label_col])
-        results[out_col] = calibrate(model.predict_proba(target_rows[FEATURE_COLS])[:, 1])
+        calibrate = fit_platt(model.predict_proba(val[cols])[:, 1], val[label_col])
+        results[out_col] = calibrate(model.predict_proba(target_rows[cols])[:, 1])
 
     out = target_rows[["date", "time"]].copy()
     out["violation_prob"] = results["violation_prob"]

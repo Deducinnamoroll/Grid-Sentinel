@@ -161,6 +161,40 @@ def add_slot_lag_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def add_violation_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Inputs for the violation model only (added 2026-12-23, from
+    ML/Study2/violation_audit.py; see study2_violation_audit_notes.md).
+
+    The live model saw the current frequency only as a lag plus a change, so it
+    never saw how close the grid is to the band edge, and the one-line rule
+    |frequency - 50| ranked risky slots better than it did. These add that
+    distance, the last hour's frequency range and violations, and whether the
+    same hour had a violation 1, 2 and 7 days before. Each uses slots up to and
+    including the one the prediction is made in, looked up by clock time, so a
+    missing slot gives NaN rather than a neighbour's value."""
+    df = df.sort_values("datetime").reset_index(drop=True)
+    s = df.set_index("datetime")
+    fq = s["freq_hz"]
+    v = ((fq < FREQ_LOW) | (fq > FREQ_HIGH)).astype(float).where(fq.notna())
+    lead = v.rolling("60min").max().shift(-LEAD_SLOTS, freq=f"{SLOT_MINUTES}min").reindex(s.index)
+
+    def ago(x, days):
+        return x.reindex(s.index - pd.Timedelta(days=days)).values
+
+    df["freq_now"] = fq.values
+    df["absdev"] = (fq - 50).abs().values
+    df["dist_band"] = np.minimum(fq - FREQ_LOW, FREQ_HIGH - fq).values
+    df["viol_now"] = v.values
+    df["viol_4"] = v.rolling("60min").sum().values
+    df["viol_24h"] = v.rolling("1D").sum().values
+    for k in (1, 2, 7):
+        df[f"viol_lead_d{k}"] = ago(lead, k)
+    df["same_slot_7d"] = np.nanmean([ago(v, k) for k in range(1, 8)], axis=0)
+    df["freq_roll4_min"] = fq.rolling("60min").min().values
+    df["freq_roll4_max"] = fq.rolling("60min").max().values
+    return df
+
+
 def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["hour"] = df["datetime"].dt.hour
@@ -232,6 +266,7 @@ def build_feature_table(scada_df: pd.DataFrame, study1_residual: pd.DataFrame = 
     df = add_violation_label(df, lead_slots=violation_lead_slots)
     df = add_ramp_label(df)
     df = add_slot_lag_features(df)
+    df = add_violation_features(df)
     df = add_time_features(df)
 
     if study1_residual is None:
@@ -279,6 +314,30 @@ FEATURE_COLS = [
 # Not deleted from the codebase -- CORRIDOR_COLS is still the right tool for descriptive
 # correlation work (01_eda.ipynb's corridor-flow-quintile analysis), just not for this
 # feature set.
+
+
+# The violation model's inputs and settings since 2026-12-23. In 2026 walk-forward
+# tests (ML/Study2/violation_audit.py) they raised PR-AUC from 0.252 to 0.335,
+# better in all 12 months, and 0.255 to 0.325 on the daily-retrain path. The live
+# settings (learning rate 0.05, default leaves) let early stopping on average
+# precision end after 3 to 5 trees in quiet months; these keep 41 to 198. The
+# ramp-shock model still uses FEATURE_COLS and DEFAULT_PARAMS (not tested).
+VIOLATION_FEATURE_COLS = FEATURE_COLS + [
+    "freq_now", "absdev", "dist_band",
+    "viol_lead_d1", "viol_lead_d2", "viol_lead_d7", "same_slot_7d",
+    "freq_roll4_min", "freq_roll4_max",
+    "viol_now", "viol_4", "viol_24h",
+]
+DEFAULT_PARAMS = dict(n_estimators=500, learning_rate=0.05)
+VIOLATION_PARAMS = dict(n_estimators=1000, learning_rate=0.03, num_leaves=15, min_child_samples=200,
+                        colsample_bytree=0.7, subsample=0.8, subsample_freq=1, reg_lambda=5)
+
+
+def model_spec(target: str):
+    """(feature columns, LightGBM settings) for a target."""
+    if target == "violation_lead":
+        return VIOLATION_FEATURE_COLS, VIOLATION_PARAMS
+    return FEATURE_COLS, DEFAULT_PARAMS
 
 
 def scale_pos_weight(y: pd.Series) -> float:

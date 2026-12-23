@@ -88,7 +88,7 @@ Retrained for each of 35 days from July 2026 (base rate 6.7%): PR-AUC 0.255 to 0
 
 Share of total gain, model trained to 2026-11-07: distance from 50 Hz 22%, distance to the band edge 17%, hour 6%, a violation in the same hour yesterday 6%, solar volatility 5%, frequency volatility 5%, the solar change 5%. Frequency persistence is the main signal. That fits what an excursion is: frequency drifts out over minutes, so a grid already near the edge is the one most likely to cross it.
 
-## Recommendation
+## Recommendation (items 1 and 2 adopted 2026-12-23; see `study2_predict_notes.md`)
 
 1. **Switch the live violation model to "picked four, regularised".** It is better in every design, every month and on the live path, and its probabilities are better calibrated (lower Brier). It needs the new inputs in `features.py`, the settings in `predict.py`, a rebuild of `study2_risk.csv` over its whole period (as on 2026-11-12, so the calibration chart does not mix two models), and new flag thresholds on the dashboard, which come from the 2025 H2 validation model.
 2. **Show the one-line rule as a baseline on the Models tab.** "Distance from 50 Hz now" is the honest bar for this model to clear, as naive persistence is for the demand forecast. The live model does not clear it today; the new one does (0.335 against 0.264).

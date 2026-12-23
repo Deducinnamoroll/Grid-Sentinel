@@ -285,15 +285,16 @@ def build_feature_importance(study2_f):
         df = feat_df2.dropna(subset=[target]).copy()
         train = df[(df["date"] >= "2024-11-04") & (df["date"] <= "2025-06-30")]
         val = df[(df["date"] >= "2025-07-01") & (df["date"] <= "2025-12-31")]
-        model = lgb.LGBMClassifier(n_estimators=500, learning_rate=0.05, random_state=42, verbosity=-1)
+        cols, params = study2_f.model_spec(target)  # the live model's inputs and settings
+        model = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
         model.fit(
-            train[study2_f.FEATURE_COLS], train[target],
-            eval_set=[(val[study2_f.FEATURE_COLS], val[target])],
+            train[cols], train[target],
+            eval_set=[(val[cols], val[target])],
             eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
         )
         imp = (
-            pd.Series(model.feature_importances_, index=study2_f.FEATURE_COLS)
+            pd.Series(model.feature_importances_, index=cols)
             .sort_values(ascending=False).head(10).reset_index()
         )
         imp.columns = ["feature", "importance"]
@@ -302,7 +303,7 @@ def build_feature_importance(study2_f):
         # methodology-fix pattern as 03_violation_baseline.ipynb (2026-07-14):
         # picking the threshold on the same data it's later applied to is a
         # hindsight-optimistic leak. This is genuinely out-of-sample.
-        proba_val = model.predict_proba(val[study2_f.FEATURE_COLS])[:, 1]
+        proba_val = model.predict_proba(val[cols])[:, 1]
         precision_val, recall_val, thresh_val = precision_recall_curve(val[target], proba_val)
         f1s_val = 2 * precision_val * recall_val / (precision_val + recall_val + 1e-12)
         best_idx_val = np.nanargmax(f1s_val[:-1])
@@ -908,9 +909,14 @@ def compact_risk(risk):
 def build_calibration(risk, thresholds):
     """How the live (logged, out-of-sample) risk predictions compare with
     what actually happened: decile reliability bins, plus precision/recall
-    at each classifier's VAL-selected threshold."""
+    at each classifier's VAL-selected threshold. For the violation model,
+    also the average precision of the no-model rule "distance of frequency
+    from 50 Hz in the slot the prediction is made in", the bar the model has
+    to clear (study2_violation_audit_notes.md)."""
     from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
+    freq = pd.read_csv(DATASET_DIR / "study2_scada.csv", usecols=["date", "time", "freq_hz"])
+    risk = risk.merge(freq, on=["date", "time"], how="left")
     out = {}
     for name, prob_col, act_col in (("violation", "violation_prob", "actual_violation"),
                                     ("ramp", "ramp_prob", "actual_ramp")):
@@ -935,6 +941,8 @@ def build_calibration(risk, thresholds):
             "auc": _fnum(roc_auc_score(y, p), 3),
             "avgPrecision": _fnum(average_precision_score(y, p), 3),
             "brier": _fnum(brier_score_loss(y, p), 4),
+            "baselineAvgPrecision": (_fnum(average_precision_score(y, (d["freq_hz"] - 50).abs().fillna(0)), 3)
+                                     if name == "violation" else None),
             "threshold": _fnum(thr, 4),
             "flagged": n_flagged,
             "precision": _fnum(tp / n_flagged, 3) if n_flagged else None,

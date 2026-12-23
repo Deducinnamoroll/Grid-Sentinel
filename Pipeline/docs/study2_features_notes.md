@@ -44,6 +44,10 @@ The diagnostic scan that originally found `solar_delta_mw` (see above) also foun
 
 ---
 
+## Violation-only inputs, `add_violation_features()` (added 2026-12-23)
+
+Twelve inputs only the violation model uses (`VIOLATION_FEATURE_COLS`; `model_spec()` picks inputs and settings per target): `freq_now`, `absdev` (distance from 50 Hz), `dist_band` (distance to the nearer band edge), `viol_now`, `viol_4` and `viol_24h` (violations in this slot, the last hour and the last day), `viol_lead_d1`, `viol_lead_d2` and `viol_lead_d7` (whether the hour after this slot had a violation 1, 2 and 7 days before), `same_slot_7d` (share of the last 7 days with a violation in this slot), and `freq_roll4_min` and `freq_roll4_max` (the last hour's range). They are looked up by clock time (time-based rolling windows and `reindex` on the datetime), which is the same contiguity guard as below in another form: a missing slot gives NaN or drops out of the window, never a neighbour's value. All use only slots up to the one the prediction is made in. Tested in `ML/Study2/violation_audit.py`; results in `study2_violation_audit_notes.md`.
+
 ## The contiguity guard — why this file doesn't just use `.shift()`
 
 A plain `df[col].shift(-k)` silently bridges gaps: if a day was dropped (see `drop_bad_days()` below) or the archive is missing a date, `shift(-k)` pulls in whatever row happens to be `k` rows away in the table — which might be hours or days away in real time, not `k * 15` minutes away. That would make the "no event in the next 4 slots" label wrong (actually unknown) without ever raising an error.

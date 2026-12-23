@@ -174,6 +174,13 @@ function ReliabilityDiagram({ title, cal, color }) {
         it caught <span className="text-slate-300">{cal.recall === null ? 'N/A' : (cal.recall * 100).toFixed(0) + '%'}</span> of the{' '}
         {fmtNum(cal.positives)} actual events.
       </p>
+      {cal.baselineAvgPrecision != null && (
+        <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          The bar to clear: ranking slots by how far frequency already is from 50 Hz, with no model, gives an average precision of{' '}
+          <span className="text-slate-300">{cal.baselineAvgPrecision.toFixed(3)}</span>
+          {cal.avgPrecision > cal.baselineAvgPrecision ? ', so the model adds to it.' : ', so on this log the model does not beat it.'}
+        </p>
+      )}
     </ChartBox>
   )
 }
