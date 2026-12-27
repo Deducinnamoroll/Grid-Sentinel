@@ -13,9 +13,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ML" / "Study1"))
+import weather  # noqa: E402
 from features import NATIONAL_WINDOWS, HolidayCorrection  # noqa: E402
 from predict import range_halfwidth  # noqa: E402
-import weather  # noqa: E402
 
 
 def flat_series(start="2018-01-01", end="2026-12-31", level=200_000.0):

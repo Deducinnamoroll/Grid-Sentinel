@@ -37,11 +37,11 @@ Usage:
     python parse_psp_states.py single_file.xls
 """
 
+import glob
 import re
 import sys
-import glob
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from datetime import datetime, date, timedelta
 
 import pandas as pd
 

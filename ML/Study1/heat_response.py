@@ -18,10 +18,8 @@ Usage:
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-
 from weather import national_weather
 
 REPO = Path(__file__).resolve().parents[2]

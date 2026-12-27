@@ -44,9 +44,9 @@ import argparse
 import sys
 from pathlib import Path
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import lightgbm as lgb
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,8 +56,8 @@ from features import build_feature_table, build_study1_residual_signal, fit_plat
 
 # study2_scada.csv is stored slim; load_study2() re-joins study1_daily's columns.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "Pipeline"))
-from study2_io import load_study2  # noqa: E402
 from model_versions import stamp  # noqa: E402
+from study2_io import load_study2  # noqa: E402
 
 STUDY2_CSV = REPO_ROOT / "Dataset" / "study2_scada.csv"
 RISK_LOG = REPO_ROOT / "Dataset" / "predictions" / "study2_risk.csv"

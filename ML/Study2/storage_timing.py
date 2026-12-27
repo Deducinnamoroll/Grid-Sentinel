@@ -20,7 +20,6 @@ Usage:
 
 import numpy as np
 import pandas as pd
-
 from storage_demand import ci, load
 
 EVENING = ("16:00", "23:45")

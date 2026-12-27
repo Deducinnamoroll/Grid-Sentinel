@@ -110,7 +110,7 @@ def monthly(df: pd.DataFrame):
         boot.append(ols(y[idx], X[idx]))
     print(f"Part 1, monthly: {n} months, {m.index.min()} to {m.index.max()}")
     print(
-        f"  Spearman with shortage: "
+        "  Spearman with shortage: "
         + ", ".join(f"{k} {m[k].corr(m['shortage_mu'], method='spearman'):+.2f}" for k in drivers)
     )
     report("Monthly fit", coefs, np.array(boot), drivers)

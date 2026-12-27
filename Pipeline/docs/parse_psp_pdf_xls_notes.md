@@ -11,9 +11,9 @@ The grid operator publishes each day's report as a PDF or an Excel file, formatt
 
 ---
 
-## Why two files that are byte-identical
+## Why there are two scripts
 
-**These two files are byte-for-byte identical.** Confirmed with `diff Scrapings/parse_psp_pdf_xls_file1.py Scrapings/parse_psp_pdf_xls_file2.py` — zero output. They exist as two copies because they run against two different raw folders with different date coverage (`File1_Raw` = historical PDFs + early XLS, pre-2023; `File2_Raw` = full 2019-present history), producing two different outputs (`tmp/f1_daily.csv` feeds the hourly join; `Dataset/study1_daily.csv` is a published dataset). Since the codebase already had this duplication before this session, the working convention (not a hard rule enforced by tooling) is: **any fix to one must be applied identically to the other, and re-verified with `diff` afterward.** This was done twice in Phase 2 (2026-07-10) — see below.
+Both raw folders use the same report formats, so the parser lives in `parse_psp_pdf_xls_file2.py` and `parse_psp_pdf_xls_file1.py` only reuses it. They stay separate scripts because they run against two raw folders with different date coverage (`File1_Raw` = historical PDFs + early XLS, pre-2023; `File2_Raw` = full 2019-present history), producing two different outputs (`tmp/f1_daily.csv` feeds the hourly join; `Dataset/study1_daily.csv` is a published dataset). Until 2026-12-27 they were two byte-identical copies and every fix had to be made twice.
 
 ---
 

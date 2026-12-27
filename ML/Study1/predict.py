@@ -103,9 +103,9 @@ import argparse
 import sys
 from pathlib import Path
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import lightgbm as lgb
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
@@ -114,15 +114,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from features import (
-    build_feature_table,
-    make_ahead_target,
-    HolidayCorrection,
     NATIONAL_WINDOWS,  # noqa: E402
     TARGET,
+    HolidayCorrection,
+    build_feature_table,
+    make_ahead_target,
     weekday_lags,
 )
-from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
+from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 
 NATIONAL_TARGET = TARGET  # train_and_predict shadows TARGET locally
 

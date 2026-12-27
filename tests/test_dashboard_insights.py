@@ -2,7 +2,6 @@
 on a small made-up daily frame so each rule is checked on its own."""
 
 import pandas as pd
-
 from dashboard_insights import _fmt_mw, build_day_summary, build_records, build_stress_calendar
 
 

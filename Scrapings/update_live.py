@@ -50,12 +50,12 @@ def download_today(target_date: date, out_dir: Path) -> Path | None:
     Returns the local file path on success, None if not found.
     """
     from download_psp_new import (
-        stem,
-        fetch_bytes,
-        old_url,
-        find_url_without_browser,
-        download_range,
         NEW_CDN_START,
+        download_range,
+        fetch_bytes,
+        find_url_without_browser,
+        old_url,
+        stem,
     )
 
     s = stem(target_date)
@@ -150,11 +150,13 @@ def append_study3(raw_file: Path) -> bool:
     majority-vote approach, the static map means a single day's rows can be
     resolved correctly without needing the whole archive present."""
     from parse_psp_states import (
-        parse_file as parse_states_file,
+        COLS,
         STATE_NAME_ALIASES,
         STATE_TO_REGION,
         UNRECOVERABLE_STATE_LABELS,
-        COLS,
+    )
+    from parse_psp_states import (
+        parse_file as parse_states_file,
     )
 
     rows = parse_states_file(str(raw_file))
@@ -204,8 +206,8 @@ def append_study2(raw_file: Path) -> bool:
     file. If it is not, the day is skipped here and the next --scan retries it,
     because _dates_in_all_csvs() still reports it missing.
     """
-    from parse_psp_xls_pdf_file3 import build_timeseries_long
     import study2_io
+    from parse_psp_xls_pdf_file3 import build_timeseries_long
 
     with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
         tmp_csv = Path(tmp.name)

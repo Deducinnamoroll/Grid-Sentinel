@@ -36,7 +36,6 @@ import warnings
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-
 from lead_time_audit import QUARTERS, ap, at_lead, f, fit_predict, load_study2
 
 warnings.filterwarnings("ignore")

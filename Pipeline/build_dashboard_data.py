@@ -45,13 +45,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from dashboard_insights import build_day_summary, build_records, build_stress_calendar
 from sklearn.metrics import precision_recall_curve
 
 # study2_scada.csv is stored slim; load_study2() re-joins study1_daily's columns
 # (Pipeline/docs/study2_io_notes.md). This file sits next to study2_io.py, so the
 # script's own directory is already on sys.path.
 from study2_io import load_study2
-from dashboard_insights import build_day_summary, build_records, build_stress_calendar
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = REPO_ROOT / "Dataset"

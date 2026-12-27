@@ -109,7 +109,7 @@ def _print_summary(label: str, path: Path):
     if date_col:
         print(f"    date range  : {df[date_col].min()} -> {df[date_col].max()}")
     print(f"    overall null: {df.isnull().mean().mean():.1%}")
-    print(f"    worst cols  :")
+    print("    worst cols  :")
     print(_null_summary(df))
 
     # Baseline check

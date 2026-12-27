@@ -397,8 +397,8 @@ def part5(ctx):
     from weather import area_weather
 
     sys.path.insert(0, str(REPO / "Pipeline"))
-    from predict_states import load_state_series  # noqa: E402
     from build_dashboard_data import STATE_RENAME  # noqa: E402
+    from predict_states import load_state_series  # noqa: E402
 
     actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
     fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(
@@ -474,7 +474,7 @@ def part5(ctx):
             f"{((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()} of {len(g)}"
         )
 
-    print(f"\n5b. FESTIVAL WINDOWS AND A NAIVE BLEND, same days (blend weight on the model, chosen on 2023)")
+    print("\n5b. FESTIVAL WINDOWS AND A NAIVE BLEND, same days (blend weight on the model, chosen on 2023)")
     print(
         f"{'area':<18}{'weather':>8}{'+windows':>9}   DM (p){'':>6}{'w':>5}{'blend':>8}   DM vs wx (p)   blend vs naive (Holm p)"
     )
@@ -691,7 +691,10 @@ def _snapshot():
     def sha(name):
         return hashlib.sha256((REPO / "Dataset" / name).read_bytes()).hexdigest()[:12]
 
-    import lightgbm, scipy, sklearn, statsmodels
+    import lightgbm
+    import scipy
+    import sklearn
+    import statsmodels
 
     last = pd.read_csv(REPO / "Dataset/study1_daily.csv", usecols=["date"])["date"].max()
     print(

@@ -29,9 +29,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
-
 import who_covers as wc
+from scipy.stats import spearmanr
 
 REPO = Path(__file__).resolve().parents[2]
 REASONS = REPO / "ML/Study2/outage_reasons_daily.csv"

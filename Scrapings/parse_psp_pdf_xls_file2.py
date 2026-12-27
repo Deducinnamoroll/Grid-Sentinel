@@ -29,14 +29,13 @@ Usage:
     python parse_psp.py single_file.xls
 """
 
+import glob
 import re
 import sys
-import glob
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
-
 
 REGIONS = ["NR", "WR", "SR", "ER", "NER"]
 COUNTRIES = ["bhutan", "nepal", "bangladesh"]
@@ -1076,7 +1075,7 @@ def build_dataset(input_path, output_csv):
     return df
 
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) == 3:
         build_dataset(sys.argv[1], sys.argv[2])
     elif len(sys.argv) == 2:
@@ -1090,3 +1089,7 @@ if __name__ == "__main__":
         print("Usage: python parse_psp.py INPUT_DIR OUTPUT_CSV")
         print("   or: python parse_psp.py single_file.pdf")
         print("   or: python parse_psp.py single_file.xls")
+
+
+if __name__ == "__main__":
+    main()

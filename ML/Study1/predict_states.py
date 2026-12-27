@@ -38,6 +38,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent / "Pipeline"))
 
+from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
+from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 from predict import (
     AREA_RANGE_MIN_ERRORS,
     HORIZON_DAYS,
@@ -48,8 +50,6 @@ from predict import (
     weather_for,
     weekday_correction,
 )
-from build_dashboard_data import STATE_RENAME, _is_state  # noqa: E402
-from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
 STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
 LOG = REPO_ROOT / "Dataset" / "predictions" / "state_forecast.csv"

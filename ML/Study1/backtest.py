@@ -58,20 +58,22 @@ from features import (
     NATIONAL_WINDOWS,
     REGION_SUBDIVS,
     STATE_SUBDIVS,
-    HolidayCorrection,
     TARGET,  # noqa: E402
+    HolidayCorrection,
     build_feature_table,
     make_ahead_target,
 )
 from weather import (
     AREA_VARS,
-    MODEL_FEATURES as WEATHER_FEATURES,
     MODEL_VARS,
     area_weather,
     feature_names,
     national_weather,
     weather_features,
 )  # noqa: E402
+from weather import (
+    MODEL_FEATURES as WEATHER_FEATURES,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 HORIZON = 2
@@ -284,8 +286,8 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
 
 def areas():
     sys.path.insert(0, str(REPO / "Pipeline"))
-    from predict_states import load_state_series  # noqa: E402
     from build_dashboard_data import STATE_RENAME  # noqa: E402
+    from predict_states import load_state_series  # noqa: E402
 
     actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
     fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(

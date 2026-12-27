@@ -1,11 +1,12 @@
 import re
 import sys
 import time
-import requests
-import urllib3
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote
+
+import requests
+import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 

@@ -33,7 +33,9 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score as ap, brier_score_loss as brier, roc_auc_score as auc
+from sklearn.metrics import average_precision_score as ap
+from sklearn.metrics import brier_score_loss as brier
+from sklearn.metrics import roc_auc_score as auc
 
 warnings.filterwarnings("ignore")
 REPO = Path(__file__).resolve().parent.parent.parent

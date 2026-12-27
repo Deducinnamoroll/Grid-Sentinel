@@ -40,10 +40,10 @@ Usage:
 import sys
 import warnings
 
-from paper_eval import *  # noqa: F401,F403  (sets the path; same loaders and tests)
 from features import weekday_lags
-from predict import RIDGE_ALPHA
+from paper_eval import *  # noqa: F401,F403  (sets the path; same loaders and tests)
 from paper_eval import LGB, WEEKDAY_K, WEEKDAY_MIN, WEEKDAY_SHRINK, ape, dm_test
+from predict import RIDGE_ALPHA
 
 warnings.filterwarnings("ignore")
 LIVE = "LightGBM + correction"

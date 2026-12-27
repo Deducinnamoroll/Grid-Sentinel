@@ -32,6 +32,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 from predict import (
     AREA_RANGE_MIN_ERRORS,
     HORIZON_DAYS,
@@ -43,7 +44,6 @@ from predict import (
     weather_for,
     weekday_correction,
 )
-from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
 REGIONS = ["nr", "wr", "sr", "er", "ner"]
 LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_regional_forecast.csv"

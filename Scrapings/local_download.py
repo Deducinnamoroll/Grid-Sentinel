@@ -22,7 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from download_psp_new import download_range, stem, scrape_cdn_index, fetch_bytes, NEW_CDN_START
+from download_psp_new import download_range, stem
 
 FILE2_RAW = REPO_ROOT / "Dataset" / "Raw" / "File2_Raw"
 FILE3_RAW = REPO_ROOT / "Dataset" / "Raw" / "File3_Raw"

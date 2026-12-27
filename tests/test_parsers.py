@@ -27,15 +27,13 @@ Run:  python -m pytest tests -q
 
 import math
 import shutil
-import tempfile
 from pathlib import Path
 
 import pandas as pd
-import pytest
-
 import parse_psp_pdf_xls_file2 as p2
 import parse_psp_states as ps
 import parse_psp_xls_pdf_file3 as p3
+import pytest
 import report_guard
 import study2_io
 
