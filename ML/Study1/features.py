@@ -63,9 +63,27 @@ class HolidayCorrection:
     sees what the live run would have seen.
     """
 
-    FESTIVALS = ("Holi", "Dussehra", "Vijayadashami", "Onam", "Pongal", "Ganesh Chaturthi", "Vishu", "Puthandu",
-                 "Bihu", "Kali Puja", "Mahasaptami", "Mahashtami", "Mahanavami", "Ugadi", "Gudi Padwa", "Vaisakhi",
-                 "Chhath Puja", "Uttarayan", "Makar Sankranti")
+    FESTIVALS = (
+        "Holi",
+        "Dussehra",
+        "Vijayadashami",
+        "Onam",
+        "Pongal",
+        "Ganesh Chaturthi",
+        "Vishu",
+        "Puthandu",
+        "Bihu",
+        "Kali Puja",
+        "Mahasaptami",
+        "Mahashtami",
+        "Mahanavami",
+        "Ugadi",
+        "Gudi Padwa",
+        "Vaisakhi",
+        "Chhath Puja",
+        "Uttarayan",
+        "Makar Sankranti",
+    )
     DIWALI_WINDOW = (-3, 5)
     # Days around other festivals keyed like Diwali's (name -> (first, last)
     # offset). Off by default; the national forecast passes NATIONAL_WINDOWS.
@@ -167,12 +185,38 @@ NATIONAL_WINDOWS = {"Holi": (-1, 2), "Dussehra": (-1, 1), "Id-ul-Fitr": (-1, 1),
 
 # Dashboard state name -> the holidays package's state code (added 2026-12-23).
 STATE_SUBDIVS = {
-    "Andhra Pradesh": "AP", "Arunachal Pradesh": "AR", "Assam": "AS", "Bihar": "BR", "Chandigarh": "CH",
-    "Chhattisgarh": "CG", "DNH and DD": "DH", "Delhi": "DL", "Goa": "GA", "Gujarat": "GJ", "Haryana": "HR",
-    "Himachal Pradesh": "HP", "J&K and Ladakh": "JK", "Jharkhand": "JH", "Karnataka": "KA", "Kerala": "KL",
-    "Madhya Pradesh": "MP", "Maharashtra": "MH", "Manipur": "MN", "Meghalaya": "ML", "Mizoram": "MZ",
-    "Nagaland": "NL", "Odisha": "OD", "Puducherry": "PY", "Punjab": "PB", "Rajasthan": "RJ", "Sikkim": "SK",
-    "Tamil Nadu": "TN", "Telangana": "TS", "Tripura": "TR", "Uttar Pradesh": "UP", "Uttarakhand": "UK",
+    "Andhra Pradesh": "AP",
+    "Arunachal Pradesh": "AR",
+    "Assam": "AS",
+    "Bihar": "BR",
+    "Chandigarh": "CH",
+    "Chhattisgarh": "CG",
+    "DNH and DD": "DH",
+    "Delhi": "DL",
+    "Goa": "GA",
+    "Gujarat": "GJ",
+    "Haryana": "HR",
+    "Himachal Pradesh": "HP",
+    "J&K and Ladakh": "JK",
+    "Jharkhand": "JH",
+    "Karnataka": "KA",
+    "Kerala": "KL",
+    "Madhya Pradesh": "MP",
+    "Maharashtra": "MH",
+    "Manipur": "MN",
+    "Meghalaya": "ML",
+    "Mizoram": "MZ",
+    "Nagaland": "NL",
+    "Odisha": "OD",
+    "Puducherry": "PY",
+    "Punjab": "PB",
+    "Rajasthan": "RJ",
+    "Sikkim": "SK",
+    "Tamil Nadu": "TN",
+    "Telangana": "TS",
+    "Tripura": "TR",
+    "Uttar Pradesh": "UP",
+    "Uttarakhand": "UK",
     "West Bengal": "WB",
 }
 REGION_SUBDIVS = {
@@ -256,8 +300,7 @@ def weekday_lags(X, dow, today, last_week):
     return Z
 
 
-def make_ahead_target(df: pd.DataFrame, horizon: int = 2, col: str = TARGET,
-                      date_col: str = "date") -> pd.DataFrame:
+def make_ahead_target(df: pd.DataFrame, horizon: int = 2, col: str = TARGET, date_col: str = "date") -> pd.DataFrame:
     """
     Like make_next_day_target(), but `horizon` calendar days ahead, matched
     by DATE rather than by row. Used by predict.py for the live forecast

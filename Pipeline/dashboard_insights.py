@@ -11,8 +11,20 @@ Pipeline/docs/dashboard_insights_notes.md.
 import numpy as np
 import pandas as pd
 
-MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-          "August", "September", "October", "November", "December"]
+MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
 
 # The records board. "worse" marks a record nobody wants (the most demand
 # left unserved, the most time with frequency outside its band); the UI words
@@ -23,8 +35,22 @@ RECORDS = [
     {"id": "solar", "col": "solar_gen_total_mu", "label": "Solar generation in a day", "unit": "MU", "digits": 1},
     {"id": "wind", "col": "wind_gen_total_mu", "label": "Wind generation in a day", "unit": "MU", "digits": 1},
     {"id": "res", "col": "share_res_pct", "label": "Renewable share of generation", "unit": "%", "digits": 1},
-    {"id": "shortage", "col": "energy_shortage_total_mu", "label": "Demand left unserved in a day", "unit": "MU", "digits": 1, "worse": True},
-    {"id": "outband", "col": "outband_pct", "label": "Time with frequency outside its band", "unit": "%", "digits": 1, "worse": True},
+    {
+        "id": "shortage",
+        "col": "energy_shortage_total_mu",
+        "label": "Demand left unserved in a day",
+        "unit": "MU",
+        "digits": 1,
+        "worse": True,
+    },
+    {
+        "id": "outband",
+        "col": "outband_pct",
+        "label": "Time with frequency outside its band",
+        "unit": "%",
+        "digits": 1,
+        "worse": True,
+    },
 ]
 
 
@@ -59,13 +85,23 @@ def build_records(daily):
         rank = int((s > latest).sum()) + 1 if latest is not None and not pd.isna(latest) else None
         running = s.cummax()
         broken = running[running.diff().fillna(1) > 0]
-        out.append({
-            "id": spec["id"], "label": spec["label"], "unit": spec["unit"], "worse": bool(spec.get("worse")),
-            "value": _r(s.max(), spec["digits"]), "date": rec_date.strftime("%Y-%m-%d"),
-            "latest": _r(latest, spec["digits"]), "rank": rank, "days": int(s.size),
-            "steps": {"date": [x.strftime("%Y-%m-%d") for x in broken.index],
-                      "value": [_r(v, spec["digits"]) for v in broken.values]},
-        })
+        out.append(
+            {
+                "id": spec["id"],
+                "label": spec["label"],
+                "unit": spec["unit"],
+                "worse": bool(spec.get("worse")),
+                "value": _r(s.max(), spec["digits"]),
+                "date": rec_date.strftime("%Y-%m-%d"),
+                "latest": _r(latest, spec["digits"]),
+                "rank": rank,
+                "days": int(s.size),
+                "steps": {
+                    "date": [x.strftime("%Y-%m-%d") for x in broken.index],
+                    "value": [_r(v, spec["digits"]) for v in broken.values],
+                },
+            }
+        )
     return out
 
 
@@ -130,7 +166,9 @@ def build_day_summary(daily, era3_df=None, records=None):
         # The time comes from the 15-minute SCADA readings, whose highest slot
         # is a little below the report's peak (taken at finer resolution), so
         # it is worded as approximate.
-        s = f"On {_fmt_date(date)}, India's grid met a peak demand of {_fmt_mw(peak)} MW" + (f", around {t}" if t else "")
+        s = f"On {_fmt_date(date)}, India's grid met a peak demand of {_fmt_mw(peak)} MW" + (
+            f", around {t}" if t else ""
+        )
         prev = earlier["max_demand_met_total_mw"].dropna()
         # Only earlier years' days of this month: without at least one, every
         # day of the first year would be a "month record".
@@ -179,7 +217,11 @@ def build_day_summary(daily, era3_df=None, records=None):
         else:
             peak_short = row["peak_shortage_total_mw"]
             s = f"{short:.1f} MU of demand went unserved"
-            s += f", with a peak shortfall of {_fmt_mw(peak_short)} MW." if not pd.isna(peak_short) and peak_short > 0 else "."
+            s += (
+                f", with a peak shortfall of {_fmt_mw(peak_short)} MW."
+                if not pd.isna(peak_short) and peak_short > 0
+                else "."
+            )
             out.append(s)
 
     return {"date": date.strftime("%Y-%m-%d"), "sentences": out, "curve": _day_curve(era3_df, date)}
@@ -198,12 +240,14 @@ def build_stress_calendar(daily):
     d = _with_outband(daily).set_index("date")
     peak = d["max_demand_met_total_mw"].where(d["max_demand_met_total_mw"] > 0)
     year_max = peak.groupby(peak.index.year).transform("max")
-    out = pd.DataFrame({
-        "date": d.index.strftime("%Y-%m-%d"),
-        "demandPct": (peak / year_max * 100).round(1).values,
-        "outband": d["outband_pct"].round(1).values,
-        "shortage": d["energy_shortage_total_mu"].round(2).values,
-    })
+    out = pd.DataFrame(
+        {
+            "date": d.index.strftime("%Y-%m-%d"),
+            "demandPct": (peak / year_max * 100).round(1).values,
+            "outband": d["outband_pct"].round(1).values,
+            "shortage": d["energy_shortage_total_mu"].round(2).values,
+        }
+    )
     # 2018-12-31 is the dataset's first row; the calendar starts at 2019.
     out = out[out["date"] >= "2019-01-01"]
     return {c: [None if (isinstance(v, float) and np.isnan(v)) else v for v in out[c].tolist()] for c in out.columns}

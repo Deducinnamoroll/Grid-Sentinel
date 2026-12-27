@@ -53,7 +53,11 @@ def europe_grid(col):
     """Days as rows, the 96 local quarter-hours as columns, sampled days only."""
     d = pd.read_csv(EUROPE)
     t = pd.to_datetime(d["utc"], utc=True).dt.tz_convert("Europe/Berlin")
-    w = grid(pd.DataFrame({"date": t.dt.tz_localize(None).dt.normalize(), "time": t.dt.strftime("%H:%M"), "f": d[col]}), "f", *VALID)
+    w = grid(
+        pd.DataFrame({"date": t.dt.tz_localize(None).dt.normalize(), "time": t.dt.strftime("%H:%M"), "f": d[col]}),
+        "f",
+        *VALID,
+    )
     return w  # unsampled days are empty rows, so no jump is taken across them
 
 
@@ -90,8 +94,10 @@ def main():
                 for m_name, f in (("jump", g[0]), (":45 to :00", g[1])):
                     m, up, dn, n = hours(f.loc[dd])
                     down[p, grid_name, m_name] = dn.sum()
-                    print(f"  {p:<7}{grid_name:<7}{m_name:<11} {n:>3} days  up {up.sum():>2}  down {dn.sum():>2}  mean size "
-                          f"{np.nanmean(np.abs(m)):5.1f} mHz   " + " ".join(f"{x:+.0f}" for x in m))
+                    print(
+                        f"  {p:<7}{grid_name:<7}{m_name:<11} {n:>3} days  up {up.sum():>2}  down {dn.sum():>2}  mean size "
+                        f"{np.nanmean(np.abs(m)):5.1f} mHz   " + " ".join(f"{x:+.0f}" for x in m)
+                    )
         a, b = (e[0].loc[parts[p]].dropna(how="all").values for p in ("before", "after"))
         rng = np.random.default_rng(1)
         pick = lambda x: x[rng.integers(0, len(x), len(x))]
@@ -102,10 +108,16 @@ def main():
         ed = [down["before", "Europe", k] for k in ("jump", ":45 to :00")]
         nd = [down["before", "India", k] for k in ("jump", ":45 to :00")]
         verdict = "HOLDS" if min(ed) >= 3 and max(nd) == 0 else "FAILS" if max(ed) == 0 else "UNCLEAR"
-        print(f"  Method check: Europe's jump size after minus before {size(b) - size(a):+.1f} [{ci[0]:+.1f}, {ci[1]:+.1f}] mHz -> "
-              f"{'PASS' if ci[1] < 0 else 'FAIL'}")
-        print(f"  Direction, before the reform: Europe down at {ed[0]} and {ed[1]} hours, India at {nd[0]} and {nd[1]} -> {verdict}")
-        print(f"  Persistence, after the reform: India minus Europe {size(c) - size(b):+.1f} [{ci2[0]:+.1f}, {ci2[1]:+.1f}] mHz")
+        print(
+            f"  Method check: Europe's jump size after minus before {size(b) - size(a):+.1f} [{ci[0]:+.1f}, {ci[1]:+.1f}] mHz -> "
+            f"{'PASS' if ci[1] < 0 else 'FAIL'}"
+        )
+        print(
+            f"  Direction, before the reform: Europe down at {ed[0]} and {ed[1]} hours, India at {nd[0]} and {nd[1]} -> {verdict}"
+        )
+        print(
+            f"  Persistence, after the reform: India minus Europe {size(c) - size(b):+.1f} [{ci2[0]:+.1f}, {ci2[1]:+.1f}] mHz"
+        )
 
 
 if __name__ == "__main__":

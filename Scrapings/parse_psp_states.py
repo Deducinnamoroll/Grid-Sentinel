@@ -47,9 +47,16 @@ import pandas as pd
 
 REGIONS = ["NR", "WR", "SR", "ER", "NER"]
 
-COLS = ["max_demand_met_mw", "shortage_max_demand_mw", "energy_met_mu",
-        "drawal_schedule_mu", "od_ud_mu", "max_od_mw", "energy_shortage_mu",
-        "max_ace_mw"]
+COLS = [
+    "max_demand_met_mw",
+    "shortage_max_demand_mw",
+    "energy_met_mu",
+    "drawal_schedule_mu",
+    "od_ud_mu",
+    "max_od_mw",
+    "energy_shortage_mu",
+    "max_ace_mw",
+]
 # The seven report columns, in report order. From the 2026-11-18 report the
 # sixth one is headed "ACE(Max) +ve/-ve (MW)": NLDC reports the maximum Area
 # Control Error there instead of the maximum over-drawal. It is stored as
@@ -73,7 +80,6 @@ STATE_NAME_ALIASES = {
     "ArunachalPradesh": "Arunachal Pradesh",
     "Essarsteel": "Essar steel",
     "Arunachal": "Arunachal Pradesh",  # truncated, single occurrence
-
     # J&K reorganized into two UTs (J&K and Ladakh) in Aug 2019. Tracked here
     # as one continuous entity across the boundary so the time series doesn't
     # fragment -- the underlying drawal/demand data is what's being modelled,
@@ -84,17 +90,14 @@ STATE_NAME_ALIASES = {
     "J&K(UT)&Ladakh(UT)": "J&K(UT) & Ladakh(UT)",
     "J&K(UT) &": "J&K(UT) & Ladakh(UT)",
     "J&K(UT) &\nLadakh(UT)": "J&K(UT) & Ladakh(UT)",
-
     # Puducherry was still abbreviated "Pondy" (its pre-2006-rename name,
     # Pondicherry) in some older reports.
     "Pondy": "Puducherry",
-
     # Wrapped-cell / casing truncation artifacts, each confirmed against a
     # single specific date's row before merging (see task notes).
     "Railways_NR": "Railways_NR ISTS",
     "Railways_ER": "Railways_ER ISTS",
     "RIL Jamnagar": "RIL JAMNAGAR",
-
     # From 2026-09-29 the bulk consumers sit in their own sheet, MOP_E1
     # (section J). Its name for the NR zinc smelter; before that date the same
     # plant was the single "Bulk Consumer_NR ISTS" row of section C (renamed in
@@ -127,28 +130,61 @@ UNRECOVERABLE_STATE_LABELS = {"0"}
 # entity not listed here (e.g. a genuinely new one appearing in future data).
 STATE_TO_REGION = {
     # NR
-    "Punjab": "NR", "Haryana": "NR", "Rajasthan": "NR", "Delhi": "NR",
-    "UP": "NR", "Uttarakhand": "NR", "HP": "NR",
-    "J&K(UT) & Ladakh(UT)": "NR", "Chandigarh": "NR",
-    "Railways_NR ISTS": "NR", "Bulk Consumer_NR ISTS": "NR", "Hindustan Zinc": "NR",
+    "Punjab": "NR",
+    "Haryana": "NR",
+    "Rajasthan": "NR",
+    "Delhi": "NR",
+    "UP": "NR",
+    "Uttarakhand": "NR",
+    "HP": "NR",
+    "J&K(UT) & Ladakh(UT)": "NR",
+    "Chandigarh": "NR",
+    "Railways_NR ISTS": "NR",
+    "Bulk Consumer_NR ISTS": "NR",
+    "Hindustan Zinc": "NR",
     # WR
-    "Chhattisgarh": "WR", "Gujarat": "WR", "MP": "WR", "Maharashtra": "WR",
-    "Goa": "WR", "DD": "WR", "DNH": "WR", "DNHDDPDCL": "WR",
-    "Essar steel": "WR", "AMNSIL": "WR", "BALCO": "WR", "RIL JAMNAGAR": "WR",
+    "Chhattisgarh": "WR",
+    "Gujarat": "WR",
+    "MP": "WR",
+    "Maharashtra": "WR",
+    "Goa": "WR",
+    "DD": "WR",
+    "DNH": "WR",
+    "DNHDDPDCL": "WR",
+    "Essar steel": "WR",
+    "AMNSIL": "WR",
+    "BALCO": "WR",
+    "RIL JAMNAGAR": "WR",
     "Welspun": "WR",  # first seen in MOP_E1, 2026-09-29
     # SR
-    "Andhra Pradesh": "SR", "Telangana": "SR", "Karnataka": "SR",
-    "Kerala": "SR", "Tamil Nadu": "SR", "Puducherry": "SR",
+    "Andhra Pradesh": "SR",
+    "Telangana": "SR",
+    "Karnataka": "SR",
+    "Kerala": "SR",
+    "Tamil Nadu": "SR",
+    "Puducherry": "SR",
     # ER
-    "Bihar": "ER", "DVC": "ER", "Jharkhand": "ER", "Odisha": "ER",
-    "West Bengal": "ER", "Sikkim": "ER", "Railways_ER ISTS": "ER",
+    "Bihar": "ER",
+    "DVC": "ER",
+    "Jharkhand": "ER",
+    "Odisha": "ER",
+    "West Bengal": "ER",
+    "Sikkim": "ER",
+    "Railways_ER ISTS": "ER",
     # NER
-    "Arunachal Pradesh": "NER", "Assam": "NER", "Manipur": "NER",
-    "Meghalaya": "NER", "Mizoram": "NER", "Nagaland": "NER", "Tripura": "NER",
+    "Arunachal Pradesh": "NER",
+    "Assam": "NER",
+    "Manipur": "NER",
+    "Meghalaya": "NER",
+    "Mizoram": "NER",
+    "Nagaland": "NER",
+    "Tripura": "NER",
     # Bulk-consumer ISTS rows that NLDC began publishing for the other four
     # regions (first seen 2026-09-30); the suffix names the region directly.
-    "Bulk Consumer_WR ISTS": "WR", "Bulk Consumer_SR ISTS": "SR",
-    "Bulk Consumer_ER ISTS": "ER", "Bulk Consumer_NER ISTS": "NER",
+    "Bulk Consumer_WR ISTS": "WR",
+    "Bulk Consumer_SR ISTS": "SR",
+    "Bulk Consumer_ER ISTS": "ER",
+    "Bulk Consumer_NER ISTS": "NER",
 }
 
 
@@ -173,8 +209,7 @@ def _to_float(v):
 def _parse_date_str(raw):
     """Try several date formats; return datetime.date or None."""
     raw = str(raw).strip()
-    for fmt in ["%d-%b-%y", "%d-%b-%Y", "%d %b %y", "%d %b %Y",
-                "%d/%m/%Y", "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"]:
+    for fmt in ["%d-%b-%y", "%d-%b-%Y", "%d %b %y", "%d %b %Y", "%d/%m/%Y", "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"]:
         try:
             return datetime.strptime(raw, fmt).date()
         except ValueError:
@@ -191,8 +226,9 @@ def _resolve_regions(df: pd.DataFrame) -> pd.DataFrame:
     genuinely new entity appearing in future NLDC reports that this map
     hasn't been updated for yet.
     """
-    voted = (df.groupby("state")["region"]
-               .agg(lambda s: s.dropna().mode().iat[0] if not s.dropna().mode().empty else None))
+    voted = df.groupby("state")["region"].agg(
+        lambda s: s.dropna().mode().iat[0] if not s.dropna().mode().empty else None
+    )
 
     def resolve(state):
         if state in STATE_TO_REGION:
@@ -202,8 +238,10 @@ def _resolve_regions(df: pd.DataFrame) -> pd.DataFrame:
     resolved = {s: resolve(s) for s in df["state"].unique()}
     unresolved = [s for s, r in resolved.items() if r is None]
     if unresolved:
-        print(f"WARNING: {len(unresolved)} state(s) not in STATE_TO_REGION and never had a region "
-              f"label anywhere in the archive -- add them to STATE_TO_REGION in parse_psp_states.py: {unresolved}")
+        print(
+            f"WARNING: {len(unresolved)} state(s) not in STATE_TO_REGION and never had a region "
+            f"label anywhere in the archive -- add them to STATE_TO_REGION in parse_psp_states.py: {unresolved}"
+        )
     df["region"] = df["state"].map(resolved)
     return df
 
@@ -211,6 +249,7 @@ def _resolve_regions(df: pd.DataFrame) -> pd.DataFrame:
 # ═══════════════════════════════════════════════════════════════════════════════
 # ── PDF PARSER ───────────────────────────────────────────────────────────────
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def _pdf_extract_date(pdf):
     """Same convention as parse_psp_pdf_xls_file2.py: subject-line date first,
@@ -243,14 +282,13 @@ def _pdf_states(tables):
         if not t:
             continue
         header_idx = next(
-            (i for i, r in enumerate(t)
-             if len(r) > 1 and str(r[1] or "").strip().lower() == "states"),
+            (i for i, r in enumerate(t) if len(r) > 1 and str(r[1] or "").strip().lower() == "states"),
             None,
         )
         if header_idx is None:
             continue
         rows = []
-        for row in t[header_idx + 1:]:
+        for row in t[header_idx + 1 :]:
             if len(row) < 9:
                 continue
             state = str(row[1] or "").strip()
@@ -268,6 +306,7 @@ def _pdf_states(tables):
 def parse_pdf(filepath):
     """Parse a single PSP PDF -> list of per-state dicts (each with 'date')."""
     import pdfplumber
+
     with pdfplumber.open(filepath) as pdf:
         date_ = _pdf_extract_date(pdf)
         if date_ is None:
@@ -289,6 +328,7 @@ def parse_pdf(filepath):
 # ═══════════════════════════════════════════════════════════════════════════════
 # ── XLS PARSER ───────────────────────────────────────────────────────────────
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def _xls_find_date(df):
     """'Date of Reporting' is the publication date; data covers the day before."""
@@ -331,8 +371,9 @@ def _xls_states(df, title="power supply position in states"):
 
     # Which quantity the sixth value column (sheet column 7) holds: "Max OD"
     # until 2026-11-17, "ACE(Max)" from 2026-11-18. Read from its two header rows.
-    head = " ".join(str(df.iloc[r, 7]) for r in (col_row - 1, col_row)
-                    if df.shape[1] > 7 and not pd.isna(df.iloc[r, 7])).lower()
+    head = " ".join(
+        str(df.iloc[r, 7]) for r in (col_row - 1, col_row) if df.shape[1] > 7 and not pd.isna(df.iloc[r, 7])
+    ).lower()
     is_ace = "ace" in head
 
     rows = []
@@ -381,8 +422,10 @@ def parse_xls(filepath):
         # their regional sums (energy adds up exactly). Keep the individual
         # entities, as before that date, and drop the sums so no total counts
         # them twice.
-        bulk = _xls_states(pd.read_excel(filepath, sheet_name="MOP_E1", engine="xlrd", header=None),
-                           title="power supply position of ists bulk consumer entities")
+        bulk = _xls_states(
+            pd.read_excel(filepath, sheet_name="MOP_E1", engine="xlrd", header=None),
+            title="power supply position of ists bulk consumer entities",
+        )
         if bulk:
             states = [s for s in states if not s["state"].startswith("Bulk Consumer_")] + bulk
     else:
@@ -400,6 +443,7 @@ def parse_xls(filepath):
 # ═══════════════════════════════════════════════════════════════════════════════
 # ── DISPATCHER ────────────────────────────────────────────────────────────────
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def parse_file(filepath):
     ext = Path(filepath).suffix.lower()
@@ -457,8 +501,10 @@ def build_dataset(input_path, output_csv):
 
     unrecoverable_mask = df["state"].isin(UNRECOVERABLE_STATE_LABELS)
     if unrecoverable_mask.any():
-        print(f"Dropped {int(unrecoverable_mask.sum())} row(s) with an unrecoverable state label: "
-              f"{sorted(df.loc[unrecoverable_mask, 'date'].astype(str).tolist())}")
+        print(
+            f"Dropped {int(unrecoverable_mask.sum())} row(s) with an unrecoverable state label: "
+            f"{sorted(df.loc[unrecoverable_mask, 'date'].astype(str).tolist())}"
+        )
         df = df.loc[~unrecoverable_mask].reset_index(drop=True)
 
     df["state"] = df["state"].replace(STATE_NAME_ALIASES)
@@ -471,9 +517,7 @@ def build_dataset(input_path, output_csv):
     if df.duplicated(dup_key).any():
         n_dup = int(df.duplicated(dup_key).sum())
         df["_nonnull"] = df.notna().sum(axis=1)
-        df = (df.sort_values(dup_key + ["_nonnull"])
-                .drop_duplicates(dup_key, keep="last")
-                .drop(columns="_nonnull"))
+        df = df.sort_values(dup_key + ["_nonnull"]).drop_duplicates(dup_key, keep="last").drop(columns="_nonnull")
         print(f"Deduplicated {n_dup} duplicate (date, state) row(s).")
 
     col_order = ["date", "region", "state"] + COLS

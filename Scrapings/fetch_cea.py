@@ -211,8 +211,9 @@ def update(kind: str, start: pd.Timestamp, end: pd.Timestamp, pause: float = 0.5
     old = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["date"])
     have = set(old["date"].astype(str))
     new, failed = [], []
-    days = [d for d in pd.date_range(max(start, pd.Timestamp(FIRST_DAY[kind])), end)
-            if d.strftime("%Y-%m-%d") not in have]
+    days = [
+        d for d in pd.date_range(max(start, pd.Timestamp(FIRST_DAY[kind])), end) if d.strftime("%Y-%m-%d") not in have
+    ]
     for n, day in enumerate(days, 1):
         try:
             new.extend(fetch_day(kind, day))
@@ -258,13 +259,20 @@ def parse_monthly_coal(text: str, month: pd.Period) -> dict:
         raise ValueError(f"unexpected layout: {len(v)} numbers on the all-India line")
     if abs(sum(sources) - receipt) > 2:
         raise ValueError(f"receipt sources {sum(sources):.1f} do not add up to the total {receipt:.1f}")
-    return {"month": str(month), "capacity_mw": v[0], "receipt_kt": receipt, "import_kt": sources[4],
-            "consumption_kt": consumption, "closing_stock_kt": closing,
-            "days_of_stock": round(closing / (consumption / month.days_in_month), 2)}
+    return {
+        "month": str(month),
+        "capacity_mw": v[0],
+        "receipt_kt": receipt,
+        "import_kt": sources[4],
+        "consumption_kt": consumption,
+        "closing_stock_kt": closing,
+        "days_of_stock": round(closing / (consumption / month.days_in_month), 2),
+    }
 
 
 def update_monthly_coal() -> int:
     import pdfplumber
+
     old = pd.read_csv(MONTHLY_CSV) if MONTHLY_CSV.exists() else pd.DataFrame(columns=["month"])
     have = set(old["month"].astype(str))
     last = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).to_period("M") - 1
@@ -300,8 +308,9 @@ def main():
     today = pd.Timestamp.now(tz="Asia/Kolkata").normalize().tz_localize(None)
     start = pd.Timestamp(args.start) if args.start else today - pd.Timedelta(days=10)
     kinds = [args.only] if args.only else list(PARSERS) + ["coal_monthly"]
-    failures = sum(update_monthly_coal() if k == "coal_monthly" else update(k, start, today - pd.Timedelta(days=1))
-                   for k in kinds)
+    failures = sum(
+        update_monthly_coal() if k == "coal_monthly" else update(k, start, today - pd.Timedelta(days=1)) for k in kinds
+    )
     # Unreadable files are reported, not fatal: CEA data must never block the
     # NLDC update in the same workflow.
     if failures:

@@ -113,8 +113,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from features import (build_feature_table, make_ahead_target, HolidayCorrection, NATIONAL_WINDOWS,  # noqa: E402
-                      TARGET, weekday_lags)
+from features import (
+    build_feature_table,
+    make_ahead_target,
+    HolidayCorrection,
+    NATIONAL_WINDOWS,  # noqa: E402
+    TARGET,
+    weekday_lags,
+)
 from weather import AREA_VARS, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
 from model_versions import MODEL_VERSIONS, stamp  # noqa: E402
 
@@ -127,14 +133,24 @@ FORECAST_LOG = REPO_ROOT / "Dataset" / "predictions" / "study1_forecast.csv"
 # CI publishes the forecast (see the module docstring).
 HORIZON_DAYS = 2
 
-FORECAST_COLS = ["prediction_made_date", "target_date", "predicted_mw", "model_mw", "actual_mw", "residual_mw",
-                 "lower_mw", "upper_mw", "model_version", "logged_on"]
+FORECAST_COLS = [
+    "prediction_made_date",
+    "target_date",
+    "predicted_mw",
+    "model_mw",
+    "actual_mw",
+    "residual_mw",
+    "lower_mw",
+    "upper_mw",
+    "model_version",
+    "logged_on",
+]
 
 USE_WEATHER = True
 WEATHER_ACTUAL_CSV = REPO_ROOT / "Dataset" / "weather_daily.csv"
 WEATHER_FORECAST_CSV = REPO_ROOT / "Dataset" / "weather_forecast_d1.csv"
 
-WEEKDAY_K = 26        # weekday bias: same-weekday forecasts averaged
+WEEKDAY_K = 26  # weekday bias: same-weekday forecasts averaged
 WEEKDAY_SHRINK = 0.5  # ...and the share of their mean error removed
 WEEKDAY_MIN = 4
 
@@ -144,7 +160,7 @@ RANGE_LEVEL = 0.80
 RANGE_WINDOW = 180
 RANGE_MIN_ERRORS = 60
 RANGE_DEFAULT = 0.040  # ML/Study1/backtest.py, validation year 2023
-SEASON_DAYS = 45        # seasonal range: errors within this many days of the same day of the year
+SEASON_DAYS = 45  # seasonal range: errors within this many days of the same day of the year
 SEASON_MIN_ERRORS = 60  # ...and at least this many of them, else the rolling range
 # Regional and state forecasts: no range until an area has 30 scored errors of
 # its own (their errors differ too much from area to area for one default).
@@ -160,8 +176,7 @@ def _raw_weather():
     if _WEATHER is None:
         try:
             actual = pd.read_csv(WEATHER_ACTUAL_CSV, parse_dates=["date"])
-            fc = (pd.read_csv(WEATHER_FORECAST_CSV, parse_dates=["target_date"])
-                  .rename(columns={"target_date": "date"}))
+            fc = pd.read_csv(WEATHER_FORECAST_CSV, parse_dates=["target_date"]).rename(columns={"target_date": "date"})
             _WEATHER = (actual, fc)
         except FileNotFoundError as exc:
             print(f"No weather data ({exc.filename}); forecasting without weather.")
@@ -185,8 +200,9 @@ def weather_for(states=None):
     return a, f, AREA_VARS
 
 
-def fill_ranges(log: pd.DataFrame, group=None, default=RANGE_DEFAULT,
-                min_errors=RANGE_MIN_ERRORS, seasonal=False) -> pd.DataFrame:
+def fill_ranges(
+    log: pd.DataFrame, group=None, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS, seasonal=False
+) -> pd.DataFrame:
     """Fill lower_mw/upper_mw on rows that have none (rows from before ranges
     were added on 2026-12-23), each from the errors known on its made day.
     `group` (for example "region") keeps each area's errors to itself."""
@@ -203,8 +219,9 @@ def fill_ranges(log: pd.DataFrame, group=None, default=RANGE_DEFAULT,
     return log
 
 
-def range_halfwidth(log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS,
-                    target_date=None) -> float:
+def range_halfwidth(
+    log: pd.DataFrame, made_date, default=RANGE_DEFAULT, min_errors=RANGE_MIN_ERRORS, target_date=None
+) -> float:
     """80th percentile of the last RANGE_WINDOW resolved absolute percentage
     errors whose actual was known by `made_date`; `default` (NaN for no
     range) when fewer than `min_errors` are known. With `target_date`, the
@@ -241,7 +258,12 @@ def weekday_correction(log: pd.DataFrame, made_date, target_date, version=None) 
     t = pd.to_datetime(log["target_date"])
     model = log["model_mw"] if "model_mw" in log else pd.Series(np.nan, index=log.index)
     model = model.fillna(log["predicted_mw"])
-    ok = (log["actual_mw"] > 0) & model.notna() & (t <= made_date) & (t.dt.dayofweek == pd.Timestamp(target_date).dayofweek)
+    ok = (
+        (log["actual_mw"] > 0)
+        & model.notna()
+        & (t <= made_date)
+        & (t.dt.dayofweek == pd.Timestamp(target_date).dayofweek)
+    )
     done = log[ok].assign(_t=t[ok], _m=model[ok]).sort_values("_t").tail(WEEKDAY_K)
     if len(done) < WEEKDAY_MIN:
         return 1.0
@@ -279,7 +301,9 @@ def _ridge_delta(train_rows, predict_row, feature_cols, df, col):
 
     def inputs(rows):
         last_week = (rows["target_date"] - pd.Timedelta(days=7)).map(by).values
-        return weekday_lags(rows[feature_cols], rows["date"].dt.dayofweek.values, rows[f"{col}_today"].values, last_week)
+        return weekday_lags(
+            rows[feature_cols], rows["date"].dt.dayofweek.values, rows[f"{col}_today"].values, last_week
+        )
 
     def complete(rows):
         last_week = (rows["target_date"] - pd.Timedelta(days=7)).map(by)
@@ -307,8 +331,7 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
     feat_df["target_date"] = feat_df["date"] + pd.Timedelta(days=HORIZON_DAYS)
 
     prefixes = (f"{TARGET}_lag", f"{TARGET}_roll")
-    feature_cols = [c for c in feat_df.columns if
-                     c.startswith(prefixes) or c in CALENDAR_COLS]
+    feature_cols = [c for c in feat_df.columns if c.startswith(prefixes) or c in CALENDAR_COLS]
 
     predict_row = feat_df.iloc[[-1]]  # latest row: TARGET is NaN here (its target day is in the future)
     if USE_WEATHER and weather is not None:
@@ -344,7 +367,8 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
 
     model = lgb.LGBMRegressor(n_estimators=500, learning_rate=0.05, random_state=42, verbosity=-1)
     model.fit(
-        X_train, y_train,
+        X_train,
+        y_train,
         eval_set=[(X_val, y_val)],
         callbacks=[lgb.early_stopping(30, verbose=False)],
     )
@@ -361,12 +385,15 @@ def train_and_predict(df: pd.DataFrame, target_col: str = TARGET, weather="auto"
     target = today + pd.Timedelta(days=HORIZON_DAYS)
 
     # Holiday correction (added 2026-11-09): see HolidayCorrection in features.py.
-    corr = HolidayCorrection(df.set_index("date")[TARGET],
-                             windows=NATIONAL_WINDOWS if target_col == NATIONAL_TARGET else None)
+    corr = HolidayCorrection(
+        df.set_index("date")[TARGET], windows=NATIONAL_WINDOWS if target_col == NATIONAL_TARGET else None
+    )
     factor = corr.factor(today, target)
     if factor != 1.0:
-        print(f"Holiday correction x{factor:.3f} (made day: {corr.key(today) or 'none'}, "
-              f"target: {corr.key(target) or 'none'}); model alone said {forecast:,.1f} MW")
+        print(
+            f"Holiday correction x{factor:.3f} (made day: {corr.key(today) or 'none'}, "
+            f"target: {corr.key(target) or 'none'}); model alone said {forecast:,.1f} MW"
+        )
     forecast *= factor
     return forecast, today, target
 
@@ -387,16 +414,18 @@ def _select_made_dates(args, df: pd.DataFrame, log: pd.DataFrame) -> list:
         start = pd.Timestamp(args.from_date)
         end = pd.Timestamp(args.to_date) if args.to_date else latest
         logged_targets = set(log["target_date"]) if not log.empty else set()
-        return [d for d in days
-                if start <= d <= end and d + pd.Timedelta(days=HORIZON_DAYS) not in logged_targets]
+        return [d for d in days if start <= d <= end and d + pd.Timedelta(days=HORIZON_DAYS) not in logged_targets]
     return [latest]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("Usage:")[0].strip())
     parser.add_argument("--date", help="Forecast as if run on this day (YYYY-MM-DD) instead of the latest.")
-    parser.add_argument("--from", dest="from_date",
-                        help="Backfill every day from here (YYYY-MM-DD) whose forecast is missing from the log.")
+    parser.add_argument(
+        "--from",
+        dest="from_date",
+        help="Backfill every day from here (YYYY-MM-DD) whose forecast is missing from the log.",
+    )
     parser.add_argument("--to", dest="to_date", help="With --from: last day to backfill (default: latest).")
     args = parser.parse_args()
 
@@ -427,17 +456,21 @@ def main():
         if already_predicted:
             print(f"Forecast for {target.date()} already exists in the log -- not duplicating.")
         else:
-            new_row = pd.DataFrame([{
-                "prediction_made_date": today,
-                "target_date": target,
-                "predicted_mw": forecast,
-                "model_mw": model_fc,
-                "actual_mw": np.nan,
-                "residual_mw": np.nan,
-                "lower_mw": forecast * (1 - k),
-                "upper_mw": forecast * (1 + k),
-                **stamp("national"),
-            }])
+            new_row = pd.DataFrame(
+                [
+                    {
+                        "prediction_made_date": today,
+                        "target_date": target,
+                        "predicted_mw": forecast,
+                        "model_mw": model_fc,
+                        "actual_mw": np.nan,
+                        "residual_mw": np.nan,
+                        "lower_mw": forecast * (1 - k),
+                        "upper_mw": forecast * (1 + k),
+                        **stamp("national"),
+                    }
+                ]
+            )
             log = pd.concat([log, new_row], ignore_index=True)
 
     # A backfilled forecast's target day is usually already in the data, so fill its actual now.

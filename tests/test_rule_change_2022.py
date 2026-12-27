@@ -1,4 +1,5 @@
 """ML/Study2/rule_change_2022.py on made-up days with a known step."""
+
 import sys
 from pathlib import Path
 
@@ -21,7 +22,9 @@ def test_step_and_rank_find_the_break():
 
 def test_pairs_and_recovery_find_two_steps():
     ix = pd.date_range("2022-12-05", "2023-06-30")
-    y = pd.Series(0.0 + 7 * (ix >= r.BACK[0]) + 6 * (ix >= r.BACK[1]) + np.random.default_rng(0).normal(0, 1, len(ix)), index=ix)
+    y = pd.Series(
+        0.0 + 7 * (ix >= r.BACK[0]) + 6 * (ix >= r.BACK[1]) + np.random.default_rng(0).normal(0, 1, len(ix)), index=ix
+    )
     assert r.pairs(y)[0] == r.BACK
     f = r.recovery(y)
     assert np.allclose(f["steps"].params.iloc[1:], [7, 6], atol=0.6)

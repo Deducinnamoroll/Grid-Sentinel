@@ -54,9 +54,24 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from features import (NATIONAL_WINDOWS, REGION_SUBDIVS, STATE_SUBDIVS, HolidayCorrection, TARGET,  # noqa: E402
-                      build_feature_table, make_ahead_target)
-from weather import AREA_VARS, MODEL_FEATURES as WEATHER_FEATURES, MODEL_VARS, area_weather, feature_names, national_weather, weather_features  # noqa: E402
+from features import (
+    NATIONAL_WINDOWS,
+    REGION_SUBDIVS,
+    STATE_SUBDIVS,
+    HolidayCorrection,
+    TARGET,  # noqa: E402
+    build_feature_table,
+    make_ahead_target,
+)
+from weather import (
+    AREA_VARS,
+    MODEL_FEATURES as WEATHER_FEATURES,
+    MODEL_VARS,
+    area_weather,
+    feature_names,
+    national_weather,
+    weather_features,
+)  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 HORIZON = 2
@@ -65,7 +80,9 @@ LEVEL = 0.80
 
 
 def load():
-    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    daily = (
+        pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    )
     feat = make_ahead_target(build_feature_table(daily), horizon=HORIZON)
     feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
     base_cols = [c for c in feat.columns if c.startswith((f"{TARGET}_lag", f"{TARGET}_roll")) or c in CALENDAR]
@@ -74,7 +91,9 @@ def load():
     fc_path = REPO / "Dataset/weather_forecast_d1.csv"
     fc_wx = None
     if fc_path.exists():
-        fc_wx = national_weather(pd.read_csv(fc_path, parse_dates=["target_date"]).rename(columns={"target_date": "date"}))
+        fc_wx = national_weather(
+            pd.read_csv(fc_path, parse_dates=["target_date"]).rename(columns={"target_date": "date"})
+        )
     corr = HolidayCorrection(daily.set_index("date")[TARGET], windows=NATIONAL_WINDOWS)
     factors = np.array([corr.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
     return daily, feat, base_cols, actual_wx, fc_wx, factors
@@ -83,7 +102,9 @@ def load():
 def main():
     daily, feat, base_cols, actual_wx, fc_wx, factors = load()
     with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
-    with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS) if fc_wx is not None else None
+    with_fc = (
+        weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS) if fc_wx is not None else None
+    )
 
     tr = (feat["date"] <= "2022-12-31").values
     va = ((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values
@@ -112,8 +133,11 @@ def main():
     Xf = with_fc[base_cols + WEATHER_FEATURES] if with_fc is not None else None
     m_base, m_wx = fit(Xb), fit(Xa)
 
-    preds = {"naive (made day's peak)": today[usable] * factors[usable], "base": to_mw(m_base, Xb, usable),
-             "oracle weather": to_mw(m_wx, Xa, usable)}
+    preds = {
+        "naive (made day's peak)": today[usable] * factors[usable],
+        "base": to_mw(m_base, Xb, usable),
+        "oracle weather": to_mw(m_wx, Xa, usable),
+    }
     if Xf is not None:
         preds["forecast weather"] = to_mw(m_wx, Xf, usable)
 
@@ -123,8 +147,10 @@ def main():
     print(f"{'arm':<26}{'MAPE':>7}{'Apr-Jun':>9}{'Dec-Feb':>9}{'P90 err':>9}")
     for k, p in preds.items():
         e = np.abs(a - p) / a * 100
-        print(f"{k:<26}{e.mean():>6.2f}%{e[np.isin(months, [4, 5, 6])].mean():>8.2f}%"
-              f"{e[np.isin(months, [12, 1, 2])].mean():>8.2f}%{np.percentile(e, 90):>8.2f}%")
+        print(
+            f"{k:<26}{e.mean():>6.2f}%{e[np.isin(months, [4, 5, 6])].mean():>8.2f}%"
+            f"{e[np.isin(months, [12, 1, 2])].mean():>8.2f}%{np.percentile(e, 90):>8.2f}%"
+        )
 
     # 2. Ranges, for the base model and (when a fair weather arm exists) the weather model.
     print(f"\n2. RANGES  {LEVEL:.0%} target, same test days")
@@ -142,19 +168,23 @@ def main():
         p = to_mw(m, Xtest, usable)
         lo, hi = p * (1 - k), p * (1 + k)
         cov = np.mean((a >= lo) & (a <= hi))
-        print(f"{name + ', conformal (+/-' + f'{k*100:.1f}%)':<34}{cov:>8.1%}{np.mean(hi - lo):>10,.0f}{np.mean((hi - lo) / a) * 100:>8.1f}%")
+        print(
+            f"{name + ', conformal (+/-' + f'{k * 100:.1f}%)':<34}{cov:>8.1%}{np.mean(hi - lo):>10,.0f}{np.mean((hi - lo) / a) * 100:>8.1f}%"
+        )
 
     gi_path = REPO / "Dataset/gridindia_forecast_error_daily.csv"
     if gi_path.exists():
         gi = pd.read_csv(gi_path, parse_dates=["date"])
         gi = gi[gi["measure"] == "peak"].set_index("date")["da_demand_err_pct"]
-        ours = pd.Series(np.abs(actual[te] - to_mw(m_base, Xb, te)) / actual[te] * 100,
-                         index=feat.loc[te, "target_date"].values)
+        ours = pd.Series(
+            np.abs(actual[te] - to_mw(m_base, Xb, te)) / actual[te] * 100, index=feat.loc[te, "target_date"].values
+        )
         arms3 = {"ours": ours}
         if Xf is not None:
             ok = te & with_fc[WEATHER_FEATURES].notna().all(axis=1).values
-            arms3["ours_wx"] = pd.Series(np.abs(actual[ok] - to_mw(m_wx, Xf, ok)) / actual[ok] * 100,
-                                         index=feat.loc[ok, "target_date"].values)
+            arms3["ours_wx"] = pd.Series(
+                np.abs(actual[ok] - to_mw(m_wx, Xf, ok)) / actual[ok] * 100, index=feat.loc[ok, "target_date"].values
+            )
         j = pd.concat([v.rename(k) for k, v in arms3.items()] + [gi.rename("nldc")], axis=1, join="inner").dropna()
         print(f"\n3. AGAINST GRID-INDIA  {len(j)} days, {j.index.min().date()} to {j.index.max().date()}")
         print(f"{'forecast':<34}{'mean':>7}{'median':>8}")
@@ -214,8 +244,10 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
         out["naive_ape"] = np.abs(actual[te] - today[te]) / actual[te] * 100
         corr_w = HolidayCorrection(series.set_index("date")[col], windows=NATIONAL_WINDOWS)
         fac_w = np.array([corr_w.factor(d, t) for d, t in zip(feat["date"], feat["target_date"])])
-    for name, Xtr, Xte in [("base", feat[base_cols], feat[base_cols]),
-                           ("wx", wa[base_cols + wcols], wf[base_cols + wcols])]:
+    for name, Xtr, Xte in [
+        ("base", feat[base_cols], feat[base_cols]),
+        ("wx", wa[base_cols + wcols], wf[base_cols + wcols]),
+    ]:
         m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
         m.fit(Xtr[tr], y[tr], eval_set=[(Xtr[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
         pv = (m.predict(Xtr[va]) + today[va]) * fac[va]
@@ -230,13 +262,22 @@ def area_eval(series: pd.DataFrame, col: str, actual_wx, fc_wx, errors=False):
             raw = m.predict(Xte[te]) + today[te]
             out["wx_win_ape"] = np.abs(actual[te] - raw * fac_w[te]) / actual[te] * 100
             nv, ok = today[va] * fac[va], np.isfinite(actual[va])
-            w = min(np.round(np.arange(0, 1.01, 0.1), 1),
-                    key=lambda w_: np.mean(np.abs(actual[va][ok] - (w_ * pv[ok] + (1 - w_) * nv[ok])) / actual[va][ok]))
+            w = min(
+                np.round(np.arange(0, 1.01, 0.1), 1),
+                key=lambda w_: np.mean(np.abs(actual[va][ok] - (w_ * pv[ok] + (1 - w_) * nv[ok])) / actual[va][ok]),
+            )
             out["blend_w"] = float(w)
             pb = w * p + (1 - w) * today[te] * fac[te]
             out["blend_ape"] = np.abs(actual[te] - pb) / actual[te] * 100
-            pw = weekday_bias(feat.loc[te, "date"].values, feat.loc[te, "target_date"].values, p, actual[te],
-                              k=26, shrink=0.5, min_n=4)
+            pw = weekday_bias(
+                feat.loc[te, "date"].values,
+                feat.loc[te, "target_date"].values,
+                p,
+                actual[te],
+                k=26,
+                shrink=0.5,
+                min_n=4,
+            )
             out["wx_wd_ape"] = np.abs(actual[te] - pw) / actual[te] * 100
     return out
 
@@ -245,9 +286,14 @@ def areas():
     sys.path.insert(0, str(REPO / "Pipeline"))
     from predict_states import load_state_series  # noqa: E402
     from build_dashboard_data import STATE_RENAME  # noqa: E402
+
     actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
-    fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(columns={"target_date": "date"})
-    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(
+        columns={"target_date": "date"}
+    )
+    daily = (
+        pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    )
     rows = []
     for reg in ["NR", "WR", "SR", "ER", "NER"]:
         st = actual_raw.loc[actual_raw["region"] == reg, "state"].unique()
@@ -267,8 +313,10 @@ def areas():
     pd.set_option("display.width", 160)
     print(t.round(2).to_string(index=False))
     for kind, g in t.groupby("kind"):
-        print(f"{kind}: weather better in {(g.wx < g.base).sum()} of {len(g)}; median MAPE {g.base.median():.2f}% -> {g.wx.median():.2f}%;"
-              f" coverage with weather median {g.wx_cov.median():.1%}")
+        print(
+            f"{kind}: weather better in {(g.wx < g.base).sum()} of {len(g)}; median MAPE {g.base.median():.2f}% -> {g.wx.median():.2f}%;"
+            f" coverage with weather median {g.wx_cov.median():.1%}"
+        )
 
 
 def festival_eval(series: pd.DataFrame, col: str, subdivs):
@@ -282,7 +330,12 @@ def festival_eval(series: pd.DataFrame, col: str, subdivs):
     today, actual = feat[f"{col}_today"].values, feat[col].values
     y = actual - today
     m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.03, random_state=42, verbosity=-1)
-    m.fit(feat.loc[tr, cols], y[tr], eval_set=[(feat.loc[va, cols], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+    m.fit(
+        feat.loc[tr, cols],
+        y[tr],
+        eval_set=[(feat.loc[va, cols], y[va])],
+        callbacks=[lgb.early_stopping(50, verbose=False)],
+    )
     raw = m.predict(feat.loc[te, cols]) + today[te]
     s = series.set_index("date")[col]
     pairs = list(zip(feat.loc[te, "date"], feat.loc[te, "target_date"]))
@@ -291,17 +344,30 @@ def festival_eval(series: pd.DataFrame, col: str, subdivs):
     a = actual[te]
     e0, e1 = np.abs(a - raw * f0) / a * 100, np.abs(a - raw * f1) / a * 100
     diff = ~np.isclose(f0, f1)
-    return {"n": int(te.sum()), "central": e0.mean(), "with_state": e1.mean(), "days_changed": int(diff.sum()),
-            "central_on_changed": e0[diff].mean() if diff.any() else np.nan,
-            "state_on_changed": e1[diff].mean() if diff.any() else np.nan}
+    return {
+        "n": int(te.sum()),
+        "central": e0.mean(),
+        "with_state": e1.mean(),
+        "days_changed": int(diff.sum()),
+        "central_on_changed": e0[diff].mean() if diff.any() else np.nan,
+        "state_on_changed": e1[diff].mean() if diff.any() else np.nan,
+    }
 
 
 def festivals():
     sys.path.insert(0, str(REPO / "Pipeline"))
     from predict_states import load_state_series  # noqa: E402
-    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
-    rows = [{"area": "India", "kind": "national",
-             **festival_eval(daily[["date", TARGET]], TARGET, sorted(set(STATE_SUBDIVS.values())))}]
+
+    daily = (
+        pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    )
+    rows = [
+        {
+            "area": "India",
+            "kind": "national",
+            **festival_eval(daily[["date", TARGET]], TARGET, sorted(set(STATE_SUBDIVS.values()))),
+        }
+    ]
     for reg, sub in REGION_SUBDIVS.items():
         col = f"max_demand_met_{reg}_mw"
         rows.append({"area": reg.upper(), "kind": "region", **festival_eval(daily[["date", col]], col, sub)})
@@ -315,8 +381,10 @@ def festivals():
     print(t.round(2).to_string(index=False))
     for kind, g in t.groupby("kind"):
         ch = g[g.days_changed > 0]
-        print(f"{kind}: {len(ch)} of {len(g)} with changed days; better overall in {(ch.with_state < ch.central).sum()},"
-              f" worse in {(ch.with_state > ch.central).sum()}; on changed days, mean {ch.central_on_changed.mean():.2f}% -> {ch.state_on_changed.mean():.2f}%")
+        print(
+            f"{kind}: {len(ch)} of {len(g)} with changed days; better overall in {(ch.with_state < ch.central).sum()},"
+            f" worse in {(ch.with_state > ch.central).sum()}; on changed days, mean {ch.central_on_changed.mean():.2f}% -> {ch.state_on_changed.mean():.2f}%"
+        )
 
 
 if __name__ == "__main__":

@@ -76,8 +76,10 @@ def load_known() -> dict:
 
 
 def save_known(known: dict):
-    KNOWN.write_text(json.dumps({k: sorted(set(v)) for k, v in sorted(known.items())}, indent=1, ensure_ascii=False) + "\n",
-                     encoding="utf-8")
+    KNOWN.write_text(
+        json.dumps({k: sorted(set(v)) for k, v in sorted(known.items())}, indent=1, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
 
 def check_labels(path, known=None) -> list:
@@ -125,8 +127,8 @@ def _daily_health(df: pd.DataFrame, day: pd.Timestamp, name: str, skip=()) -> li
     df = df.set_index("date").sort_index()
     if day not in df.index:
         return []
-    prev = df.loc[day - pd.Timedelta(days=30): day - pd.Timedelta(days=1)]
-    year = df.loc[day - pd.Timedelta(days=365): day - pd.Timedelta(days=1)]
+    prev = df.loc[day - pd.Timedelta(days=30) : day - pd.Timedelta(days=1)]
+    year = df.loc[day - pd.Timedelta(days=365) : day - pd.Timedelta(days=1)]
     if len(prev) < 20:
         return []
     today = df.loc[day]
@@ -140,16 +142,22 @@ def _daily_health(df: pd.DataFrame, day: pd.Timestamp, name: str, skip=()) -> li
         p = prev[c]
         if pd.isna(v):
             if p.notna().mean() >= 0.9:
-                out.append(f"{name}.{c} is empty on {day.date()} (had values on {p.notna().mean():.0%} of the 30 days before)")
+                out.append(
+                    f"{name}.{c} is empty on {day.date()} (had values on {p.notna().mean():.0%} of the 30 days before)"
+                )
             continue
         if _VOLATILE.search(c):
             continue
         if v == 0 and (p.dropna() != 0).mean() >= 0.9 and p.notna().sum() >= 20:
-            out.append(f"{name}.{c} is 0 on {day.date()} (non-zero on {(p.dropna() != 0).mean():.0%} of the 30 days before)")
+            out.append(
+                f"{name}.{c} is 0 on {day.date()} (non-zero on {(p.dropna() != 0).mean():.0%} of the 30 days before)"
+            )
             continue
         h = year[c].dropna()
         if len(h) >= 300 and not _range_ok(h, v):
-            out.append(f"{name}.{c} = {v:g} on {day.date()}, far outside its last-year range {h.min():g} to {h.max():g}")
+            out.append(
+                f"{name}.{c} = {v:g} on {day.date()}, far outside its last-year range {h.min():g} to {h.max():g}"
+            )
     return out
 
 
@@ -178,7 +186,9 @@ def check_health(day, frames=None) -> list:
         regular = set(present[present >= 25].index)
         today = set(s3.loc[s3["date"] == day, "state"])
         for st in sorted(regular - today):
-            out.append(f"study3_states: '{st}' missing on {day.date()} (present on {present[st]} of the 30 days before)")
+            out.append(
+                f"study3_states: '{st}' missing on {day.date()} (present on {present[st]} of the 30 days before)"
+            )
         # Per-column: share of entities with a value, as a daily series.
         if "s3_filled" not in frames:
             f = s3.drop(columns=["region", "state"]).set_index("date").notna().groupby(level=0).mean()
@@ -192,9 +202,19 @@ def check_health(day, frames=None) -> list:
         if (s2["date"] == day).any():
             # One row per day: share of the day's slots with a value, per column.
             if "s2_filled" not in frames:
-                f = s2.drop(columns=[c for c in ("time", "hhmm") if c in s2.columns]).set_index("date").notna().groupby(level=0).mean()
+                f = (
+                    s2.drop(columns=[c for c in ("time", "hhmm") if c in s2.columns])
+                    .set_index("date")
+                    .notna()
+                    .groupby(level=0)
+                    .mean()
+                )
                 frames["s2_filled"] = f.where(f > 0.5).reset_index()
-            out += [l for l in _daily_health(frames["s2_filled"], day, "study2_scada (share of slots with a value)") if "is empty" in l]
+            out += [
+                l
+                for l in _daily_health(frames["s2_filled"], day, "study2_scada (share of slots with a value)")
+                if "is empty" in l
+            ]
     return out
 
 
@@ -219,7 +239,9 @@ def main():
                 known.setdefault(sheet, set()).update(labels)
             n += 1
         save_known({k: list(v) for k, v in known.items()})
-        print(f"learned {sum(len(v) for v in known.values())} labels in {len(known)} sheets from {n} reports since {a.since}")
+        print(
+            f"learned {sum(len(v) for v in known.values())} labels in {len(known)} sheets from {n} reports since {a.since}"
+        )
     if a.accept:
         known = {k: set(v) for k, v in load_known().items()}
         for f in a.accept:

@@ -26,7 +26,7 @@ from download_psp_new import download_range, stem, scrape_cdn_index, fetch_bytes
 
 FILE2_RAW = REPO_ROOT / "Dataset" / "Raw" / "File2_Raw"
 FILE3_RAW = REPO_ROOT / "Dataset" / "Raw" / "File3_Raw"
-LOG_FILE  = REPO_ROOT / "logs" / "download.log"
+LOG_FILE = REPO_ROOT / "logs" / "download.log"
 
 
 def setup_logging():
@@ -54,7 +54,7 @@ def main():
     args = parser.parse_args()
 
     LOOKBACK_DAYS = 7  # check up to this many days back for missed downloads
-                       # (today + 6 previous days) to cover source publish lag
+    # (today + 6 previous days) to cover source publish lag
 
     if args.date:
         file_dates = [date.fromisoformat(args.date)]
@@ -95,13 +95,15 @@ def main():
     err_csv = "Dataset/gridindia_forecast_error_daily.csv"
     try:
         from fetch_gridindia_forecast import update as update_gridindia
+
         update_gridindia(False)
     except Exception as exc:
         log.warning(f"Grid-India forecast error fetch failed: {exc}")
 
     git("add", "Dataset/Raw/File2_Raw/", "Dataset/Raw/File3_Raw/", err_csv)
-    staged = subprocess.run(["git", "-C", str(REPO_ROOT), "diff", "--cached", "--name-only"],
-                            capture_output=True, text=True).stdout.split()
+    staged = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "diff", "--cached", "--name-only"], capture_output=True, text=True
+    ).stdout.split()
     if not new_files and err_csv not in staged:
         log.info("No new files downloaded -- nothing to push.")
         return
@@ -110,8 +112,7 @@ def main():
 
     # Commit and push so GitHub Actions picks it up for parsing
     status = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "status", "--porcelain"],
-        capture_output=True, text=True
+        ["git", "-C", str(REPO_ROOT), "status", "--porcelain"], capture_output=True, text=True
     ).stdout.strip()
 
     if not status:

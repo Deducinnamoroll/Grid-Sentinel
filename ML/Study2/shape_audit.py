@@ -56,13 +56,20 @@ def job(df, ev, k, q):
     te = d[(d.date >= q.start_time) & (d.date <= q.end_time)]
     tr = d[d.date < q.start_time - pd.Timedelta(days=1)]
     params = {**params, "n_jobs": 2}
-    return pd.DataFrame({
-        "lead": k, "date": te.date, "y": te.y, "now": te.viol_now,
-        "rule: distance": te.absdev.fillna(0), "rule: carried forward": te.r_shape.fillna(-1), "rule: slot history": te.r_slot.fillna(0),
-        "v1 inputs": fit_predict(tr, te, cols, params, "y"),
-        "+ shape": fit_predict(tr, te, cols + shape, params, "y"),
-        "+ shape + history": fit_predict(tr, te, cols + shape + hist, params, "y"),
-    })
+    return pd.DataFrame(
+        {
+            "lead": k,
+            "date": te.date,
+            "y": te.y,
+            "now": te.viol_now,
+            "rule: distance": te.absdev.fillna(0),
+            "rule: carried forward": te.r_shape.fillna(-1),
+            "rule: slot history": te.r_slot.fillna(0),
+            "v1 inputs": fit_predict(tr, te, cols, params, "y"),
+            "+ shape": fit_predict(tr, te, cols + shape, params, "y"),
+            "+ shape + history": fit_predict(tr, te, cols + shape + hist, params, "y"),
+        }
+    )
 
 
 def interval(g, a, b, n=300):
@@ -80,15 +87,28 @@ def check_job(d, q, seed, tag):
     te = d[(d.date >= q.start_time) & (d.date <= q.end_time)]
     tr = d[d.date < q.start_time - pd.Timedelta(days=1)]
     p = {**f.VIOLATION_PARAMS, "n_jobs": 2}
-    return pd.DataFrame({"case": tag, "date": te.date, "y": te.y, "carried": te.r_shape.fillna(-1),
-                         "v1": fit_predict(tr, te, f.VIOLATION_V1_COLS, p, "y", seed),
-                         "v2": fit_predict(tr, te, f.VIOLATION_FEATURE_COLS, p, "y", seed)})
+    return pd.DataFrame(
+        {
+            "case": tag,
+            "date": te.date,
+            "y": te.y,
+            "carried": te.r_shape.fillna(-1),
+            "v1": fit_predict(tr, te, f.VIOLATION_V1_COLS, p, "y", seed),
+            "v2": fit_predict(tr, te, f.VIOLATION_FEATURE_COLS, p, "y", seed),
+        }
+    )
 
 
 def checks():
     raw, resid = load_study2(), f.build_study1_residual_signal()
     low, high, jobs = f.FREQ_LOW, f.FREQ_HIGH, []
-    for lo, hi, seeds in ((low, high, (42, 1, 2)), (49.8, 50.15, (42,)), (49.9, 50.05, (42,)), (low, 99, (42,)), (0, high, (42,))):
+    for lo, hi, seeds in (
+        (low, high, (42, 1, 2)),
+        (49.8, 50.15, (42,)),
+        (49.9, 50.05, (42,)),
+        (low, 99, (42,)),
+        (0, high, (42,)),
+    ):
         f.FREQ_LOW, f.FREQ_HIGH = lo, hi  # the labels and inputs both follow the limits
         d = f.build_feature_table(raw, study1_residual=resid)
         d["y"] = d["violation_lead"]
@@ -98,19 +118,30 @@ def checks():
         jobs += [delayed(check_job)(d, q, s, f"{name}, seed {s}") for s in seeds for q in QUARTERS]
     f.FREQ_LOW, f.FREQ_HIGH = low, high
     out = pd.concat(Parallel(n_jobs=4)(jobs))
-    print(f"{'any of the next 4 slots':<34}{'rate':>6}{'rule':>7}{'v1':>7}{'v2':>7}   v2 - v1 (95%)        v2 - rule (95%)")
+    print(
+        f"{'any of the next 4 slots':<34}{'rate':>6}{'rule':>7}{'v1':>7}{'v2':>7}   v2 - v1 (95%)        v2 - rule (95%)"
+    )
     for case, g in out.groupby("case", sort=False):
         g = g.reset_index(drop=True)
-        print(f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.carried):>7.3f}{ap(g.y, g.v1):>7.3f}{ap(g.y, g.v2):>7.3f}   "
-              f"{interval(g, 'v2', 'v1')}   {interval(g, 'v2', 'carried')}")
+        print(
+            f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.carried):>7.3f}{ap(g.y, g.v1):>7.3f}{ap(g.y, g.v2):>7.3f}   "
+            f"{interval(g, 'v2', 'v1')}   {interval(g, 'v2', 'carried')}"
+        )
 
 
 def ramp_job(d, q, tag):
     cols, params = f.model_spec("ramp_lead")
     te = d[(d.date >= q.start_time) & (d.date <= q.end_time)]
     tr = d[d.date < q.start_time - pd.Timedelta(days=1)]
-    return pd.DataFrame({"case": tag, "date": te.date, "y": te.y, "rule": te.ramp_same_slot_7d.fillna(0),
-                         "model": fit_predict(tr, te, cols, {**params, "n_jobs": 2}, "y")})
+    return pd.DataFrame(
+        {
+            "case": tag,
+            "date": te.date,
+            "y": te.y,
+            "rule": te.ramp_same_slot_7d.fillna(0),
+            "model": fit_predict(tr, te, cols, {**params, "n_jobs": 2}, "y"),
+        }
+    )
 
 
 def ramp_checks():
@@ -118,13 +149,18 @@ def ramp_checks():
     for share in (0.6, 0.8, 1, 1.2, 1.4):
         f.RAMP_THRESHOLD_MW = size * share
         d = f.build_feature_table(raw, study1_residual=resid).rename(columns={"ramp_lead": "y"}).dropna(subset=["y"])
-        jobs += [delayed(ramp_job)(d[["date", "y"] + f.RAMP_FEATURE_COLS], q, f"ramp over {size * share:,.0f} MW") for q in QUARTERS]
+        jobs += [
+            delayed(ramp_job)(d[["date", "y"] + f.RAMP_FEATURE_COLS], q, f"ramp over {size * share:,.0f} MW")
+            for q in QUARTERS
+        ]
     f.RAMP_THRESHOLD_MW = size
     out = pd.concat(Parallel(n_jobs=4)(jobs))
     print(f"\n{'any of the next 4 slots':<34}{'rate':>6}{'rule':>7}{'model':>7}   model - rule (95%)")
     for case, g in out.groupby("case", sort=False):
         g = g.reset_index(drop=True)
-        print(f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.rule):>7.3f}{ap(g.y, g.model):>7.3f}   {interval(g, 'model', 'rule')}")
+        print(
+            f"{case:<34}{g.y.mean():>6.3f}{ap(g.y, g.rule):>7.3f}{ap(g.y, g.model):>7.3f}   {interval(g, 'model', 'rule')}"
+        )
 
 
 def main():
@@ -135,13 +171,19 @@ def main():
     names = [c for c in out.columns if c not in ("lead", "date", "y", "now")]
     for k, g in out.groupby("lead"):
         g = g.reset_index(drop=True)
-        print(f"\n{'ANY OF THE NEXT 4 SLOTS (live target)' if k == 0 else f'EXACTLY {15 * k} MINUTES AHEAD'}   {len(g):,} slots, rate {g.y.mean():.3f}")
+        print(
+            f"\n{'ANY OF THE NEXT 4 SLOTS (live target)' if k == 0 else f'EXACTLY {15 * k} MINUTES AHEAD'}   {len(g):,} slots, rate {g.y.mean():.3f}"
+        )
         calm, rest = g[g.now == 0], g[~g.date.dt.month.isin([9, 10])]
         for c in names:
             qs = " ".join(f"{ap(z.y, z[c]):.2f}" for _, z in g.groupby(g.date.dt.quarter))
-            print(f"  {c:<24}{ap(g.y, g[c]):.3f}   calm {ap(calm.y, calm[c]):.3f}   without Sep-Oct {ap(rest.y, rest[c]):.3f}   by quarter {qs}")
+            print(
+                f"  {c:<24}{ap(g.y, g[c]):.3f}   calm {ap(calm.y, calm[c]):.3f}   without Sep-Oct {ap(rest.y, rest[c]):.3f}   by quarter {qs}"
+            )
         full, rule = names[-1], max((c for c in names if c.startswith("rule")), key=lambda c: ap(g.y, g[c]))
-        print(f"  full minus v1 inputs {interval(g, full, 'v1 inputs')};  minus the best rule ({rule[6:]}) {interval(g, full, rule)}")
+        print(
+            f"  full minus v1 inputs {interval(g, full, 'v1 inputs')};  minus the best rule ({rule[6:]}) {interval(g, full, rule)}"
+        )
 
 
 if __name__ == "__main__":

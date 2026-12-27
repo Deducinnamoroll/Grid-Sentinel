@@ -59,14 +59,17 @@ def load_daily() -> pd.DataFrame:
     h = h.groupby("date")[["energy_now_mu", "energy_frl_mu"]].sum()
     wx = national_weather(pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])).set_index("date")
     c = pd.read_csv(REPO / "Dataset/cea_coal_daily.csv", parse_dates=["date"]).set_index("date")
-    df = pd.DataFrame({
-        "shortage_mu": d["energy_shortage_total_mu"],
-        "peak_mw": d["max_demand_met_total_mw"],
-        "forced_gw": (o["forced_major_mw"] + o["forced_minor_mw"]) / 1000,
-        "hydro_pct": h["energy_now_mu"] / h["energy_frl_mu"] * 100,
-        "cdd": wx["cdd"],
-        "coal_pct_normative": c["stock_pct_normative"],
-    }, index=d.index)
+    df = pd.DataFrame(
+        {
+            "shortage_mu": d["energy_shortage_total_mu"],
+            "peak_mw": d["max_demand_met_total_mw"],
+            "forced_gw": (o["forced_major_mw"] + o["forced_minor_mw"]) / 1000,
+            "hydro_pct": h["energy_now_mu"] / h["energy_frl_mu"] * 100,
+            "cdd": wx["cdd"],
+            "coal_pct_normative": c["stock_pct_normative"],
+        },
+        index=d.index,
+    )
     df["peak_rel_pct"] = df.peak_mw / df.peak_mw.shift(1).rolling(365, min_periods=200).max() * 100
     return df
 
@@ -106,16 +109,27 @@ def monthly(df: pd.DataFrame):
         idx = np.concatenate([np.arange(s, s + block) for s in starts])[:n]
         boot.append(ols(y[idx], X[idx]))
     print(f"Part 1, monthly: {n} months, {m.index.min()} to {m.index.max()}")
-    print(f"  Spearman with shortage: " + ", ".join(
-        f"{k} {m[k].corr(m['shortage_mu'], method='spearman'):+.2f}" for k in drivers))
+    print(
+        f"  Spearman with shortage: "
+        + ", ".join(f"{k} {m[k].corr(m['shortage_mu'], method='spearman'):+.2f}" for k in drivers)
+    )
     report("Monthly fit", coefs, np.array(boot), drivers)
     low = m["days_of_stock"] < 12
-    print(f"\n  Months under 12 days of coal: {low.sum()}, mean shortage {m.loc[low, 'shortage_mu'].mean():.1f} MU/day"
-          f" (median {m.loc[low, 'shortage_mu'].median():.1f})")
-    print(f"  Months at 12 days or more:    {(~low).sum()}, mean shortage {m.loc[~low, 'shortage_mu'].mean():.1f} MU/day"
-          f" (median {m.loc[~low, 'shortage_mu'].median():.1f})")
-    print("  Low-coal months: " + ", ".join(f"{p} ({v:.1f} d, {s:.1f} MU)" for p, v, s in
-                                            zip(m.index[low], m.loc[low, 'days_of_stock'], m.loc[low, 'shortage_mu'])))
+    print(
+        f"\n  Months under 12 days of coal: {low.sum()}, mean shortage {m.loc[low, 'shortage_mu'].mean():.1f} MU/day"
+        f" (median {m.loc[low, 'shortage_mu'].median():.1f})"
+    )
+    print(
+        f"  Months at 12 days or more:    {(~low).sum()}, mean shortage {m.loc[~low, 'shortage_mu'].mean():.1f} MU/day"
+        f" (median {m.loc[~low, 'shortage_mu'].median():.1f})"
+    )
+    print(
+        "  Low-coal months: "
+        + ", ".join(
+            f"{p} ({v:.1f} d, {s:.1f} MU)"
+            for p, v, s in zip(m.index[low], m.loc[low, "days_of_stock"], m.loc[low, "shortage_mu"])
+        )
+    )
     return m
 
 
@@ -144,8 +158,11 @@ def main():
     df = load_daily()
     monthly(df)
     within_month(df, ["forced_gw", "hydro_pct", "cdd", "peak_rel_pct"], "Part 2, daily within the month")
-    within_month(df, ["coal_pct_normative", "forced_gw", "hydro_pct", "cdd", "peak_rel_pct"],
-                 "Part 2b, the same with daily coal stock (% of normative)")
+    within_month(
+        df,
+        ["coal_pct_normative", "forced_gw", "hydro_pct", "cdd", "peak_rel_pct"],
+        "Part 2b, the same with daily coal stock (% of normative)",
+    )
     y = df["shortage_mu"].resample("YE").sum()
     print("\nShortage by year (MU): " + ", ".join(f"{i.year} {v:,.0f}" for i, v in y.items() if i.year >= 2019))
 

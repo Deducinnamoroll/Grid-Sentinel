@@ -135,11 +135,15 @@ def build_era1_monthly():
 
     merged = daily_ramp.merge(daily_freq, on="date").merge(daily_era1, on="date", how="left")
     merged["month"] = merged["date"].dt.to_period("M")
-    monthly = merged.groupby("month").agg(
-        ramp_magnitude=("ramp_magnitude", "mean"),
-        ramp_frequency=("ramp_frequency", "mean"),
-        share_res_pct=("share_res_pct", "mean"),
-    ).reset_index()
+    monthly = (
+        merged.groupby("month")
+        .agg(
+            ramp_magnitude=("ramp_magnitude", "mean"),
+            ramp_frequency=("ramp_frequency", "mean"),
+            share_res_pct=("share_res_pct", "mean"),
+        )
+        .reset_index()
+    )
     monthly["month"] = monthly["month"].dt.to_timestamp().dt.strftime("%Y-%m-%d")
     return clean_records(monthly)
 
@@ -161,7 +165,13 @@ def build_era2_corridor_corr():
     rows = []
     for c in IR_COLS:
         rows.append({"group": "corridor", "name": c, "corr": np.corrcoef(ir_sub[c].abs(), ir_sub["stress_pct"])[0, 1]})
-    rows.append({"group": "corridor", "name": "ALL (summed |ir_net|)", "corr": np.corrcoef(ir_abs_sum, ir_sub["stress_pct"])[0, 1]})
+    rows.append(
+        {
+            "group": "corridor",
+            "name": "ALL (summed |ir_net|)",
+            "corr": np.corrcoef(ir_abs_sum, ir_sub["stress_pct"])[0, 1],
+        }
+    )
 
     xb_win = era2[era2["date"] >= "2023-07-06"].copy()
     xb_sub = xb_win.dropna(subset=XB_COLS + ["stress_pct"])
@@ -169,10 +179,13 @@ def build_era2_corridor_corr():
         v = xb_sub[c].abs()
         corr = np.corrcoef(v, xb_sub["stress_pct"])[0, 1] if v.std() > 0 else float("nan")
         rows.append({"group": "cross_border", "name": c, "corr": corr})
-    rows.append({
-        "group": "cross_border", "name": "ALL (summed |xb_net|)",
-        "corr": np.corrcoef(xb_sub[XB_COLS].abs().sum(axis=1), xb_sub["stress_pct"])[0, 1],
-    })
+    rows.append(
+        {
+            "group": "cross_border",
+            "name": "ALL (summed |xb_net|)",
+            "corr": np.corrcoef(xb_sub[XB_COLS].abs().sum(axis=1), xb_sub["stress_pct"])[0, 1],
+        }
+    )
 
     out_df = pd.DataFrame(rows).dropna(subset=["corr"])
     return clean_records(out_df)
@@ -230,17 +243,21 @@ def build_res_share_findings(df):
 
     df["res_rank_in_month"] = df.groupby("month")["share_res_pct"].rank(pct=True)
     df["res_bin_within_month"] = pd.cut(df["res_rank_in_month"], 5, labels=False)
-    within_month = df.groupby("res_bin_within_month", observed=True)[["violation", "ramp"]].mean().reset_index(drop=True)
+    within_month = (
+        df.groupby("res_bin_within_month", observed=True)[["violation", "ramp"]].mean().reset_index(drop=True)
+    )
     within_month.insert(0, "quintile", ["Q1 (low)", "Q2", "Q3", "Q4", "Q5 (high)"][: len(within_month)])
 
     return {
         "pooledViolationByResShare": clean_records(pooled[["quintile", "violation"]]),
         "rampReversal": clean_records(
-            pd.DataFrame({
-                "quintile": pooled["quintile"],
-                "pooled": pooled["ramp"],
-                "withinMonth": within_month["ramp"],
-            })
+            pd.DataFrame(
+                {
+                    "quintile": pooled["quintile"],
+                    "pooled": pooled["ramp"],
+                    "withinMonth": within_month["ramp"],
+                }
+            )
         ),
     }
 
@@ -261,8 +278,10 @@ def build_feature_importance(study2_f):
     feat_df = study1_f.make_ahead_target(feat_df, horizon=2)
     TARGET = study1_f.TARGET
     feature_cols = [
-        c for c in feat_df.columns
-        if c.startswith(f"{TARGET}_lag") or c.startswith(f"{TARGET}_roll")
+        c
+        for c in feat_df.columns
+        if c.startswith(f"{TARGET}_lag")
+        or c.startswith(f"{TARGET}_roll")
         or c in ("dow", "month", "year", "is_weekend", "day_of_year")
     ]
     # The live model's weather inputs (observed weather, as it is trained), so
@@ -295,7 +314,8 @@ def build_feature_importance(study2_f):
         cols, params = study2_f.model_spec(target)  # the live model's inputs and settings
         model = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
         model.fit(
-            train[cols], train[target],
+            train[cols],
+            train[target],
             eval_set=[(val[cols], val[target])],
             eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
@@ -378,6 +398,7 @@ def _monthly_mean(df, cols):
 
 # --- Overview ---------------------------------------------------------------
 
+
 def build_overview(daily):
     slim = daily[STUDY1_DAILY_SLIM_COLS].copy()
     slim["date"] = slim["date"].dt.strftime("%Y-%m-%d")
@@ -452,18 +473,20 @@ def build_states():
     entities = []
     for r in summary.itertuples():
         lat = latest_by_state.loc[r.state] if r.state in latest_by_state.index else None
-        entities.append({
-            "name": r.state,
-            "region": r.region,
-            "isState": _is_state(r.state),
-            "peakMw": _fnum(r.peak_mw, 0),
-            "energyMu": _fnum(r.energy_mu, 1),
-            "shortageMu": _fnum(r.shortage_mu, 2),
-            "shortageDays": int(r.shortage_days),
-            "growthPct": _fnum(r.growth_pct, 2),
-            "latestDemandMw": _fnum(lat["max_demand_met_mw"], 0) if lat is not None else None,
-            "latestShortageMw": _fnum(lat["shortage_max_demand_mw"], 0) if lat is not None else None,
-        })
+        entities.append(
+            {
+                "name": r.state,
+                "region": r.region,
+                "isState": _is_state(r.state),
+                "peakMw": _fnum(r.peak_mw, 0),
+                "energyMu": _fnum(r.energy_mu, 1),
+                "shortageMu": _fnum(r.shortage_mu, 2),
+                "shortageDays": int(r.shortage_days),
+                "growthPct": _fnum(r.growth_pct, 2),
+                "latestDemandMw": _fnum(lat["max_demand_met_mw"], 0) if lat is not None else None,
+                "latestShortageMw": _fnum(lat["shortage_max_demand_mw"], 0) if lat is not None else None,
+            }
+        )
 
     # Monthly history per entity: peak demand (max), avg daily energy and
     # avg daily shortage (per-day averages so a partial month isn't a dip).
@@ -496,6 +519,7 @@ def build_states():
 
 # --- Power flows ------------------------------------------------------------
 
+
 def _latest_detail(daily, keys, cols_for):
     """Latest day that has any of the given columns, as import/export/net
     per key. cols_for(key) -> [import_col, export_col, net_col]."""
@@ -520,12 +544,14 @@ def build_flows(daily):
     sub["date"] = sub["date"].dt.strftime("%Y-%m-%d")
 
     ir_latest = _latest_detail(daily, CORRIDORS, lambda k: [f"ir_{k}_import_mu", f"ir_{k}_export_mu", f"ir_{k}_net_mu"])
-    xb_latest = _latest_detail(daily, XB_COUNTRIES, lambda k: [f"xb_import_{k}_mu", f"xb_export_{k}_mu", f"xb_net_{k}_mu"])
+    xb_latest = _latest_detail(
+        daily, XB_COUNTRIES, lambda k: [f"xb_import_{k}_mu", f"xb_export_{k}_mu", f"xb_net_{k}_mu"]
+    )
 
     xb_cols = [f"xb_{d}_{c}_mu" for c in XB_COUNTRIES for d in ("import", "export")]
     xb_daily = daily.dropna(subset=xb_cols, how="all")
     xb_monthly = _monthly_mean(xb_daily, xb_cols)
-    xb_monthly.columns = ["month"] + [c[len("xb_"):-len("_mu")] for c in xb_cols]
+    xb_monthly.columns = ["month"] + [c[len("xb_") : -len("_mu")] for c in xb_cols]
 
     ir_daily = daily.dropna(subset=ir_net, how="all")
     ir_monthly = _monthly_mean(ir_daily, ir_net)
@@ -543,24 +569,40 @@ def build_flows(daily):
 
 # --- Renewables -------------------------------------------------------------
 
+
 def build_renewables(daily, era3_df):
-    cols = ["solar_gen_total_mu", "wind_gen_total_mu", "hydro_gen_total_mu", "gen_res_mu",
-            "gen_total_mu", "share_res_pct", "share_nonfossil_pct"]
+    cols = [
+        "solar_gen_total_mu",
+        "wind_gen_total_mu",
+        "hydro_gen_total_mu",
+        "gen_res_mu",
+        "gen_total_mu",
+        "share_res_pct",
+        "share_nonfossil_pct",
+    ]
     monthly = _monthly_mean(daily, cols)
     monthly.columns = ["month", "solar", "wind", "hydro", "res", "total", "resShare", "nonFossilShare"]
 
-    yearly = daily.assign(year=daily["date"].dt.year).groupby("year").agg(
-        solar=("solar_gen_total_mu", "sum"), wind=("wind_gen_total_mu", "sum"),
-        days=("date", "nunique"),
-    ).reset_index()
+    yearly = (
+        daily.assign(year=daily["date"].dt.year)
+        .groupby("year")
+        .agg(
+            solar=("solar_gen_total_mu", "sum"),
+            wind=("wind_gen_total_mu", "sum"),
+            days=("date", "nunique"),
+        )
+        .reset_index()
+    )
     yearly = yearly[yearly["year"] >= 2019]
 
     latest_date = daily["date"].max()
     last365 = daily[daily["date"] > latest_date - pd.Timedelta(days=365)]
     regional = [
-        {"region": r.upper(),
-         "solar": _fnum(last365[f"solar_gen_{r}_mu"].sum(), 0),
-         "wind": _fnum(last365[f"wind_gen_{r}_mu"].sum(), 0)}
+        {
+            "region": r.upper(),
+            "solar": _fnum(last365[f"solar_gen_{r}_mu"].sum(), 0),
+            "wind": _fnum(last365[f"wind_gen_{r}_mu"].sum(), 0),
+        }
         for r in REGIONS
     ]
 
@@ -585,14 +627,22 @@ def build_renewables(daily, era3_df):
     peak_slot = sc.loc[sc["solar_mw"].idxmax()]
     records = {
         "maxResShare": {"date": best_res["date"].strftime("%Y-%m-%d"), "value": _fnum(best_res["share_res_pct"])},
-        "maxSolarDay": {"date": best_solar["date"].strftime("%Y-%m-%d"), "value": _fnum(best_solar["solar_gen_total_mu"], 1)},
-        "maxSolarSlot": {"date": str(peak_slot["date"])[:10], "time": str(peak_slot["time"]), "value": _fnum(peak_slot["solar_mw"], 0)},
+        "maxSolarDay": {
+            "date": best_solar["date"].strftime("%Y-%m-%d"),
+            "value": _fnum(best_solar["solar_gen_total_mu"], 1),
+        },
+        "maxSolarSlot": {
+            "date": str(peak_slot["date"])[:10],
+            "time": str(peak_slot["time"]),
+            "value": _fnum(peak_slot["solar_mw"], 0),
+        },
     }
 
     return {
         "asOf": latest_date.strftime("%Y-%m-%d"),
-        "monthly": columnar(monthly, {"solar": 1, "wind": 1, "hydro": 1, "res": 1, "total": 0,
-                                      "resShare": 2, "nonFossilShare": 2}),
+        "monthly": columnar(
+            monthly, {"solar": 1, "wind": 1, "hydro": 1, "res": 1, "total": 0, "resShare": 2, "nonFossilShare": 2}
+        ),
         "yearly": [
             {"year": int(r.year), "solar": _fnum(r.solar, 0), "wind": _fnum(r.wind, 0), "days": int(r.days)}
             for r in yearly.itertuples()
@@ -605,11 +655,16 @@ def build_renewables(daily, era3_df):
 
 # --- Reliability ------------------------------------------------------------
 
+
 def build_reliability(daily):
     keep = {
-        "freq_fvi": "fvi", "freq_pct_below_499": "below", "freq_pct_499_5005": "inBand",
-        "freq_pct_above_5005": "above", "outage_total_total_mw": "outage",
-        "energy_shortage_total_mu": "shortageMu", "peak_shortage_total_mw": "peakShortageMw",
+        "freq_fvi": "fvi",
+        "freq_pct_below_499": "below",
+        "freq_pct_499_5005": "inBand",
+        "freq_pct_above_5005": "above",
+        "outage_total_total_mw": "outage",
+        "energy_shortage_total_mu": "shortageMu",
+        "peak_shortage_total_mw": "peakShortageMw",
     }
     d = daily[["date"] + list(keep)].rename(columns=keep)
     d_out = d.copy()
@@ -623,10 +678,18 @@ def build_reliability(daily):
     sm.columns = ["month"] + [r.upper() for r in REGIONS]
 
     yr = d.assign(year=d["date"].dt.year)
-    yr = yr[yr["year"] >= 2019].groupby("year").agg(
-        inBand=("inBand", "mean"), fvi=("fvi", "mean"), outage=("outage", "mean"),
-        shortageMu=("shortageMu", "sum"), days=("date", "nunique"),
-    ).reset_index()
+    yr = (
+        yr[yr["year"] >= 2019]
+        .groupby("year")
+        .agg(
+            inBand=("inBand", "mean"),
+            fvi=("fvi", "mean"),
+            outage=("outage", "mean"),
+            shortageMu=("shortageMu", "sum"),
+            days=("date", "nunique"),
+        )
+        .reset_index()
+    )
 
     # Study 3 (added 2026-12-23): monthly energy not served against days of
     # coal stock at power stations (CEA monthly coal statement, from 2023-04).
@@ -641,19 +704,27 @@ def build_reliability(daily):
     return {
         "asOf": d_out["date"].iloc[-1],
         "coalShortage": coal,
-        "daily": columnar(d_out, {"fvi": 3, "below": 2, "inBand": 2, "above": 2, "outage": 0,
-                                  "shortageMu": 2, "peakShortageMw": 0}),
+        "daily": columnar(
+            d_out, {"fvi": 3, "below": 2, "inBand": 2, "above": 2, "outage": 0, "shortageMu": 2, "peakShortageMw": 0}
+        ),
         "outageMonthly": columnar(om, {c: 0 for c in om.columns if c != "month"}),
         "shortageMonthly": columnar(sm, {c: 3 for c in sm.columns if c != "month"}),
         "yearly": [
-            {"year": int(r.year), "inBand": _fnum(r.inBand), "fvi": _fnum(r.fvi, 3),
-             "outage": _fnum(r.outage, 0), "shortageMu": _fnum(r.shortageMu, 1), "days": int(r.days)}
+            {
+                "year": int(r.year),
+                "inBand": _fnum(r.inBand),
+                "fvi": _fnum(r.fvi, 3),
+                "outage": _fnum(r.outage, 0),
+                "shortageMu": _fnum(r.shortageMu, 1),
+                "days": int(r.days),
+            }
             for r in yr.itertuples()
         ],
     }
 
 
 # --- Regions (States tab, added 2026-11-10) -----------------------------------
+
 
 def build_regions(daily):
     """Regional demand: monthly peak and average daily energy per region since
@@ -673,23 +744,27 @@ def build_regions(daily):
 
     latest_date = daily["date"].max()
     w1 = daily[daily["date"] > latest_date - pd.Timedelta(days=365)]
-    w0 = daily[(daily["date"] <= latest_date - pd.Timedelta(days=365)) & (daily["date"] > latest_date - pd.Timedelta(days=730))]
+    w0 = daily[
+        (daily["date"] <= latest_date - pd.Timedelta(days=365)) & (daily["date"] > latest_date - pd.Timedelta(days=730))
+    ]
     total1 = w1[energy_cols].sum().sum()
     last = daily.iloc[-1]
     summary = []
     for r in REGIONS:
         e1, e0 = w1[f"energy_met_{r}_mu"].sum(), w0[f"energy_met_{r}_mu"].sum()
-        summary.append({
-            "region": r.upper(),
-            "energyMu": _fnum(e1, 0),
-            "sharePct": _fnum(e1 / total1 * 100, 1) if total1 else None,
-            "growthPct": _fnum((e1 / e0 - 1) * 100, 2) if e0 and len(w0) >= 360 else None,
-            "peakMw": _fnum(w1[f"max_demand_met_{r}_mw"].max(), 0),
-            "latestMaxMw": _fnum(last[f"max_demand_met_{r}_mw"], 0),
-            "latestEveningMw": _fnum(last[f"evening_peak_demand_{r}_mw"], 0),
-            "latestShortageMw": _fnum(last[f"peak_shortage_{r}_mw"], 0),
-            "latestEnergyMu": _fnum(last[f"energy_met_{r}_mu"], 1),
-        })
+        summary.append(
+            {
+                "region": r.upper(),
+                "energyMu": _fnum(e1, 0),
+                "sharePct": _fnum(e1 / total1 * 100, 1) if total1 else None,
+                "growthPct": _fnum((e1 / e0 - 1) * 100, 2) if e0 and len(w0) >= 360 else None,
+                "peakMw": _fnum(w1[f"max_demand_met_{r}_mw"].max(), 0),
+                "latestMaxMw": _fnum(last[f"max_demand_met_{r}_mw"], 0),
+                "latestEveningMw": _fnum(last[f"evening_peak_demand_{r}_mw"], 0),
+                "latestShortageMw": _fnum(last[f"peak_shortage_{r}_mw"], 0),
+                "latestEnergyMu": _fnum(last[f"energy_met_{r}_mu"], 1),
+            }
+        )
     return {
         "asOf": latest_date.strftime("%Y-%m-%d"),
         "monthly": columnar(monthly, {c: (0 if c.startswith("peak") else 1) for c in monthly.columns if c != "month"}),
@@ -753,11 +828,18 @@ def build_state_forecast(recent_days=90):
             }
         r = g[g["target_date"] > g["target_date"].max() - pd.Timedelta(days=recent_days)]
         out[state] = {
-            "latest": {"target": latest["target_date"].strftime("%Y-%m-%d"), "predicted": _fnum(latest["predicted_mw"], 0),
-                       "lower": _fnum(latest.get("lower_mw"), 0), "upper": _fnum(latest.get("upper_mw"), 0)},
+            "latest": {
+                "target": latest["target_date"].strftime("%Y-%m-%d"),
+                "predicted": _fnum(latest["predicted_mw"], 0),
+                "lower": _fnum(latest.get("lower_mw"), 0),
+                "upper": _fnum(latest.get("upper_mw"), 0),
+            },
             "live": live,
-            "backtest": ({"mape": bt[state]["model"], "naive": bt[state]["naive"],
-                          "beatsNaive": bt[state]["beats_naive"]} if state in bt else None),
+            "backtest": (
+                {"mape": bt[state]["model"], "naive": bt[state]["naive"], "beatsNaive": bt[state]["beats_naive"]}
+                if state in bt
+                else None
+            ),
             "recent": {
                 "date": r["target_date"].dt.strftime("%Y-%m-%d").tolist(),
                 "forecast": [_fnum(v, 0) for v in r["predicted_mw"]],
@@ -770,6 +852,7 @@ def build_state_forecast(recent_days=90):
 
 
 # --- Over/under-drawal (Reliability tab, added 2026-11-10) --------------------
+
 
 def build_drawal(daily):
     """Grid discipline. A region or state that draws more than its schedule
@@ -785,25 +868,36 @@ def build_drawal(daily):
     df["state"] = df["state"].replace(STATE_RENAME)
     latest_date = df["date"].max()
     w = df[df["date"] > latest_date - pd.Timedelta(days=365)]
-    w = w.groupby(["date", "region", "state"], as_index=False)[["od_ud_mu", "max_od_mw", "drawal_schedule_mu"]].sum(min_count=1)
-    g = w.groupby("state").agg(
-        region=("region", "last"),
-        netMu=("od_ud_mu", "sum"),
-        absMu=("od_ud_mu", lambda x: x.abs().sum()),
-        odDays=("od_ud_mu", lambda x: int((x > 0).sum())),
-        days=("od_ud_mu", "count"),
-        maxOdMw=("max_od_mw", "max"),
-        scheduleMu=("drawal_schedule_mu", "sum"),
-    ).reset_index()
+    w = w.groupby(["date", "region", "state"], as_index=False)[["od_ud_mu", "max_od_mw", "drawal_schedule_mu"]].sum(
+        min_count=1
+    )
+    g = (
+        w.groupby("state")
+        .agg(
+            region=("region", "last"),
+            netMu=("od_ud_mu", "sum"),
+            absMu=("od_ud_mu", lambda x: x.abs().sum()),
+            odDays=("od_ud_mu", lambda x: int((x > 0).sum())),
+            days=("od_ud_mu", "count"),
+            maxOdMw=("max_od_mw", "max"),
+            scheduleMu=("drawal_schedule_mu", "sum"),
+        )
+        .reset_index()
+    )
     g = g[(g["days"] >= 300) & g["state"].map(_is_state)]
-    states = [{
-        "name": r.state, "region": r.region,
-        "netMu": _fnum(r.netMu, 1), "absMu": _fnum(r.absMu, 1),
-        "odDaysPct": _fnum(r.odDays / r.days * 100, 1),
-        "maxOdMw": _fnum(r.maxOdMw, 0),
-        # Deviation as a share of what the state was scheduled to draw.
-        "absPctOfSchedule": _fnum(r.absMu / r.scheduleMu * 100, 2) if r.scheduleMu and r.scheduleMu > 0 else None,
-    } for r in g.sort_values("absMu", ascending=False).itertuples()]
+    states = [
+        {
+            "name": r.state,
+            "region": r.region,
+            "netMu": _fnum(r.netMu, 1),
+            "absMu": _fnum(r.absMu, 1),
+            "odDaysPct": _fnum(r.odDays / r.days * 100, 1),
+            "maxOdMw": _fnum(r.maxOdMw, 0),
+            # Deviation as a share of what the state was scheduled to draw.
+            "absPctOfSchedule": _fnum(r.absMu / r.scheduleMu * 100, 2) if r.scheduleMu and r.scheduleMu > 0 else None,
+        }
+        for r in g.sort_values("absMu", ascending=False).itertuples()
+    ]
     return {
         "asOf": latest_date.strftime("%Y-%m-%d"),
         "regionMonthly": columnar(rm, {c: 2 for c in rm.columns if c != "month"}),
@@ -812,6 +906,7 @@ def build_drawal(daily):
 
 
 # --- When the peak happens (Renewables tab, added 2026-11-10) -----------------
+
 
 def build_peak_timing(daily, era3_df):
     """Two views of solar moving the daily peak. (1) From NLDC's solar-hour /
@@ -822,8 +917,9 @@ def build_peak_timing(daily, era3_df):
     national peak fell in each hour."""
     s = daily.dropna(subset=["solar_hr_peak_mw", "nonsolar_hr_peak_mw"]).copy()
     s["solarWins"] = (s["solar_hr_peak_mw"] > s["nonsolar_hr_peak_mw"]).astype(float)
-    m = _monthly_mean(s, ["solar_hr_peak_mw", "nonsolar_hr_peak_mw", "solarWins",
-                          "solar_hr_shortage_mw", "nonsolar_hr_shortage_mw"])
+    m = _monthly_mean(
+        s, ["solar_hr_peak_mw", "nonsolar_hr_peak_mw", "solarWins", "solar_hr_shortage_mw", "nonsolar_hr_shortage_mw"]
+    )
     m.columns = ["month", "solarPeak", "nonSolarPeak", "solarWinsShare", "solarShortage", "nonSolarShortage"]
     m["solarWinsShare"] = m["solarWinsShare"] * 100
     # The split starts on 2023-04-30, a one-day month; drop thin months.
@@ -836,8 +932,9 @@ def build_peak_timing(daily, era3_df):
     t["month"] = pd.to_datetime(t["date"]).dt.strftime("%Y-%m")
     counts = t.groupby(["month", "hour"]).size().unstack(fill_value=0).reindex(columns=range(24), fill_value=0)
     return {
-        "monthly": columnar(m, {"solarPeak": 0, "nonSolarPeak": 0, "solarWinsShare": 1,
-                                "solarShortage": 0, "nonSolarShortage": 0}),
+        "monthly": columnar(
+            m, {"solarPeak": 0, "nonSolarPeak": 0, "solarWinsShare": 1, "solarShortage": 0, "nonSolarShortage": 0}
+        ),
         "hourMonths": list(counts.index),
         "hourCounts": counts.values.astype(int).tolist(),
     }
@@ -846,12 +943,19 @@ def build_peak_timing(daily, era3_df):
 # --- A day on the grid (Overview tab, added 2026-11-10) -----------------------
 
 DAY_SERIES = {
-    "thermal": "thermal_mw", "hydro": "hydro_mw", "gas": "gas_mw", "nuclear": "nuclear_mw",
-    "solar": "solar_mw", "wind": "wind_mw", "others": "others_mw",
-    "demand": "demand_met_mw", "freq": "freq_hz",
+    "thermal": "thermal_mw",
+    "hydro": "hydro_mw",
+    "gas": "gas_mw",
+    "nuclear": "nuclear_mw",
+    "solar": "solar_mw",
+    "wind": "wind_mw",
+    "others": "others_mw",
+    "demand": "demand_met_mw",
+    "freq": "freq_hz",
     # Pumped hydro and battery storage, in NLDC's report from 2026-05-06
     # (discharge) and 2026-06-01 (charging). Left out of a day that has none.
-    "storageOut": "storage_gen_mw", "storageIn": "storage_demand_mw",
+    "storageOut": "storage_gen_mw",
+    "storageIn": "storage_demand_mw",
 }
 OPTIONAL_DAY_SERIES = {"storageOut", "storageIn"}
 
@@ -893,6 +997,7 @@ def build_day_files(era3_df):
 
 # --- Models -----------------------------------------------------------------
 
+
 def compact_risk(risk):
     """Group the 15-min risk log by day: {date: {t, v, r, av, ar}} arrays.
     The frontend expands it back into the original row shape."""
@@ -915,8 +1020,10 @@ def carried_forward_rule(study2_f):
     f = pd.read_csv(DATASET_DIR / "study2_scada.csv", usecols=["date", "time", "freq_hz"])
     f["datetime"] = pd.to_datetime(f["date"] + " " + f["time"])
     f = study2_f.add_shape_features(f.drop_duplicates("datetime"))
-    f["rule"] = pd.concat([np.maximum(f[f"carried{k}"] - study2_f.FREQ_HIGH, study2_f.FREQ_LOW - f[f"carried{k}"])
-                           for k in range(1, 5)], axis=1).max(axis=1)
+    f["rule"] = pd.concat(
+        [np.maximum(f[f"carried{k}"] - study2_f.FREQ_HIGH, study2_f.FREQ_LOW - f[f"carried{k}"]) for k in range(1, 5)],
+        axis=1,
+    ).max(axis=1)
     return f[["date", "time", "rule"]]
 
 
@@ -936,20 +1043,32 @@ def build_calibration(risk, thresholds, study2_f):
     w = w.reindex(pd.date_range(w.index.min(), w.index.max()))
     past = w.shift(1).rolling(7, min_periods=4).mean()
     past.index = past.index.strftime("%Y-%m-%d")
-    risk = risk.merge(past.stack().rename("ramp_same_slot_7d").reset_index().rename(columns={"level_0": "date"}),
-                      on=["date", "time"], how="left")
+    risk = risk.merge(
+        past.stack().rename("ramp_same_slot_7d").reset_index().rename(columns={"level_0": "date"}),
+        on=["date", "time"],
+        how="left",
+    )
     out = {}
-    for name, prob_col, act_col in (("violation", "violation_prob", "actual_violation"),
-                                    ("ramp", "ramp_prob", "actual_ramp")):
+    for name, prob_col, act_col in (
+        ("violation", "violation_prob", "actual_violation"),
+        ("ramp", "ramp_prob", "actual_ramp"),
+    ):
         d = risk.dropna(subset=[prob_col, act_col])
         if d.empty or d[act_col].nunique() < 2:
             out[name] = None
             continue
         y, p = d[act_col].astype(int), d[prob_col]
         bins = pd.qcut(p.rank(method="first"), 10, labels=False)
-        rel = d.assign(bin=bins).groupby("bin").agg(
-            predicted=(prob_col, "mean"), observed=(act_col, "mean"), n=(act_col, "size"),
-        ).reset_index(drop=True)
+        rel = (
+            d.assign(bin=bins)
+            .groupby("bin")
+            .agg(
+                predicted=(prob_col, "mean"),
+                observed=(act_col, "mean"),
+                n=(act_col, "size"),
+            )
+            .reset_index(drop=True)
+        )
         thr = thresholds.get(name)
         flagged = p >= thr
         n_flagged = int(flagged.sum())
@@ -962,16 +1081,25 @@ def build_calibration(risk, thresholds, study2_f):
             "auc": _fnum(roc_auc_score(y, p), 3),
             "avgPrecision": _fnum(average_precision_score(y, p), 3),
             "brier": _fnum(brier_score_loss(y, p), 4),
-            "baselineAvgPrecision": _fnum(average_precision_score(
-                y, d["rule"].fillna(d["rule"].min()) if name == "violation" else d["ramp_same_slot_7d"].fillna(0)), 3),
-            "baselineLabel": ("how close frequency would come to the limits if it changed as it usually does at that hour" if name == "violation"
-                              else "how often the same slot had a ramp in the previous week"),
+            "baselineAvgPrecision": _fnum(
+                average_precision_score(
+                    y, d["rule"].fillna(d["rule"].min()) if name == "violation" else d["ramp_same_slot_7d"].fillna(0)
+                ),
+                3,
+            ),
+            "baselineLabel": (
+                "how close frequency would come to the limits if it changed as it usually does at that hour"
+                if name == "violation"
+                else "how often the same slot had a ramp in the previous week"
+            ),
             "threshold": _fnum(thr, 4),
             "flagged": n_flagged,
             "precision": _fnum(tp / n_flagged, 3) if n_flagged else None,
             "recall": _fnum(tp / n_pos, 3) if n_pos else None,
-            "bins": [{"predicted": _fnum(r.predicted, 4), "observed": _fnum(r.observed, 4), "n": int(r.n)}
-                     for r in rel.itertuples()],
+            "bins": [
+                {"predicted": _fnum(r.predicted, 4), "observed": _fnum(r.observed, 4), "n": int(r.n)}
+                for r in rel.itertuples()
+            ],
         }
     return out
 
@@ -1011,12 +1139,22 @@ if __name__ == "__main__":
     daily = _load_daily()
 
     records = build_records(daily)
-    _write("overview", {**build_overview(daily), "dayIndex": build_day_files(era3_df),
-                        "records": records, "summary": build_day_summary(daily, era3_df, records)})
+    _write(
+        "overview",
+        {
+            **build_overview(daily),
+            "dayIndex": build_day_files(era3_df),
+            "records": records,
+            "summary": build_day_summary(daily, era3_df, records),
+        },
+    )
     _write("states", {**build_states(), "regions": build_regions(daily), "stateForecast": build_state_forecast()})
     _write("flows", build_flows(daily))
     _write("renewables", {**build_renewables(daily, era3_df), "peakTiming": build_peak_timing(daily, era3_df)})
-    _write("reliability", {**build_reliability(daily), "drawal": build_drawal(daily), "calendar": build_stress_calendar(daily)})
+    _write(
+        "reliability",
+        {**build_reliability(daily), "drawal": build_drawal(daily), "calendar": build_stress_calendar(daily)},
+    )
     _write("models", build_models(era3_df, study2_f))
 
     if LEGACY_FILE.exists():

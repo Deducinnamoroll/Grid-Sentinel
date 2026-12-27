@@ -44,10 +44,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-REPO_ROOT   = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = REPO_ROOT / "Dataset"
-STUDY1_CSV  = DATASET_DIR / "study1_daily.csv"
-STUDY2_CSV  = DATASET_DIR / "study2_scada.csv"
+STUDY1_CSV = DATASET_DIR / "study1_daily.csv"
+STUDY2_CSV = DATASET_DIR / "study2_scada.csv"
 
 KEY = "date"
 
@@ -80,8 +80,9 @@ def wide_columns(study2_path: Path = STUDY2_CSV, study1_path: Path = STUDY1_CSV)
     return s2 + [c for c in _study1_cols(study1_path) if c != KEY and c not in s2]
 
 
-def load_study2(parse_dates: bool = True, study2_path: Path = STUDY2_CSV,
-                study1_path: Path = STUDY1_CSV, float_precision=None) -> pd.DataFrame:
+def load_study2(
+    parse_dates: bool = True, study2_path: Path = STUDY2_CSV, study1_path: Path = STUDY1_CSV, float_precision=None
+) -> pd.DataFrame:
     """study2_scada.csv joined with study1_daily.csv: the full slot-level frame.
 
     parse_dates=True gives a datetime64 date column (what the ML and dashboard code
@@ -95,18 +96,16 @@ def load_study2(parse_dates: bool = True, study2_path: Path = STUDY2_CSV,
     return widen(s2, s1)
 
 
-def write_wide(out_path: Path, study2_path: Path = STUDY2_CSV,
-               study1_path: Path = STUDY1_CSV) -> pd.DataFrame:
+def write_wide(out_path: Path, study2_path: Path = STUDY2_CSV, study1_path: Path = STUDY1_CSV) -> pd.DataFrame:
     """Write the wide file (ISO date strings, as the committed CSVs use)."""
     # round_trip: every cell is written back as stored in the two committed CSVs.
-    df = load_study2(parse_dates=False, study2_path=study2_path, study1_path=study1_path,
-                     float_precision="round_trip")
+    df = load_study2(parse_dates=False, study2_path=study2_path, study1_path=study1_path, float_precision="round_trip")
     df.to_csv(out_path, index=False)
     return df
 
 
 REL_TOL = 1e-9
-ABS_TOL = 1e-9   # for values that should be 0 but carry float residue (e.g. -2e-14)
+ABS_TOL = 1e-9  # for values that should be 0 but carry float residue (e.g. -2e-14)
 
 
 def mismatched_columns(a: pd.DataFrame, b: pd.DataFrame) -> list[str]:
@@ -133,11 +132,13 @@ def mismatched_columns(a: pd.DataFrame, b: pd.DataFrame) -> list[str]:
 def _main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--write-wide", metavar="OUT_CSV",
-                   help="Write study2_scada joined with study1_daily to OUT_CSV.")
-    g.add_argument("--slim-in-place", action="store_true",
-                   help="Rewrite Dataset/study2_scada.csv without the study1_daily columns "
-                        "(refuses if any dropped value disagrees with study1_daily).")
+    g.add_argument("--write-wide", metavar="OUT_CSV", help="Write study2_scada joined with study1_daily to OUT_CSV.")
+    g.add_argument(
+        "--slim-in-place",
+        action="store_true",
+        help="Rewrite Dataset/study2_scada.csv without the study1_daily columns "
+        "(refuses if any dropped value disagrees with study1_daily).",
+    )
     args = ap.parse_args()
 
     if args.write_wide:

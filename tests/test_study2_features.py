@@ -1,6 +1,7 @@
 """The violation model's own inputs (ML/Study2/features.py
 add_violation_features, added 2026-12-23) must use only slots up to the one
 the prediction is made in, and must not bridge a gap in the data."""
+
 import importlib.util
 from pathlib import Path
 
@@ -39,7 +40,9 @@ def test_gap_gives_nan_not_a_neighbour():
 
 
 def test_distance_to_band():
-    d = pd.DataFrame({"datetime": pd.date_range("2026-03-01", periods=3, freq="15min"), "freq_hz": [50.0, 49.75, 50.25]})
+    d = pd.DataFrame(
+        {"datetime": pd.date_range("2026-03-01", periods=3, freq="15min"), "freq_hz": [50.0, 49.75, 50.25]}
+    )
     out = f.add_violation_features(d)
     assert np.allclose(out["dist_band"], [0.2, 0.05, -0.05])
     assert list(out["viol_now"]) == [0.0, 0.0, 1.0]

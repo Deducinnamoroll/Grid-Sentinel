@@ -2,6 +2,7 @@
 festival windows in the holiday correction, the seasonal 80% range, the
 regional weather inputs, and the parsers' blanking of a zero maximum demand.
 All on small synthetic data, so they run in a second and need no dataset."""
+
 import importlib
 import sys
 from pathlib import Path
@@ -23,6 +24,7 @@ def flat_series(start="2018-01-01", end="2026-12-31", level=200_000.0):
 
 
 # --- holiday correction ------------------------------------------------------
+
 
 def test_no_windows_by_default():
     corr = HolidayCorrection(flat_series())
@@ -62,6 +64,7 @@ def test_diwali_window_wins_over_other_windows():
 
 # --- seasonal range ----------------------------------------------------------
 
+
 def error_log(start="2024-01-01", end="2025-12-31"):
     d = pd.date_range(start, end)
     rel = np.where(d.month.isin([4, 5, 6]), 0.02, 0.01)
@@ -95,16 +98,35 @@ def test_range_uses_only_errors_known_on_the_made_day():
 
 # --- regional weather --------------------------------------------------------
 
+
 def test_national_weather_has_each_region(monkeypatch):
-    states = [("A", "NR", 40.0, 0.0), ("B", "NR", 30.0, 8.0), ("C", "SR", 33.0, 2.0),
-              ("D", "WR", 38.0, 0.0), ("E", "ER", 36.0, 1.0), ("F", "NER", 28.0, 12.0)]
-    monkeypatch.setattr(weather, "state_weights",
-                        lambda: pd.Series({"A": 3.0, "B": 1.0, "C": 1.0, "D": 1.0, "E": 1.0, "F": 1.0}))
+    states = [
+        ("A", "NR", 40.0, 0.0),
+        ("B", "NR", 30.0, 8.0),
+        ("C", "SR", 33.0, 2.0),
+        ("D", "WR", 38.0, 0.0),
+        ("E", "ER", 36.0, 1.0),
+        ("F", "NER", 28.0, 12.0),
+    ]
+    monkeypatch.setattr(
+        weather, "state_weights", lambda: pd.Series({"A": 3.0, "B": 1.0, "C": 1.0, "D": 1.0, "E": 1.0, "F": 1.0})
+    )
     rows = []
     for d in pd.date_range("2025-05-01", periods=3):
         for st, reg, t, rain in states:
-            rows.append(dict(date=d, state=st, region=reg, tmax_c=t, tmean_c=t - 8, app_tmax_c=t + 2,
-                             rh_mean_pct=50.0, precip_mm=rain, sw_rad_mj=20.0))
+            rows.append(
+                dict(
+                    date=d,
+                    state=st,
+                    region=reg,
+                    tmax_c=t,
+                    tmean_c=t - 8,
+                    app_tmax_c=t + 2,
+                    rh_mean_pct=50.0,
+                    precip_mm=rain,
+                    sw_rad_mj=20.0,
+                )
+            )
     out = weather.national_weather(pd.DataFrame(rows))
     for v in weather.MODEL_VARS:
         assert v in out.columns, v
@@ -123,11 +145,15 @@ def test_model_features_extend_the_national_ones():
 
 # --- zero maximum demand -----------------------------------------------------
 
+
 @pytest.mark.parametrize("module", ["parse_psp_pdf_xls_file1", "parse_psp_pdf_xls_file2", "parse_psp_xls_pdf_file3"])
 def test_zero_peak_with_energy_is_blanked(module):
     mod = importlib.import_module(module)
-    row = {"date": "2020-03-24", "energy_met_total_mu": 2975.0,
-           **{f"max_demand_met_{r}_mw": 0 for r in ("nr", "wr", "sr", "er", "ner", "total")}}
+    row = {
+        "date": "2020-03-24",
+        "energy_met_total_mu": 2975.0,
+        **{f"max_demand_met_{r}_mw": 0 for r in ("nr", "wr", "sr", "er", "ner", "total")},
+    }
     out = mod._reconcile_daily(dict(row))
     assert all(out[f"max_demand_met_{r}_mw"] is None for r in ("nr", "wr", "sr", "er", "ner", "total"))
     real = dict(row, max_demand_met_total_mw=145495.0)
@@ -136,8 +162,10 @@ def test_zero_peak_with_energy_is_blanked(module):
 
 # --- weekday bias ------------------------------------------------------------
 
+
 def test_weekday_correction_uses_the_uncorrected_forecast():
     from predict import weekday_correction
+
     d = pd.date_range("2026-01-04", periods=10, freq="7D")  # Sundays
     log = pd.DataFrame({"target_date": d, "actual_mw": 100.0, "model_mw": 102.0, "predicted_mw": 101.0})
     c = weekday_correction(log, pd.Timestamp("2026-03-31"), pd.Timestamp("2026-04-05"))
@@ -147,6 +175,7 @@ def test_weekday_correction_uses_the_uncorrected_forecast():
 
 def test_weekday_correction_needs_known_errors():
     from predict import weekday_correction
+
     d = pd.date_range("2026-01-04", periods=10, freq="7D")
     log = pd.DataFrame({"target_date": d, "actual_mw": 100.0, "predicted_mw": 104.0})
     assert weekday_correction(log, pd.Timestamp("2026-01-20"), pd.Timestamp("2026-01-25")) == 1.0  # only 3 known

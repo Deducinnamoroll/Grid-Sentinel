@@ -28,13 +28,13 @@ from pathlib import Path
 import pandas as pd
 
 # ── Paths (relative to repo root) ────────────────────────────────────────────
-REPO_ROOT    = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRAPERS_DIR = Path(__file__).resolve().parent
-STUDY1_CSV   = REPO_ROOT / "Dataset" / "study1_daily.csv"
-STUDY2_CSV   = REPO_ROOT / "Dataset" / "study2_scada.csv"
-STUDY3_CSV   = REPO_ROOT / "Dataset" / "study3_states.csv"
-FILE2_RAW    = REPO_ROOT / "Dataset" / "Raw" / "File2_Raw"
-FILE3_RAW    = REPO_ROOT / "Dataset" / "Raw" / "File3_Raw"
+STUDY1_CSV = REPO_ROOT / "Dataset" / "study1_daily.csv"
+STUDY2_CSV = REPO_ROOT / "Dataset" / "study2_scada.csv"
+STUDY3_CSV = REPO_ROOT / "Dataset" / "study3_states.csv"
+FILE2_RAW = REPO_ROOT / "Dataset" / "Raw" / "File2_Raw"
+FILE3_RAW = REPO_ROOT / "Dataset" / "Raw" / "File3_Raw"
 
 sys.path.insert(0, str(SCRAPERS_DIR))
 sys.path.insert(0, str(REPO_ROOT / "Pipeline"))
@@ -50,8 +50,12 @@ def download_today(target_date: date, out_dir: Path) -> Path | None:
     Returns the local file path on success, None if not found.
     """
     from download_psp_new import (
-        stem, fetch_bytes, old_url, find_url_without_browser,
-        download_range, NEW_CDN_START,
+        stem,
+        fetch_bytes,
+        old_url,
+        find_url_without_browser,
+        download_range,
+        NEW_CDN_START,
     )
 
     s = stem(target_date)
@@ -132,7 +136,9 @@ def append_study1(raw_file: Path) -> bool:
     # newer ones (as the Oct 2026 backfill did), matching study2/study3.
     updated = updated.sort_values("date", kind="stable").reset_index(drop=True)
     updated.to_csv(STUDY1_CSV, index=False)
-    print(f"  study1_daily: appended {row_date} ({sum(v is not None and str(v) != 'nan' for v in row.values())} non-null fields)")
+    print(
+        f"  study1_daily: appended {row_date} ({sum(v is not None and str(v) != 'nan' for v in row.values())} non-null fields)"
+    )
     return True
 
 
@@ -144,8 +150,11 @@ def append_study3(raw_file: Path) -> bool:
     majority-vote approach, the static map means a single day's rows can be
     resolved correctly without needing the whole archive present."""
     from parse_psp_states import (
-        parse_file as parse_states_file, STATE_NAME_ALIASES,
-        STATE_TO_REGION, UNRECOVERABLE_STATE_LABELS, COLS,
+        parse_file as parse_states_file,
+        STATE_NAME_ALIASES,
+        STATE_TO_REGION,
+        UNRECOVERABLE_STATE_LABELS,
+        COLS,
     )
 
     rows = parse_states_file(str(raw_file))
@@ -171,8 +180,10 @@ def append_study3(raw_file: Path) -> bool:
     new_rows["region"] = new_rows["state"].map(STATE_TO_REGION)
     unmapped = new_rows.loc[new_rows["region"].isna(), "state"].unique().tolist()
     if unmapped:
-        print(f"  study3_states: WARNING -- {len(unmapped)} state(s) not in STATE_TO_REGION, "
-              f"row(s) will have a null region until the map is updated: {unmapped}")
+        print(
+            f"  study3_states: WARNING -- {len(unmapped)} state(s) not in STATE_TO_REGION, "
+            f"row(s) will have a null region until the map is updated: {unmapped}"
+        )
 
     col_order = ["date", "region", "state"] + COLS
     new_rows = new_rows[col_order]
@@ -250,18 +261,20 @@ def append_study2(raw_file: Path) -> bool:
     s1["date"] = s1["date"].astype(str)
     s1_day = s1[s1["date"] == new_date]
     if s1_day.empty:
-        print(f"  study2_scada: {new_date} is not in study1_daily.csv yet -- skipping "
-              f"(its daily columns are joined from there). The next scan retries it.")
+        print(
+            f"  study2_scada: {new_date} is not in study1_daily.csv yet -- skipping "
+            f"(its daily columns are joined from there). The next scan retries it."
+        )
         return False
     shared = [c for c in new_rows.columns if c in s1_day.columns and c != "date"]
     ours = new_rows[shared].iloc[0]
     theirs = s1_day[shared].iloc[0]
-    diff = [c for c in shared
-            if not (pd.isna(ours[c]) and pd.isna(theirs[c]))
-            and not _same_value(ours[c], theirs[c])]
+    diff = [c for c in shared if not (pd.isna(ours[c]) and pd.isna(theirs[c])) and not _same_value(ours[c], theirs[c])]
     if diff:
-        print(f"  study2_scada: WARNING {new_date}: {len(diff)} daily column(s) differ from "
-              f"study1_daily, which wins on read: {diff[:8]}")
+        print(
+            f"  study2_scada: WARNING {new_date}: {len(diff)} daily column(s) differ from "
+            f"study1_daily, which wins on read: {diff[:8]}"
+        )
     new_rows = study2_io.slim(new_rows, list(s1.columns))
 
     # Align columns
@@ -363,6 +376,7 @@ def run_guard():
     print("\nChecking for report changes and column health...")
     try:
         import report_guard as g
+
         frames = g.load_frames()
         n = 0
         for f in PROCESSED_FILES:
@@ -373,8 +387,11 @@ def run_guard():
             for line in g.check_health(d, frames) if d else []:
                 print(f"  DATA HEALTH: {line}")
                 n += 1
-        print("  No report changes or broken columns found." if n == 0 else
-              f"  {n} finding(s). Data was still saved; see Pipeline/docs/report_guard_notes.md.")
+        print(
+            "  No report changes or broken columns found."
+            if n == 0
+            else f"  {n} finding(s). Data was still saved; see Pipeline/docs/report_guard_notes.md."
+        )
     except Exception as e:  # the guard must never break the update
         print(f"  GUARD ERROR: report_guard failed -- {e!r}")
 
@@ -397,15 +414,21 @@ def scan_and_parse(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> tuple[bool, bo
     # A PDF-only day has no 15-minute data, so once study1 and study3 have it
     # there is nothing left to read; without this it is re-parsed on every scan.
     done_pdf = _dates_in_all_csvs((STUDY1_CSV, STUDY3_CSV))
-    raw_files = [f for f in raw_files if not (f.suffix.lower() == ".pdf" and _parse_file_date(f).isoformat() in done_pdf)]
+    raw_files = [
+        f for f in raw_files if not (f.suffix.lower() == ".pdf" and _parse_file_date(f).isoformat() in done_pdf)
+    ]
 
     if not raw_files:
-        print(f"No unparsed raw files in Dataset/Raw/File3_Raw within the last {lookback_days} days "
-              f"({len(in_window)} checked, all already in the CSVs).")
+        print(
+            f"No unparsed raw files in Dataset/Raw/File3_Raw within the last {lookback_days} days "
+            f"({len(in_window)} checked, all already in the CSVs)."
+        )
         return False, False, False
 
-    print(f"Scanning {len(raw_files)} unparsed file(s) from {cutoff} onward "
-          f"({len(in_window)} in window, {len(all_files)} total).")
+    print(
+        f"Scanning {len(raw_files)} unparsed file(s) from {cutoff} onward "
+        f"({len(in_window)} in window, {len(all_files)} total)."
+    )
     s1_any = False
     s2_any = False
     s3_any = False
@@ -436,8 +459,10 @@ def scan_and_parse(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> tuple[bool, bo
         s3_any = s3_any or s3
 
     if scan_errors:
-        print(f"\n{len(scan_errors)} file(s) hit errors during scan (see above) -- "
-              f"any rows successfully appended before/around them are still kept.")
+        print(
+            f"\n{len(scan_errors)} file(s) hit errors during scan (see above) -- "
+            f"any rows successfully appended before/around them are still kept."
+        )
 
     return s1_any, s2_any, s3_any
 
@@ -445,11 +470,18 @@ def scan_and_parse(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> tuple[bool, bo
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", help="Target data date (YYYY-MM-DD). Default: yesterday.")
-    parser.add_argument("--scan", action="store_true",
-                        help="Parse all unparsed files in Dataset/Raw/File3_Raw (used for push-triggered runs).")
-    parser.add_argument("--lookback", type=int, default=DEFAULT_LOOKBACK_DAYS,
-                        help="With --scan: only consider raw files dated within this many days "
-                             f"(default {DEFAULT_LOOKBACK_DAYS}). Days already in the CSVs are skipped cheaply.")
+    parser.add_argument(
+        "--scan",
+        action="store_true",
+        help="Parse all unparsed files in Dataset/Raw/File3_Raw (used for push-triggered runs).",
+    )
+    parser.add_argument(
+        "--lookback",
+        type=int,
+        default=DEFAULT_LOOKBACK_DAYS,
+        help="With --scan: only consider raw files dated within this many days "
+        f"(default {DEFAULT_LOOKBACK_DAYS}). Days already in the CSVs are skipped cheaply.",
+    )
     args = parser.parse_args()
 
     from download_psp_new import stem
@@ -461,8 +493,7 @@ def main():
 
     # ── Scan mode: parse whatever is already in File3_Raw ────────────────────
     if args.scan:
-        print(f"Scan mode: parsing all unparsed files in Dataset/Raw/File3_Raw "
-              f"(last {args.lookback} days)...")
+        print(f"Scan mode: parsing all unparsed files in Dataset/Raw/File3_Raw (last {args.lookback} days)...")
         s1_changed, s2_changed, s3_changed = scan_and_parse(lookback_days=args.lookback)
     else:
         # ── Download mode: fetch a specific or today's file ──────────────────

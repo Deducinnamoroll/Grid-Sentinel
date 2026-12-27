@@ -8,22 +8,24 @@ from dashboard_insights import _fmt_mw, build_day_summary, build_records, build_
 
 def frame(peaks, start="2025-01-01", **over):
     n = len(peaks)
-    d = pd.DataFrame({
-        "date": pd.date_range(start, periods=n, freq="D"),
-        "max_demand_met_total_mw": peaks,
-        "energy_met_total_mu": [4000.0] * n,
-        "solar_gen_total_mu": [500.0] * n,
-        "wind_gen_total_mu": [200.0] * n,
-        "share_res_pct": [15.0] * n,
-        "energy_shortage_total_mu": [0.0] * n,
-        "peak_shortage_total_mw": [0.0] * n,
-        "freq_pct_below_499": [10.0] * n,
-        "freq_pct_above_5005": [15.0] * n,
-        "gen_total_mu": [4500.0] * n,
-        "gen_coal_mu": [3150.0] * n,
-        "gen_res_mu": [720.0] * n,
-        "gen_hydro_mu": [270.0] * n,
-    })
+    d = pd.DataFrame(
+        {
+            "date": pd.date_range(start, periods=n, freq="D"),
+            "max_demand_met_total_mw": peaks,
+            "energy_met_total_mu": [4000.0] * n,
+            "solar_gen_total_mu": [500.0] * n,
+            "wind_gen_total_mu": [200.0] * n,
+            "share_res_pct": [15.0] * n,
+            "energy_shortage_total_mu": [0.0] * n,
+            "peak_shortage_total_mw": [0.0] * n,
+            "freq_pct_below_499": [10.0] * n,
+            "freq_pct_above_5005": [15.0] * n,
+            "gen_total_mu": [4500.0] * n,
+            "gen_coal_mu": [3150.0] * n,
+            "gen_res_mu": [720.0] * n,
+            "gen_hydro_mu": [270.0] * n,
+        }
+    )
     for k, v in over.items():
         d[k] = v
     return d
@@ -55,9 +57,9 @@ def test_summary_month_record_beats_highest_since():
     # 400 days: a 200 peak early in the first January, then a lower peak this
     # January that still beats every earlier January day.
     peaks = [150] * 400
-    peaks[10] = 200   # 2025-01-11, all-time high
+    peaks[10] = 200  # 2025-01-11, all-time high
     peaks[100] = 190  # April 2025
-    peaks[-1] = 180   # 2026-02-04 is the last day, so make it January instead
+    peaks[-1] = 180  # 2026-02-04 is the last day, so make it January instead
     d = frame(peaks, start="2024-12-01")
     last = d["date"].iloc[-1]
     assert last.month == 1
@@ -78,14 +80,16 @@ def test_summary_shortage_wording():
     d = frame([100, 110])
     assert build_day_summary(d)["sentences"][-1] == "No measurable demand went unserved."
     d.loc[1, ["energy_shortage_total_mu", "peak_shortage_total_mw"]] = [11.8, 1283]
-    assert build_day_summary(d)["sentences"][-1] == "11.8 MU of demand went unserved, with a peak shortfall of 1,283 MW."
+    assert (
+        build_day_summary(d)["sentences"][-1] == "11.8 MU of demand went unserved, with a peak shortfall of 1,283 MW."
+    )
 
 
 def test_calendar_demand_is_share_of_its_years_peak():
-    peaks = [100.0] * 400            # 2019-01-01 .. 2020-02-04
-    peaks[10] = 200.0                # 2019's highest
-    peaks[50] = 0.0                  # a bad report (0 MW) is a gap, not a calm day
-    peaks[380] = 125.0               # 2020's highest so far
+    peaks = [100.0] * 400  # 2019-01-01 .. 2020-02-04
+    peaks[10] = 200.0  # 2019's highest
+    peaks[50] = 0.0  # a bad report (0 MW) is a gap, not a calm day
+    peaks[380] = 125.0  # 2020's highest so far
     cal = build_stress_calendar(frame(peaks, start="2019-01-01"))
     assert cal["demandPct"][0] == 50.0
     assert cal["demandPct"][10] == 100.0

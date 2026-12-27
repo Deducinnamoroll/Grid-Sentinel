@@ -44,8 +44,16 @@ from study2_io import load_study2  # noqa: E402
 
 Y = "violation_lead"
 LIVE = dict(n_estimators=500, learning_rate=0.05)
-REG = dict(n_estimators=1000, learning_rate=0.03, num_leaves=15, min_child_samples=200,
-           colsample_bytree=0.7, subsample=0.8, subsample_freq=1, reg_lambda=5)
+REG = dict(
+    n_estimators=1000,
+    learning_rate=0.03,
+    num_leaves=15,
+    min_child_samples=200,
+    colsample_bytree=0.7,
+    subsample=0.8,
+    subsample_freq=1,
+    reg_lambda=5,
+)
 
 
 def lead(event: pd.Series) -> np.ndarray:
@@ -84,7 +92,9 @@ def add_candidates(df: pd.DataFrame) -> pd.DataFrame:
     out["freq_roll4_min"] = fq.rolling("60min").min().values
     out["freq_roll4_max"] = fq.rolling("60min").max().values
     for c in ("thermal_mw", "hydro_mw", "gas_mw", "net_trans_exchange_mw"):
-        out[c.replace("_mw", "") + "_delta"] = (s[c] - pd.Series(ago(s[c], pd.Timedelta(minutes=15)), index=s.index)).values
+        out[c.replace("_mw", "") + "_delta"] = (
+            s[c] - pd.Series(ago(s[c], pd.Timedelta(minutes=15)), index=s.index)
+        ).values
     out["gen_minus_demand"] = (s["total_gen_mw"] - s["demand_met_mw"]).values
     for side, cond in (("low", fq < f.FREQ_LOW), ("high", fq > f.FREQ_HIGH)):
         out[f"lead_{side}"] = lead(cond.astype(float).where(fq.notna()))
@@ -105,13 +115,24 @@ GROUPS = {
     "generation deltas": ["thermal_delta", "hydro_delta", "gas_delta", "net_trans_exchange_delta", "gen_minus_demand"],
 }
 ALL = BASE + sum(GROUPS.values(), [])
-PICK = BASE + GROUPS["current frequency"] + GROUPS["same slot past days"] + GROUPS["1-hour freq range"] + GROUPS["recent violations"]
+PICK = (
+    BASE
+    + GROUPS["current frequency"]
+    + GROUPS["same slot past days"]
+    + GROUPS["1-hour freq range"]
+    + GROUPS["recent violations"]
+)
 
 
 def fit(tr, va, cols, params, target):
     m = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
-    m.fit(tr[cols], tr[target], eval_set=[(va[cols], va[target])], eval_metric="average_precision",
-          callbacks=[lgb.early_stopping(50, verbose=False)])
+    m.fit(
+        tr[cols],
+        tr[target],
+        eval_set=[(va[cols], va[target])],
+        eval_metric="average_precision",
+        callbacks=[lgb.early_stopping(50, verbose=False)],
+    )
     return m, f.fit_platt(m.predict_proba(va[cols])[:, 1], va[target])
 
 
@@ -206,8 +227,11 @@ def ramp_main():
         row("+ " + g, y, p1, f"{p_better(y, p1, p0, dates):.2f}")
     allc = BASE + sum(RAMP_GROUPS.values(), [])
     best, best_ap, best_cols, best_prm = None, -1, None, None
-    for name, cols, prm in (("all additions", allc, LIVE), ("live inputs, regularised", BASE, REG),
-                            ("all additions, regularised", allc, REG)):
+    for name, cols, prm in (
+        ("all additions", allc, LIVE),
+        ("live inputs, regularised", BASE, REG),
+        ("all additions, regularised", allc, REG),
+    ):
         p1, it = walk(d, cols, prm, R)
         row(name, y, p1, f"{p_better(y, p1, p0, dates):.2f}  iterations {min(it)} to {max(it)}")
         if ap(y, p1) > best_ap:
@@ -228,8 +252,10 @@ def ramp_main():
             acc.append(cal(m.predict_proba(t[cols])[:, 1]))
         ys.append(t[R].values)
     ys, a, b = map(np.concatenate, (ys, a, b))
-    print(f"\n  live path, {len(days)} days, base rate {ys.mean():.3f}: live PR-AUC {ap(ys, a):.3f} Brier {brier(ys, a):.4f}; "
-          f"{best_name} PR-AUC {ap(ys, b):.3f} Brier {brier(ys, b):.4f}")
+    print(
+        f"\n  live path, {len(days)} days, base rate {ys.mean():.3f}: live PR-AUC {ap(ys, a):.3f} Brier {brier(ys, a):.4f}; "
+        f"{best_name} PR-AUC {ap(ys, b):.3f} Brier {brier(ys, b):.4f}"
+    )
 
 
 def main():
@@ -262,8 +288,12 @@ def main():
     print("\n2. COMBINATIONS AND SETTINGS  [walk]")
     print(head)
     best = None
-    for name, cols, prm in (("picked four groups", PICK, LIVE), ("live features, regularised", BASE, REG),
-                            ("all additions, regularised", ALL, REG), ("picked four, regularised", PICK, REG)):
+    for name, cols, prm in (
+        ("picked four groups", PICK, LIVE),
+        ("live features, regularised", BASE, REG),
+        ("all additions, regularised", ALL, REG),
+        ("picked four, regularised", PICK, REG),
+    ):
         p1, it = walk(d, cols, prm)
         row(name, y, p1, f"{p_better(y, p1, p0, dates):.2f}  iterations {min(it)} to {max(it)}")
         if name == "picked four, regularised":
@@ -279,7 +309,9 @@ def main():
     yo = dd[dd.date >= "2026-01-01"]["ob_lead"].values
     for name, cols in (("live features", BASE), ("picked four", PICK)):
         po, _ = walk(dd, cols, REG, "ob_lead")
-        print(f"  49.9-50.05 Hz target, {name:<14} base rate {yo.mean():.3f}  PR-AUC {ap(yo, po):.3f}  ROC {auc(yo, po):.3f}")
+        print(
+            f"  49.9-50.05 Hz target, {name:<14} base rate {yo.mean():.3f}  PR-AUC {ap(yo, po):.3f}  ROC {auc(yo, po):.3f}"
+        )
 
     print("\n3. BY MONTH  [walk]  PR-AUC, live against picked four, regularised")
     mo = pd.to_datetime(dates).to_period("M")
@@ -299,8 +331,10 @@ def main():
             acc.append(cal(m.predict_proba(t[cols])[:, 1]))
         ys.append(t[Y].values)
     ys, a, b = map(np.concatenate, (ys, a, b))
-    print(f"  {len(days)} days, base rate {ys.mean():.3f}: live PR-AUC {ap(ys, a):.3f} Brier {brier(ys, a):.4f}; "
-          f"new PR-AUC {ap(ys, b):.3f} Brier {brier(ys, b):.4f}")
+    print(
+        f"  {len(days)} days, base rate {ys.mean():.3f}: live PR-AUC {ap(ys, a):.3f} Brier {brier(ys, a):.4f}; "
+        f"new PR-AUC {ap(ys, b):.3f} Brier {brier(ys, b):.4f}"
+    )
 
     tr = d[d.date <= "2026-11-07"]
     m, _ = fit(tr, d[(d.date > "2026-11-07")], PICK, REG, Y)

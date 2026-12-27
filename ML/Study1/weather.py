@@ -37,8 +37,9 @@ NATIONAL_VARS = AREA_VARS + ["nr_tmean_c"]
 REGIONS = ["NR", "WR", "SR", "ER", "NER"]
 REGIONAL_VARS = [f"{r.lower()}_tmax_c" for r in REGIONS] + [f"{r.lower()}_precip_mm" for r in REGIONS]
 MODEL_VARS = NATIONAL_VARS + REGIONAL_VARS  # the national demand model (predict.py)
-CHANGE_VARS = (["tmax_c", "tmean_c", "app_tmax_c", "cdd", "hdd", "nr_tmean_c", "precip_mm"]
-               + [f"{r.lower()}_tmax_c" for r in REGIONS])
+CHANGE_VARS = ["tmax_c", "tmean_c", "app_tmax_c", "cdd", "hdd", "nr_tmean_c", "precip_mm"] + [
+    f"{r.lower()}_tmax_c" for r in REGIONS
+]
 
 
 def feature_names(vars_=NATIONAL_VARS) -> list:
@@ -90,8 +91,9 @@ def national_weather(wx: pd.DataFrame) -> pd.DataFrame:
     return out.dropna().rename_axis("date").reset_index()
 
 
-def weather_features(feat: pd.DataFrame, made_wx: pd.DataFrame, target_wx: pd.DataFrame,
-                     vars_=NATIONAL_VARS) -> pd.DataFrame:
+def weather_features(
+    feat: pd.DataFrame, made_wx: pd.DataFrame, target_wx: pd.DataFrame, vars_=NATIONAL_VARS
+) -> pd.DataFrame:
     """Adds WEATHER_FEATURES to a feature table with `date` (made day) and
     `target_date`. made_wx: weather of the made day (observed); target_wx:
     weather of the target day (observed in training, forecast when live)."""

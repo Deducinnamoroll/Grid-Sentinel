@@ -42,9 +42,15 @@ C. Growth at the same season, June 2027 against June 2026 (30.3 GWh a day).
 def climbs(d):
     """GW from 01:00-04:45 to 07:00-08:45, per day, for need, coal, hydro and storage."""
     slot = d["time"].str.slice(0, 5)
-    k = pd.DataFrame({"date": d["date"], "coal": d["thermal_mw"], "hydro": d["hydro_mw"],
-                      "need": d["net_demand_met_mw"] - d["storage_demand_mw"].fillna(0),
-                      "storage": d["storage_gen_mw"].fillna(0) - d["storage_demand_mw"].fillna(0)})
+    k = pd.DataFrame(
+        {
+            "date": d["date"],
+            "coal": d["thermal_mw"],
+            "hydro": d["hydro_mw"],
+            "need": d["net_demand_met_mw"] - d["storage_demand_mw"].fillna(0),
+            "storage": d["storage_gen_mw"].fillna(0) - d["storage_demand_mw"].fillna(0),
+        }
+    )
     part = lambda a, b: k[(slot >= a) & (slot <= b)].groupby("date").mean() / 1000
     return (part("07:00", "08:45") - part("01:00", "04:45")).dropna()
 
@@ -60,7 +66,10 @@ def gap(c, train, test):
 def ci(x, n=2000):
     """95% interval of the mean, whole weeks drawn with replacement."""
     weeks = [g.values for _, g in x.groupby(pd.Grouper(freq="7D")) if len(g)]
-    return np.percentile([np.concatenate([weeks[i] for i in RNG.integers(0, len(weeks), len(weeks))]).mean() for _ in range(n)], [2.5, 97.5])
+    return np.percentile(
+        [np.concatenate([weeks[i] for i in RNG.integers(0, len(weeks), len(weeks))]).mean() for _ in range(n)],
+        [2.5, 97.5],
+    )
 
 
 def verdict(name, x, lo=None, hi=None):
@@ -76,16 +85,20 @@ def main():
     c = climbs(d)
     print("1. FIRST 22 DAYS OF DECEMBER, climb in GW")
     for y in (2024, 2025, 2026):
-        k = c[f"{y}-12-01":f"{y}-12-22"]
-        print(f"  {y} ({len(k)} days): need {k.need.mean():.1f}, coal {k.coal.mean():.1f} ({k.coal.sum() / k.need.sum():.0%}), hydro {k.hydro.mean():.1f}, storage {k.storage.mean():.1f}")
+        k = c[f"{y}-12-01" : f"{y}-12-22"]
+        print(
+            f"  {y} ({len(k)} days): need {k.need.mean():.1f}, coal {k.coal.mean():.1f} ({k.coal.sum() / k.need.sum():.0%}), hydro {k.hydro.mean():.1f}, storage {k.storage.mean():.1f}"
+        )
 
     ix, win = c.index, c.index.month.isin(WINTER)
     first, second = win & (ix < "2025-06-01"), win & (ix >= "2025-06-01") & (ix < "2026-04-01")
     now = win & (ix >= "2026-11-01")
     print("\n2. COAL AGAINST ITS USUAL SHARE OF THE CLIMB (GW)")
-    for name, train, test in (("this winter, learned from the two before", first | second, now),
-                              ("this winter, learned from 2024-25 only", first, now),
-                              ("check: last winter, learned from 2024-25", first, second)):
+    for name, train, test in (
+        ("this winter, learned from the two before", first | second, now),
+        ("this winter, learned from 2024-25 only", first, now),
+        ("check: last winter, learned from 2024-25", first, second),
+    ):
         g, r2 = gap(c, train, test)
         print(f"  {name} (R2 {r2:.2f})")
         for m, x in g.groupby(g.index.to_period("M")):
@@ -95,12 +108,21 @@ def main():
     print("\n3. COAL OVER THE WHOLE DAY, first 22 days of December (GW)")
     d["slot"] = d["time"].str.slice(0, 5)
     for y in (2024, 2025, 2026):
-        t = d[d["date"].between(f"{y}-12-01", f"{y}-12-22")].pivot_table(index="date", columns="slot", values="thermal_mw") / 1000
-        print(f"  {y}: night {t.loc[:, '01:00':'04:45'].mean(axis=1).mean():.0f}, morning high {t.loc[:, '06:00':'09:45'].max(axis=1).mean():.0f}, "
-              f"midday low {t.loc[:, '11:00':'14:45'].min(axis=1).mean():.0f}, highest minus lowest {(t.max(axis=1) - t.min(axis=1)).mean():.0f}")
+        t = (
+            d[d["date"].between(f"{y}-12-01", f"{y}-12-22")].pivot_table(
+                index="date", columns="slot", values="thermal_mw"
+            )
+            / 1000
+        )
+        print(
+            f"  {y}: night {t.loc[:, '01:00':'04:45'].mean(axis=1).mean():.0f}, morning high {t.loc[:, '06:00':'09:45'].max(axis=1).mean():.0f}, "
+            f"midday low {t.loc[:, '11:00':'14:45'].min(axis=1).mean():.0f}, highest minus lowest {(t.max(axis=1) - t.min(axis=1)).mean():.0f}"
+        )
 
     print("\n4. STORAGE, OR THE COAL SHORTAGE OF AUTUMN 2026?  daily gap since 15 October")
-    coal = pd.read_csv(REPO / "Dataset/cea_coal_daily.csv", parse_dates=["date"]).drop_duplicates("date").set_index("date")
+    coal = (
+        pd.read_csv(REPO / "Dataset/cea_coal_daily.csv", parse_dates=["date"]).drop_duplicates("date").set_index("date")
+    )
     out = pd.read_csv(REPO / "Dataset/cea_outages_daily.csv", parse_dates=["date"])
     out = out[out["region"] == "All"].drop_duplicates("date").set_index("date").drop(columns="region").sum(axis=1)
     g, _ = gap(c, first | second, ix >= "2026-10-15")
@@ -108,12 +130,20 @@ def main():
     for cols in (["storage"], ["critical"], ["storage", "critical"]):
         r = sm.OLS(z["gap"], sm.add_constant(z[cols])).fit(cov_type="HAC", cov_kwds={"maxlags": 7})
         lim = r.conf_int()
-        print(f"  {len(z)} days, R2 {r.rsquared:.2f}: " + "; ".join(f"{k} {r.params[k]:+.2f} ({lim.loc[k, 0]:+.2f} to {lim.loc[k, 1]:+.2f})" for k in cols))
-    print("  by half month:\n" + z.groupby([z.index.to_period("M"), np.where(z.index.day < 16, "1-15", "16-")]).mean().round(1).to_string())
+        print(
+            f"  {len(z)} days, R2 {r.rsquared:.2f}: "
+            + "; ".join(f"{k} {r.params[k]:+.2f} ({lim.loc[k, 0]:+.2f} to {lim.loc[k, 1]:+.2f})" for k in cols)
+        )
+    print(
+        "  by half month:\n"
+        + z.groupby([z.index.to_period("M"), np.where(z.index.day < 16, "1-15", "16-")]).mean().round(1).to_string()
+    )
     top = d[d["slot"].between("07:00", "08:45")].groupby("date")["thermal_mw"].max()
     spare = ((coal["capacity_mw"] - out - top) / 1000).dropna()
-    print("  coal capacity not in outage minus its morning high, 1 to 22 December (GW):",
-          {y: round(float(spare[f"{y}-12-01":f"{y}-12-22"].mean()), 1) for y in (2024, 2025, 2026)})
+    print(
+        "  coal capacity not in outage minus its morning high, 1 to 22 December (GW):",
+        {y: round(float(spare[f"{y}-12-01" : f"{y}-12-22"].mean()), 1) for y in (2024, 2025, 2026)},
+    )
 
     print("\n5. PREDICTIONS\n" + PREDICTIONS)
     charge = d.assign(h=d["slot"].str[:2].astype(int)).dropna(subset=["storage_demand_mw"])

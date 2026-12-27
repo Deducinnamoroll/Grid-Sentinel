@@ -1,4 +1,5 @@
 """hour_boundary.py: the jump measure ignores trends and finds a spike on the hour."""
+
 import sys
 from pathlib import Path
 
@@ -27,8 +28,13 @@ def test_spike_on_the_hour_is_measured_in_mhz():
 
 
 def test_missing_days_and_faults_stay_missing():
-    df = pd.DataFrame({"date": pd.to_datetime(["2026-01-01", "2026-01-03", "2026-01-03"]),
-                       "time": ["00:00", "00:00", "00:15"], "freq_hz": [50.0, 50.1, 0.0]})
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2026-01-01", "2026-01-03", "2026-01-03"]),
+            "time": ["00:00", "00:00", "00:15"],
+            "freq_hz": [50.0, 50.1, 0.0],
+        }
+    )
     w = grid(df, "freq_hz", 48.5, 51.5)
     assert w.shape == (3, 96)
     assert w.iloc[1].isna().all() and np.isnan(w.iloc[2, 1]) and w.iloc[2, 0] == 50.1

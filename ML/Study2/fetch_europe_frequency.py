@@ -36,14 +36,21 @@ PAUSE = 31  # seconds between requests
 def quarter_hours(payload):
     """The four numbers per quarter-hour from one day's API response."""
     d = payload["data"]
-    s = pd.Series([r["values"]["frequency"] for r in d], dtype=float,
-                  index=pd.to_datetime([r["timestamp"] for r in d], utc=True))
+    s = pd.Series(
+        [r["values"]["frequency"] for r in d], dtype=float, index=pd.to_datetime([r["timestamp"] for r in d], utc=True)
+    )
     s = s[~s.index.duplicated()].sort_index()
     s = s.where((s > 48.5) & (s < 51.5))
     full = lambda f, n: s.resample(f).mean().where(s.resample(f).count() >= 0.8 * n)
     block = full("15min", 900)
-    out = pd.DataFrame({"instant": s.reindex(block.index), "minute": full("1min", 60).reindex(block.index),
-                        "block_after": block, "block_before": block.shift(1)})
+    out = pd.DataFrame(
+        {
+            "instant": s.reindex(block.index),
+            "minute": full("1min", 60).reindex(block.index),
+            "block_after": block,
+            "block_before": block.shift(1),
+        }
+    )
     return out.round(5).rename_axis("utc").reset_index()
 
 

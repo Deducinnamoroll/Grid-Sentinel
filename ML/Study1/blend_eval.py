@@ -55,8 +55,10 @@ def weekday_step(by, made, target, weeks=8):
     gap = pd.Timedelta(days=HORIZON)
     out = np.full(len(made), np.nan)
     for i, t in enumerate(target):
-        r = [by.get(t - pd.Timedelta(days=7 * k), np.nan) / by.get(t - gap - pd.Timedelta(days=7 * k), np.nan) - 1
-             for k in range(1, weeks + 1)]
+        r = [
+            by.get(t - pd.Timedelta(days=7 * k), np.nan) / by.get(t - gap - pd.Timedelta(days=7 * k), np.nan) - 1
+            for k in range(1, weeks + 1)
+        ]
         if np.isfinite(r).any():
             out[i] = np.nanmean(r)
     return out
@@ -66,8 +68,11 @@ def main():
     daily, feat, base, actual_wx, fc_wx, factors = load()
     Xa = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
     Xf = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS)
-    u = ((feat.date >= "2024-01-01").values & Xa[MODEL_FEATURES].notna().all(axis=1).values
-         & Xf[MODEL_FEATURES].notna().all(axis=1).values)
+    u = (
+        (feat.date >= "2024-01-01").values
+        & Xa[MODEL_FEATURES].notna().all(axis=1).values
+        & Xf[MODEL_FEATURES].notna().all(axis=1).values
+    )
     Xa, Xf = Xa[base + MODEL_FEATURES], Xf[base + MODEL_FEATURES]
     today, actual, by = feat[f"{TARGET}_today"].values, feat[TARGET].values, daily.set_index("date")[TARGET]
     last_week = (feat.target_date - pd.Timedelta(days=7)).map(by).values
@@ -79,7 +84,8 @@ def main():
         y = actual - start
         a, b = tr & np.isfinite(y), va & np.isfinite(y)
         m = lgb.LGBMRegressor(n_estimators=1000, **LGB, **kw).fit(
-            Xa[a], y[a], eval_set=[(Xa[b], y[b])], callbacks=[lgb.early_stopping(50, verbose=False)])
+            Xa[a], y[a], eval_set=[(Xa[b], y[b])], callbacks=[lgb.early_stopping(50, verbose=False)]
+        )
         return (m.predict(Xf[u]) + start[u]) * factors[u]
 
     dow = feat.date.dt.dayofweek.values
@@ -102,12 +108,18 @@ def main():
     arms["blend"] = (arms["LightGBM"] + arms["ridge, weekday lag"]) / 2
     a, made, target = actual[u], feat.date[u].values, feat.target_date[u]
     for k in list(arms):
-        arms[k + " + correction"] = weekday_bias(made, target.values, arms[k], a, k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+        arms[k + " + correction"] = weekday_bias(
+            made, target.values, arms[k], a, k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN
+        )
     ok = np.all([np.isfinite(p) for p in arms.values()] + [np.isfinite(a)], axis=0)
     wd, yr = target.dt.dayofweek.values, target.dt.year.values
     live = ape(a, arms[LIVE])[ok]
     print(f"{ok.sum()} test days, {target[ok].min().date()} to {target[ok].max().date()}")
-    print(f"{'':<34}{'MAPE':>6}{'RMSE':>7}{'spread':>8}   " + "".join(f"{y_:>6}" for y_ in np.unique(yr)) + "   DM against live (p)")
+    print(
+        f"{'':<34}{'MAPE':>6}{'RMSE':>7}{'spread':>8}   "
+        + "".join(f"{y_:>6}" for y_ in np.unique(yr))
+        + "   DM against live (p)"
+    )
     for k, p in sorted(arms.items(), key=lambda kv: ape(a, kv[1])[ok].mean()):
         e = ape(a, p)
         spread = pd.Series(((p - a) / a * 100)[ok]).groupby(wd[ok]).mean().std(ddof=0)
@@ -115,13 +127,20 @@ def main():
         if k != LIVE:
             _, dm, pv = dm_test(e[ok], live)
             tail = f"{dm:+.2f} ({pv:.2g})"
-        print(f"{k:<34}{e[ok].mean():>5.2f}%{np.sqrt(np.mean((p - a)[ok] ** 2)):>7,.0f}{spread:>8.2f}   "
-              + "".join(f"{e[ok & (yr == y_)].mean():>6.2f}" for y_ in np.unique(yr)) + f"   {tail}")
+        print(
+            f"{k:<34}{e[ok].mean():>5.2f}%{np.sqrt(np.mean((p - a)[ok] ** 2)):>7,.0f}{spread:>8.2f}   "
+            + "".join(f"{e[ok & (yr == y_)].mean():>6.2f}" for y_ in np.unique(yr))
+            + f"   {tail}"
+        )
     gi = pd.read_csv(REPO / "Dataset/gridindia_forecast_error_daily.csv", parse_dates=["date"])
     gi = gi[gi["measure"] == "peak"].set_index("date")["da_demand_err_pct"]
     for k in (LIVE, "blend + correction"):
-        j = pd.concat([pd.Series(ape(a, arms[k]), index=target.values, name="ours"), gi.rename("nldc")], axis=1, join="inner").dropna()
-        print(f"Against Grid-India, {len(j)} days: {k} {j.ours.mean():.2f}%, Grid-India {j.nldc.mean():.2f}%, ours closer on {(j.ours < j.nldc).mean():.0%}")
+        j = pd.concat(
+            [pd.Series(ape(a, arms[k]), index=target.values, name="ours"), gi.rename("nldc")], axis=1, join="inner"
+        ).dropna()
+        print(
+            f"Against Grid-India, {len(j)} days: {k} {j.ours.mean():.2f}%, Grid-India {j.nldc.mean():.2f}%, ours closer on {(j.ours < j.nldc).mean():.0%}"
+        )
 
 
 def refit(j, f0, y, step=28):
@@ -133,18 +152,25 @@ def refit(j, f0, y, step=28):
     val = known & (j["tdate"] >= f0 - pd.Timedelta(days=365))
     par = {**LGB, "n_jobs": 2}
     m = lgb.LGBMRegressor(n_estimators=2000, **par).fit(
-        j["Xa"][known & ~val], y[known & ~val], eval_set=[(j["Xa"][val], y[val])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        j["Xa"][known & ~val],
+        y[known & ~val],
+        eval_set=[(j["Xa"][val], y[val])],
+        callbacks=[lgb.early_stopping(50, verbose=False)],
+    )
     m = lgb.LGBMRegressor(n_estimators=max(m.best_iteration_, 50), **par).fit(j["Xa"][known], y[known])
     tree = m.predict(j["Xf"][test])
     rows = known & j["full_a"]
     sc = StandardScaler().fit(j["A"][rows])
-    line = Ridge(alpha=RIDGE_ALPHA).fit(sc.transform(j["A"][rows]), y[rows]).predict(sc.transform(j["B"][test].fillna(0)))
+    line = (
+        Ridge(alpha=RIDGE_ALPHA).fit(sc.transform(j["A"][rows]), y[rows]).predict(sc.transform(j["B"][test].fillna(0)))
+    )
     return np.flatnonzero(test), tree, np.where(j["full_b"][test], (tree + line) / 2, tree)
 
 
 def rolling():
     from joblib import Parallel, delayed
     from paper_eval import part4
+
     daily, feat, base, actual_wx, fc_wx, factors = load()
     Xa = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
     Xf = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS)
@@ -160,8 +186,11 @@ def rolling():
     y, fin = actual - today, np.isfinite(actual - today)
     tr = (feat.date <= "2022-12-31").values & fin
     va = ((feat.date > "2022-12-31") & (feat.date <= "2023-12-31")).values & fin
-    best = lgb.LGBMRegressor(n_estimators=1000, **LGB).fit(
-        Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)]).best_iteration_
+    best = (
+        lgb.LGBMRegressor(n_estimators=1000, **LGB)
+        .fit(Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        .best_iteration_
+    )
     errors = {}
     for k, name in ((1, "LightGBM"), (2, "blend")):
         p = np.full(len(feat), np.nan)
@@ -169,11 +198,31 @@ def rolling():
             p[r[0]] = (r[k] + today[r[0]]) * factors[r[0]]
         ro = pd.DataFrame({"made": feat["date"], "target": feat["target_date"], "actual": actual, "p": p}).dropna()
         ro = ro.sort_values("target").reset_index(drop=True)
-        ro["pred"] = weekday_bias(ro.made.values, ro.target.values, ro.p.values, ro.actual.values,
-                                  k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+        ro["pred"] = weekday_bias(
+            ro.made.values,
+            ro.target.values,
+            ro.p.values,
+            ro.actual.values,
+            k=WEEKDAY_K,
+            shrink=WEEKDAY_SHRINK,
+            min_n=WEEKDAY_MIN,
+        )
         errors[name] = ape(ro.actual, ro.pred)
-        print(f"\n=== {name} + correction, retrained every 28 days: {len(ro)} forecasts, MAPE {errors[name].mean():.2f}%")
-        part4({"ro": ro, "va": va, "tr": tr, "actual": actual, "today": today, "Xa": Xa, "factors": factors, "best_iter": best})
+        print(
+            f"\n=== {name} + correction, retrained every 28 days: {len(ro)} forecasts, MAPE {errors[name].mean():.2f}%"
+        )
+        part4(
+            {
+                "ro": ro,
+                "va": va,
+                "tr": tr,
+                "actual": actual,
+                "today": today,
+                "Xa": Xa,
+                "factors": factors,
+                "best_iter": best,
+            }
+        )
     _, dm, pv = dm_test(errors["blend"].values, errors["LightGBM"].values)
     print(f"\nblend against LightGBM: DM {dm:+.2f} (p {pv:.2g})")
 
@@ -181,6 +230,7 @@ def rolling():
 def one_area(name, kind, series, col, wx):
     """Error of each arm on one region or state. wx: (observed, day-ahead) weather or None."""
     from backtest import AREA_VARS, CALENDAR, HolidayCorrection, build_feature_table, feature_names, make_ahead_target
+
     feat = make_ahead_target(build_feature_table(series, col=col), horizon=HORIZON, col=col)
     feat["target_date"] = feat["date"] + pd.Timedelta(days=HORIZON)
     cols = [c for c in feat.columns if c.startswith((f"{col}_lag", f"{col}_roll")) or c in CALENDAR]
@@ -203,7 +253,8 @@ def one_area(name, kind, series, col, wx):
     if tr.sum() < 365 or va.sum() < 100 or te.sum() < 365:
         return None
     m = lgb.LGBMRegressor(n_estimators=1000, n_jobs=2, **LGB).fit(
-        Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)])
+        Xa[tr], y[tr], eval_set=[(Xa[va], y[va])], callbacks=[lgb.early_stopping(50, verbose=False)]
+    )
     tree = m.predict(Xf[te])
     last_week = (feat.target_date - pd.Timedelta(days=7)).map(by).values
     A, B = (weekday_lags(X, dow, today, last_week) for X in (Xa, Xf))
@@ -213,17 +264,26 @@ def one_area(name, kind, series, col, wx):
         sc = StandardScaler().fit(A[rows])
         ridge[how] = Ridge(alpha=RIDGE_ALPHA).fit(sc.transform(A[rows]), y[rows]).predict(sc.transform(B[te]))
     mix = np.where(full_b[te], (tree + ridge["complete"]) / 2, tree)
-    out = {"area": name, "kind": kind, "n": int(te.sum()), "gaps": int((~full_b[te]).sum()), "naive": ape(actual[te], today[te]).mean()}
+    out = {
+        "area": name,
+        "kind": kind,
+        "n": int(te.sum()),
+        "gaps": int((~full_b[te]).sum()),
+        "naive": ape(actual[te], today[te]).mean(),
+    }
     made, target = feat.date[te].values, feat.target_date[te].values
     e = {}
     for arm, p in (("tree", tree), ("blend", mix), ("zero", (tree + ridge["zero"]) / 2)):
         p = (p + today[te]) * fac[te]
         e[arm] = ape(actual[te], p)
-        e[arm + "+wd"] = ape(actual[te], weekday_bias(made, target, p, actual[te], k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN))
+        e[arm + "+wd"] = ape(
+            actual[te], weekday_bias(made, target, p, actual[te], k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+        )
     out.update({k: v.mean() for k, v in e.items()})
     _, out["dm"], out["p"] = dm_test(e["blend+wd"], e["tree+wd"])
     _, out["dm_wd"], out["p_wd"] = dm_test(e["blend+wd"], e["blend"])
     from predict_states import WEEKDAY_SKIP
+
     live = e["blend+wd" if wx is not None and name not in WEEKDAY_SKIP else "blend"]  # as predict_states.py
     out["live"] = live.mean()
     _, out["dm_naive"], out["p_naive"] = dm_test(live, ape(actual[te], today[te]))
@@ -234,12 +294,18 @@ def areas():
     from joblib import Parallel, delayed
     from paper_eval import holm_bh
     from weather import area_weather
+
     sys.path.insert(0, str(REPO / "Pipeline"))
     from build_dashboard_data import STATE_RENAME
     from predict_states import load_state_series
+
     obs = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
-    fc = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(columns={"target_date": "date"})
-    daily = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    fc = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(
+        columns={"target_date": "date"}
+    )
+    daily = (
+        pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).sort_values("date").reset_index(drop=True)
+    )
     wx = lambda names: (area_weather(obs, names), area_weather(fc, names))
     jobs = []
     for r in ("NR", "WR", "SR", "ER", "NER"):
@@ -249,21 +315,43 @@ def areas():
     wide = load_state_series()
     for s in wide.columns:
         series = pd.DataFrame({"date": wide.index, "max_demand_met_mw": wide[s].values})
-        jobs.append((s, "state" if s in raw else "state, no weather", series, "max_demand_met_mw", wx([raw[s]]) if s in raw else None))
+        jobs.append(
+            (
+                s,
+                "state" if s in raw else "state, no weather",
+                series,
+                "max_demand_met_mw",
+                wx([raw[s]]) if s in raw else None,
+            )
+        )
     t = pd.DataFrame([r for r in Parallel(n_jobs=4)(delayed(one_area)(*j) for j in jobs) if r])
     t["holm"], t["holm_naive"] = holm_bh(t["p"])[0], holm_bh(t["p_naive"])[0]
     pd.set_option("display.width", 200, "display.max_columns", 30)
     print(t.drop(columns=["p", "p_wd", "p_naive"]).round(3).to_string(index=False))
     for kind, g in t.groupby("kind", sort=False):
-        print(f"{kind}, {len(g)}: median {g['tree+wd'].median():.2f}% -> {g['blend+wd'].median():.2f}% (naive {g.naive.median():.2f}%); "
-              f"blend better in {(g['blend+wd'] < g['tree+wd']).sum()}; after Holm better {((g.holm < .05) & (g.dm < 0)).sum()}, "
-              f"worse {((g.holm < .05) & (g.dm > 0)).sum()}; beats naive {((g.holm_naive < .05) & (g.dm_naive < 0)).sum()}; "
-              f"weekday correction helps the blend in {(g['blend+wd'] < g.blend).sum()}")
+        print(
+            f"{kind}, {len(g)}: median {g['tree+wd'].median():.2f}% -> {g['blend+wd'].median():.2f}% (naive {g.naive.median():.2f}%); "
+            f"blend better in {(g['blend+wd'] < g['tree+wd']).sum()}; after Holm better {((g.holm < 0.05) & (g.dm < 0)).sum()}, "
+            f"worse {((g.holm < 0.05) & (g.dm > 0)).sum()}; beats naive {((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()}; "
+            f"weekday correction helps the blend in {(g['blend+wd'] < g.blend).sum()}"
+        )
     if "--write" in sys.argv:
         import json
-        res = {"run": pd.Timestamp.today().strftime("%Y-%m-%d"), "source": "ML/Study1/blend_eval.py --areas",
-               "areas": {x.area: {"kind": x.kind, "n": int(x.n), "naive": round(x.naive, 2), "model": round(x.live, 2),
-                                  "beats_naive": bool(x.holm_naive < 0.05 and x.dm_naive < 0)} for x in t.itertuples()}}
+
+        res = {
+            "run": pd.Timestamp.today().strftime("%Y-%m-%d"),
+            "source": "ML/Study1/blend_eval.py --areas",
+            "areas": {
+                x.area: {
+                    "kind": x.kind,
+                    "n": int(x.n),
+                    "naive": round(x.naive, 2),
+                    "model": round(x.live, 2),
+                    "beats_naive": bool(x.holm_naive < 0.05 and x.dm_naive < 0),
+                }
+                for x in t.itertuples()
+            },
+        }
         (REPO / "ML/Study1/area_results.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
 
 

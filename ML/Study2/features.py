@@ -234,8 +234,9 @@ SHAPE_AHEAD = (1, 2, 3, 4, 8)  # slots ahead described; as tested in shape_audit
 def _slot_history(series: pd.Series, stat, days: int) -> pd.Series:
     """Mean of stat(series) in each clock slot over the `days` days before each
     day, indexed by (day, slot). The day itself is never included."""
-    x = pd.DataFrame({"v": series.values, "day": series.index.normalize(),
-                      "slot": series.index.hour * 4 + series.index.minute // 15})
+    x = pd.DataFrame(
+        {"v": series.values, "day": series.index.normalize(), "slot": series.index.hour * 4 + series.index.minute // 15}
+    )
     w = x.drop_duplicates(["day", "slot"]).pivot(index="day", columns="slot", values="v")
     w = w.reindex(pd.date_range(w.index.min(), w.index.max() + pd.Timedelta(days=1)))
     w = stat(w).where(w.notna()).astype(float)
@@ -307,9 +308,13 @@ def build_study1_residual_signal() -> pd.DataFrame:
     feat_df = study1_features.build_feature_table(df)
     feat_df = study1_features.make_next_day_target(feat_df)
 
-    feature_cols = [c for c in feat_df.columns if
-                     c.startswith(f"{TARGET}_lag") or c.startswith(f"{TARGET}_roll") or
-                     c in ("dow", "month", "year", "is_weekend", "day_of_year")]
+    feature_cols = [
+        c
+        for c in feat_df.columns
+        if c.startswith(f"{TARGET}_lag")
+        or c.startswith(f"{TARGET}_roll")
+        or c in ("dow", "month", "year", "is_weekend", "day_of_year")
+    ]
     feat_df = feat_df.dropna(subset=[f"{TARGET}_lag365", TARGET]).reset_index(drop=True)
 
     train = feat_df[feat_df["year"] <= 2022]
@@ -320,8 +325,7 @@ def build_study1_residual_signal() -> pd.DataFrame:
     X_val, y_val = val[feature_cols], val[TARGET] - val[f"{TARGET}_today"]
 
     model = lgb.LGBMRegressor(n_estimators=500, learning_rate=0.05, random_state=42, verbosity=-1)
-    model.fit(X_train, y_train, eval_set=[(X_val, y_val)],
-              callbacks=[lgb.early_stopping(30, verbose=False)])
+    model.fit(X_train, y_train, eval_set=[(X_val, y_val)], callbacks=[lgb.early_stopping(30, verbose=False)])
 
     preds = model.predict(test[feature_cols]) + test[f"{TARGET}_today"].values
     out = test[["date"]].copy()
@@ -329,8 +333,9 @@ def build_study1_residual_signal() -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
-def build_feature_table(scada_df: pd.DataFrame, study1_residual: pd.DataFrame = None,
-                         violation_lead_slots: int = LEAD_SLOTS) -> pd.DataFrame:
+def build_feature_table(
+    scada_df: pd.DataFrame, study1_residual: pd.DataFrame = None, violation_lead_slots: int = LEAD_SLOTS
+) -> pd.DataFrame:
     """Full pipeline: assumes scada_df is the wide study2 frame (the repo's slim
     study2_scada.csv joined with study1_daily by Pipeline/study2_io.load_study2(), or
     the Kaggle copy, which is already joined) with date parsed as datetime and hhmm
@@ -357,23 +362,48 @@ def build_feature_table(scada_df: pd.DataFrame, study1_residual: pd.DataFrame = 
     return df
 
 
-CORRIDOR_COLS = [c for c in [
-    "ir_er_nr_net_mu", "ir_er_wr_net_mu", "ir_er_sr_net_mu", "ir_er_ner_net_mu",
-    "ir_ner_nr_net_mu", "ir_wr_nr_net_mu", "ir_wr_sr_net_mu",
-    "xb_net_bhutan_mu", "xb_net_nepal_mu", "xb_net_bangladesh_mu", "xb_net_myanmar_mu",
-]]
+CORRIDOR_COLS = [
+    c
+    for c in [
+        "ir_er_nr_net_mu",
+        "ir_er_wr_net_mu",
+        "ir_er_sr_net_mu",
+        "ir_er_ner_net_mu",
+        "ir_ner_nr_net_mu",
+        "ir_wr_nr_net_mu",
+        "ir_wr_sr_net_mu",
+        "xb_net_bhutan_mu",
+        "xb_net_nepal_mu",
+        "xb_net_bangladesh_mu",
+        "xb_net_myanmar_mu",
+    ]
+]
 
 # Kept as a named constant (used directly by 01_eda.ipynb's correlation analysis) even
 # though it's excluded from FEATURE_COLS below -- see that exclusion's comment.
 DAILY_BROADCAST_COLS = ["share_res_pct"] + CORRIDOR_COLS
 
 FEATURE_COLS = [
-    "freq_hz_lag1", "freq_hz_lag2", "freq_hz_lag3",
-    "demand_met_mw_lag1", "demand_met_mw_lag2", "demand_met_mw_lag3",
-    "freq_hz_roll8_std", "demand_delta_roll8_std", "demand_delta_mw",
-    "solar_delta_mw", "solar_roll8_std", "freq_hz_delta", "wind_delta_mw",
-    "hour", "dow", "month", "is_weekend", "is_solar_hr",
-    "net_trans_exchange_mw", "study1_residual_mw",
+    "freq_hz_lag1",
+    "freq_hz_lag2",
+    "freq_hz_lag3",
+    "demand_met_mw_lag1",
+    "demand_met_mw_lag2",
+    "demand_met_mw_lag3",
+    "freq_hz_roll8_std",
+    "demand_delta_roll8_std",
+    "demand_delta_mw",
+    "solar_delta_mw",
+    "solar_roll8_std",
+    "freq_hz_delta",
+    "wind_delta_mw",
+    "hour",
+    "dow",
+    "month",
+    "is_weekend",
+    "is_solar_hr",
+    "net_trans_exchange_mw",
+    "study1_residual_mw",
 ]
 # freq_hz_delta and wind_delta_mw added 2026-07-11 -- the two next-highest correlations
 # with violation_lead from the diagnostic scan that originally found solar_delta_mw
@@ -406,10 +436,18 @@ FEATURE_COLS = [
 # keeps DEFAULT_PARAMS, which scored as well there (PR-AUC 0.853 against 0.857
 # regularised) and never stopped below 54 trees.
 VIOLATION_V1_COLS = FEATURE_COLS + [  # risk-v1; the audits up to 2026-12-23 used these
-    "freq_now", "absdev", "dist_band",
-    "viol_lead_d1", "viol_lead_d2", "viol_lead_d7", "same_slot_7d",
-    "freq_roll4_min", "freq_roll4_max",
-    "viol_now", "viol_4", "viol_24h",
+    "freq_now",
+    "absdev",
+    "dist_band",
+    "viol_lead_d1",
+    "viol_lead_d2",
+    "viol_lead_d7",
+    "same_slot_7d",
+    "freq_roll4_min",
+    "freq_roll4_max",
+    "viol_now",
+    "viol_4",
+    "viol_24h",
 ]
 # risk-v2 (2026-12-23) adds the shape of the hour: PR-AUC 0.333 -> 0.371 in
 # shape_audit.py's 2026 walk-forward (difference +0.019 to +0.052).
@@ -417,13 +455,32 @@ SHAPE_COLS = ["minute", "shape_gap"] + [f"{c}{k}" for k in SHAPE_AHEAD for c in 
 HISTORY_COLS = [f"{c}_{k}" for k in SHAPE_AHEAD for c in ("hist7", "hist28")]
 VIOLATION_FEATURE_COLS = VIOLATION_V1_COLS + SHAPE_COLS + HISTORY_COLS
 RAMP_FEATURE_COLS = FEATURE_COLS + [
-    "minute", "slot", "demand_now", "ramp_now", "ramps_24h",
-    "ramp_lead_d1", "ramp_lead_d2", "ramp_lead_d7", "ramp_same_slot_7d",
-    "delta_yday_next1", "delta_yday_next2", "delta_yday_next3", "delta_yday_next4", "delta_yday_next_max",
+    "minute",
+    "slot",
+    "demand_now",
+    "ramp_now",
+    "ramps_24h",
+    "ramp_lead_d1",
+    "ramp_lead_d2",
+    "ramp_lead_d7",
+    "ramp_same_slot_7d",
+    "delta_yday_next1",
+    "delta_yday_next2",
+    "delta_yday_next3",
+    "delta_yday_next4",
+    "delta_yday_next_max",
 ]
 DEFAULT_PARAMS = dict(n_estimators=500, learning_rate=0.05)
-VIOLATION_PARAMS = dict(n_estimators=1000, learning_rate=0.03, num_leaves=15, min_child_samples=200,
-                        colsample_bytree=0.7, subsample=0.8, subsample_freq=1, reg_lambda=5)
+VIOLATION_PARAMS = dict(
+    n_estimators=1000,
+    learning_rate=0.03,
+    num_leaves=15,
+    min_child_samples=200,
+    colsample_bytree=0.7,
+    subsample=0.8,
+    subsample_freq=1,
+    reg_lambda=5,
+)
 
 
 def model_spec(target: str):

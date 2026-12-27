@@ -43,9 +43,13 @@ URL = "https://npp.gov.in/public-reports/cea/daily/dgr/{:%d-%m-%Y}/dgr10-{:%Y-%m
 DAYS = [d for y in (2023, 2024, 2025, 2026) for d in pd.date_range(f"{y}-06-01", f"{y}-12-22")]
 KINDS = ["long_out", "saving_coal", "no_coal", "spare", "planned", "broken"]
 SAVING = re.compile(r"CONSERVATION")
-NO_COAL = re.compile(r"(?:SHORTAGE|WANT|LACK|NON.?AVAILABILITY|LOW STOCK) OF (?:COAL|FUEL|LIGNITE)|(?:COAL|FUEL|LIGNITE) (?:SHORTAGE|STOCK|NOT AVAILABLE|SUPPLY)")
+NO_COAL = re.compile(
+    r"(?:SHORTAGE|WANT|LACK|NON.?AVAILABILITY|LOW STOCK) OF (?:COAL|FUEL|LIGNITE)|(?:COAL|FUEL|LIGNITE) (?:SHORTAGE|STOCK|NOT AVAILABLE|SUPPLY)"
+)
 MUNDRA = re.compile(r"MUNDRA UM")
-IMPORTED = re.compile(r"MUNDRA|UDUPI|SALAYA|RATNAGIRI|TORANGALLU|ITPCL|MUTHIARA|TROMBAY|SIMHAPURI|THAMMINAPATNAM|MEENAKSHI")      # our own list, the official one could not be opened
+IMPORTED = re.compile(
+    r"MUNDRA|UDUPI|SALAYA|RATNAGIRI|TORANGALLU|ITPCL|MUTHIARA|TROMBAY|SIMHAPURI|THAMMINAPATNAM|MEENAKSHI"
+)  # our own list, the official one could not be opened
 SPARE = re.compile(r"RESERVE SHUT|\bRSD\b|STANDBY|STAND BY|LOW SCHED|LOW SYSTEM|LOW DEMAND|NO DEMAND")
 
 
@@ -62,18 +66,40 @@ def units(x):
     """One row per unit from a report sheet, and the report's all-India total in MW."""
     h = next(i for i in range(15) if str(x.iat[i, 0]).startswith("State/System"))
     find = lambda p: next(j for j in range(x.shape[1]) if re.search(p, str(x.iat[h, j]), re.I))
-    c = {k: find(p) for k, p in {"plant": "^Power Station", "unit": "^Unit", "planned": "^Planned", "major": "Major", "minor": "Minor",
-                                 "other": "^Others", "start": "Time of Maint", "reason": "^Reason"}.items()}
+    c = {
+        k: find(p)
+        for k, p in {
+            "plant": "^Power Station",
+            "unit": "^Unit",
+            "planned": "^Planned",
+            "major": "Major",
+            "minor": "Minor",
+            "other": "^Others",
+            "start": "Time of Maint",
+            "reason": "^Reason",
+        }.items()
+    }
     rows, total = [], None
-    for r in x.iloc[h + 1:].itertuples(index=False):
-        mw = pd.to_numeric(pd.Series([r[c[k]] for k in ("planned", "major", "minor", "other")]).astype(str).str.replace(",", ""), errors="coerce")
+    for r in x.iloc[h + 1 :].itertuples(index=False):
+        mw = pd.to_numeric(
+            pd.Series([r[c[k]] for k in ("planned", "major", "minor", "other")]).astype(str).str.replace(",", ""),
+            errors="coerce",
+        )
         if str(r[0]).strip() == "Total":
             total = mw.sum()
         elif pd.notna(r[c["unit"]]) and mw.notna().any() and not str(r[0]).strip().isdigit():
-            row = {"state": str(r[0]).strip(), "plant": " ".join(str(r[c["plant"]]).upper().split()), "unit": str(r[c["unit"]]), "start": str(r[c["start"]]), "planned": mw.iloc[0] > 0, "mw": mw.sum(), "reason": str(r[c["reason"]]).upper()}
+            row = {
+                "state": str(r[0]).strip(),
+                "plant": " ".join(str(r[c["plant"]]).upper().split()),
+                "unit": str(r[c["unit"]]),
+                "start": str(r[c["start"]]),
+                "planned": mw.iloc[0] > 0,
+                "mw": mw.sum(),
+                "reason": str(r[c["reason"]]).upper(),
+            }
             last = rows[-1] if rows else {}
             if all(last.get(k) == row[k] for k in ("state", "unit", "start", "mw")) and row["start"] != "nan":
-                last["reason"] += " " + row["reason"]        # one unit split over a page break
+                last["reason"] += " " + row["reason"]  # one unit split over a page break
             else:
                 rows.append(row)
     return pd.DataFrame(rows), total
@@ -96,7 +122,7 @@ def main():
     p = argparse.ArgumentParser(description="CEA outage reasons by day")
     p.add_argument("--folder", type=Path, help="read saved files instead of the portal")
     folder = p.parse_args().folder
-    urllib3.disable_warnings()                               # the portal's certificate chain is incomplete, as in Scrapings/fetch_cea.py
+    urllib3.disable_warnings()  # the portal's certificate chain is incomplete, as in Scrapings/fetch_cea.py
     s = requests.Session()
     s.headers["User-Agent"] = "Mozilla/5.0 (Grid-Sentinel research scraper)"
     rows = pd.read_csv(OUT).to_dict("records") if OUT.exists() else []

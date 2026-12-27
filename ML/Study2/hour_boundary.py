@@ -67,8 +67,10 @@ def main():
     print(f"{w.notna().any(axis=1).sum()} days with readings, {w.index.min().date()} to {w.index.max().date()}")
     lo, hi = week_ci(jump, col_mean)
     days = jump.mean(axis=1).dropna()
-    print(f"\n1. SIZE  mean jump {np.nanmean(jump.values):.1f} mHz; above zero on {(days > 0).mean():.1%} of days; "
-          f"95% interval above zero at {(lo > 0).sum()} of 24 hours")
+    print(
+        f"\n1. SIZE  mean jump {np.nanmean(jump.values):.1f} mHz; above zero on {(days > 0).mean():.1%} of days; "
+        f"95% interval above zero at {(lo > 0).sum()} of 24 hours"
+    )
     print(pd.DataFrame({"jump": jump.mean(), "low": lo, "high": hi}).round(0).astype(int).T.to_string())
     print("  by quarter:", jump.mean(axis=1).groupby(jump.index.to_period("Q")).mean().round(0).astype(int).to_dict())
 
@@ -78,32 +80,50 @@ def main():
     for name, f in (("jump", jump), ("change :45 to :00", step_in), ("change :00 to :15", step_out)):
         a, b = week_ci(f, col_mean)
         m = f.mean().values
-        print(f"  {name:<18} up at {(a > 0).sum():>2} hours, down at {(b < 0).sum():>2}, unclear {((a <= 0) & (b >= 0)).sum():>2};"
-              f" mean {m[slope > 0].mean():+.0f} mHz when demand is rising, {m[slope < 0].mean():+.0f} when falling")
+        print(
+            f"  {name:<18} up at {(a > 0).sum():>2} hours, down at {(b < 0).sum():>2}, unclear {((a <= 0) & (b >= 0)).sum():>2};"
+            f" mean {m[slope > 0].mean():+.0f} mHz when demand is rising, {m[slope < 0].mean():+.0f} when falling"
+        )
 
     print("\n3. SHARE OF READINGS OUTSIDE EACH LIMIT (%), by minute of the hour")
     minute = np.arange(96) % 4
-    for name, bad in (("above 50.05", w > 50.05), ("above 50.2", w > 50.2), ("below 49.9", w < 49.9), ("below 49.7", w < 49.7)):
+    for name, bad in (
+        ("above 50.05", w > 50.05),
+        ("above 50.2", w > 50.2),
+        ("below 49.9", w < 49.9),
+        ("below 49.7", w < 49.7),
+    ):
         b = bad.astype(float).where(w.notna())
         ratio = lambda a: np.nanmean(a[:, minute == 0]) / np.nanmean(a[:, minute != 0])
         r = [np.nanmean(b.loc[:, minute == k].values) * 100 for k in range(4)]
         n = b.sum().sum()
         a, c = week_ci(b, ratio, 500)
-        print(f"  {name:<12} :00 {r[0]:5.2f}  :15 {r[1]:5.2f}  :30 {r[2]:5.2f}  :45 {r[3]:5.2f}   on the hour / rest "
-              f"{ratio(b.values):.2f} [{a:.2f}, {c:.2f}], {b.loc[:, minute == 0].sum().sum() / n:.0%} of {int(n)}")
+        print(
+            f"  {name:<12} :00 {r[0]:5.2f}  :15 {r[1]:5.2f}  :30 {r[2]:5.2f}  :45 {r[3]:5.2f}   on the hour / rest "
+            f"{ratio(b.values):.2f} [{a:.2f}, {c:.2f}], {b.loc[:, minute == 0].sum().sum() / n:.0%} of {int(n)}"
+        )
 
     shape = w.shift(1).rolling(28, min_periods=14).mean()
-    flat = pd.DataFrame(np.repeat(np.stack([shape.loc[:, minute == k].values for k in range(4)]).mean(0), 4, axis=1),
-                        index=w.index, columns=w.columns)
+    flat = pd.DataFrame(
+        np.repeat(np.stack([shape.loc[:, minute == k].values for k in range(4)]).mean(0), 4, axis=1),
+        index=w.index,
+        columns=w.columns,
+    )
     ok = shape.notna() & flat.notna() & w.notna()
     print("\n4. NEXT-DAY FREQUENCY, root mean squared error (mHz)")
-    for name, p in (("always 50 Hz", flat * 0 + 50), ("28-day mean, hour level only", flat), ("28-day mean, every quarter-hour", shape)):
+    for name, p in (
+        ("always 50 Hz", flat * 0 + 50),
+        ("28-day mean, hour level only", flat),
+        ("28-day mean, every quarter-hour", shape),
+    ):
         print(f"  {name:<33}{1000 * np.sqrt(np.nanmean(((w - p).where(ok) ** 2).values)):.1f}")
 
     ev = w.loc[:, 66:80]
     low = (ev < 49.7).any(axis=1).where(ev.notna().sum(axis=1) >= 12)
     s = pd.read_csv(REPO / "Dataset/study1_daily.csv", parse_dates=["date"]).set_index("date")
-    j = pd.DataFrame({"low": low.astype(float), "short": pd.to_numeric(s["nonsolar_hr_shortage_mw"], errors="coerce")}).dropna()
+    j = pd.DataFrame(
+        {"low": low.astype(float), "short": pd.to_numeric(s["nonsolar_hr_shortage_mw"], errors="coerce")}
+    ).dropna()
     cut = [-1, 0, 500, 1500, 3000, 1e6]
     names = ["none", "to 500", "500 to 1,500", "1,500 to 3,000", "over 3,000"]
     print("\n5. SHARE OF EVENINGS WITH A READING BELOW 49.7 Hz, by that day's shortage outside solar hours (MW)")
@@ -133,7 +153,9 @@ def main():
     lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
     level = np.polyfit(dj.mean(), jump.mean(), 1)[1]
     print(f"  across the 24 hours: correlation {est[0]:+.2f} ({lo[0]:+.2f} to {hi[0]:+.2f})")
-    print(f"  month by month, each hour's and month's average removed: {est[1]:+.1f} mHz per GW ({lo[1]:+.1f} to {hi[1]:+.1f})")
+    print(
+        f"  month by month, each hour's and month's average removed: {est[1]:+.1f} mHz per GW ({lo[1]:+.1f} to {hi[1]:+.1f})"
+    )
     print(f"  jump expected with no dip in demand: {level:.0f} of {np.nanmean(jump.values):.0f} mHz")
 
 

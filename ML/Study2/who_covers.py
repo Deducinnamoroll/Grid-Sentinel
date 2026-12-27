@@ -26,9 +26,20 @@ import numpy as np
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCES = {"coal": "thermal_mw", "hydro": "hydro_mw", "storage": "storage_gen_mw", "gas": "gas_mw", "nuclear": "nuclear_mw",
-           "other": "others_mw", "imports": "net_trans_exchange_mw"}
-WINDOWS = {"evening, 18:00 to 23:00": ("18:00", "22:45"), "morning, 07:00 to 09:00": ("07:00", "08:45"), "night, 01:00 to 05:00": ("01:00", "04:45")}
+SOURCES = {
+    "coal": "thermal_mw",
+    "hydro": "hydro_mw",
+    "storage": "storage_gen_mw",
+    "gas": "gas_mw",
+    "nuclear": "nuclear_mw",
+    "other": "others_mw",
+    "imports": "net_trans_exchange_mw",
+}
+WINDOWS = {
+    "evening, 18:00 to 23:00": ("18:00", "22:45"),
+    "morning, 07:00 to 09:00": ("07:00", "08:45"),
+    "night, 01:00 to 05:00": ("01:00", "04:45"),
+}
 YEARS = {"2025": ("2025-06-01", "2025-12-22"), "2026": ("2026-06-01", "2026-12-22")}
 
 
@@ -55,7 +66,9 @@ def slopes(z):
 def boot(z, n=1000, seed=0):
     rng = np.random.default_rng(seed)
     weeks = [g for _, g in z.groupby(pd.Grouper(freq="7D")) if len(g)]
-    return pd.DataFrame([slopes(pd.concat([weeks[i] for i in rng.integers(0, len(weeks), len(weeks))])) for _ in range(n)])
+    return pd.DataFrame(
+        [slopes(pd.concat([weeks[i] for i in rng.integers(0, len(weeks), len(weeks))])) for _ in range(n)]
+    )
 
 
 def by_pace(z):
@@ -81,14 +94,23 @@ def pace_change(m, names=("coal", "hydro and storage", "gas"), n=4000, seed=0, p
         rows[pace] = est["2025", pace], est["2026", pace], e, *np.quantile(b, [0.025, 0.975], axis=0), b
     e, b = (rows["between weeks"][i] - rows["within the week"][i] for i in (2, 5))
     rows["between minus within"] = None, None, e, *np.quantile(b, [0.025, 0.975], axis=0), b
-    return {k: pd.DataFrame(v[2:5] if v[0] is None else v[:5], columns=list(names), index=(["2025", "2026"] if v[0] is not None else []) + ["change", "low", "high"]) for k, v in rows.items()}
+    return {
+        k: pd.DataFrame(
+            v[2:5] if v[0] is None else v[:5],
+            columns=list(names),
+            index=(["2025", "2026"] if v[0] is not None else []) + ["change", "low", "high"],
+        )
+        for k, v in rows.items()
+    }
 
 
 def detrended(m):
     """Days measured from a straight line through their month, instead of its average."""
+
     def line(g):
         t = np.arange(len(g)) - (len(g) - 1) / 2
         return g - g.mean() - np.outer(t, t @ (g - g.mean()).to_numpy() / max(t @ t, 1))
+
     return pd.concat([line(g) for _, g in m.groupby(m.index.to_period("M"))])
 
 
@@ -100,7 +122,10 @@ def after_low_frequency(d, a, c, steps):
     own = lambda x: x - x.groupby(key).transform("mean")
     f = own(q["freq_hz"].where(q["freq_hz"].between(49.3, 50.7)))
     out = {}
-    for name, col in {**{k: SOURCES[k] for k in ("coal", "hydro", "storage", "gas")}, "charging": "storage_demand_mw"}.items():
+    for name, col in {
+        **{k: SOURCES[k] for k in ("coal", "hydro", "storage", "gas")},
+        "charging": "storage_demand_mw",
+    }.items():
         x = pd.DataFrame({"y": own(q[col].shift(-steps) - q[col]), "f": f, "before": own(q[col].diff())})[a:c].dropna()
         if len(x) < 1000:
             continue
@@ -125,38 +150,72 @@ def main():
             s, b[y] = slopes(z), boot(z)
             lim = b[y].quantile([0.025, 0.975])
             share = m[a:c].mean() / m[a:c]["need"].mean()
-            print(f"  {y}, {len(z)} days, need varies by {z['need'].std():.1f} GW: " + "; ".join(
-                f"{k} {s[k]:.2f} ({lim.loc[0.025, k]:.2f} to {lim.loc[0.975, k]:.2f}), share {share[k]:.0%}" for k in names[:5]))
+            print(
+                f"  {y}, {len(z)} days, need varies by {z['need'].std():.1f} GW: "
+                + "; ".join(
+                    f"{k} {s[k]:.2f} ({lim.loc[0.025, k]:.2f} to {lim.loc[0.975, k]:.2f}), share {share[k]:.0%}"
+                    for k in names[:5]
+                )
+            )
         diff = (b["2026"].sample(frac=1, random_state=1).reset_index(drop=True) - b["2025"]).quantile([0.025, 0.975])
         s = {y: slopes(within_month(m[a:c])) for y, (a, c) in YEARS.items()}
-        print("  change, 2026 minus 2025: " + "; ".join(f"{k} {s['2026'][k] - s['2025'][k]:+.2f} ({diff.loc[0.025, k]:+.2f} to {diff.loc[0.975, k]:+.2f})" for k in ("coal", "hydro and storage", "gas")))
+        print(
+            "  change, 2026 minus 2025: "
+            + "; ".join(
+                f"{k} {s['2026'][k] - s['2025'][k]:+.2f} ({diff.loc[0.025, k]:+.2f} to {diff.loc[0.975, k]:+.2f})"
+                for k in ("coal", "hydro and storage", "gas")
+            )
+        )
 
     print("\nCHECKS, evening")
     m = daily(d, *WINDOWS["evening, 18:00 to 23:00"])
     week = lambda x: x[x.index.dayofweek < 5]
-    for name, f in {"June to August": lambda x: x[x.index.month <= 8], "September to November": lambda x: x[x.index.month.isin([9, 10, 11])],
-                    "December": lambda x: x[x.index.month == 12], "Mondays to Fridays": week}.items():
+    for name, f in {
+        "June to August": lambda x: x[x.index.month <= 8],
+        "September to November": lambda x: x[x.index.month.isin([9, 10, 11])],
+        "December": lambda x: x[x.index.month == 12],
+        "Mondays to Fridays": week,
+    }.items():
         out = []
         for y, (a, c) in YEARS.items():
             z = within_month(f(m[a:c]))
             s = slopes(z)
             lim = boot(z, 400).quantile([0.025, 0.975])
-            out.append(f"{y} coal {s['coal']:.2f} ({lim.loc[0.025, 'coal']:.2f} to {lim.loc[0.975, 'coal']:.2f}), hydro and storage {s['hydro and storage']:.2f}, gas {s['gas']:.2f}, storage {s['storage']:.2f}")
+            out.append(
+                f"{y} coal {s['coal']:.2f} ({lim.loc[0.025, 'coal']:.2f} to {lim.loc[0.975, 'coal']:.2f}), hydro and storage {s['hydro and storage']:.2f}, gas {s['gas']:.2f}, storage {s['storage']:.2f}"
+            )
         print(f"  {name}: " + " | ".join(out))
 
-    print("\nBY PACE: GW per extra GW of need, 2025 to 2026, for weeks high for their month and days high for their week")
-    line = lambda t: "; ".join(f"{k} " + (f"{t.loc['2025', k]:.2f} to {t.loc['2026', k]:.2f}, " if "2025" in t.index else "") + f"change {t.loc['change', k]:+.2f} ({t.loc['low', k]:+.2f} to {t.loc['high', k]:+.2f})" for k in t)
+    print(
+        "\nBY PACE: GW per extra GW of need, 2025 to 2026, for weeks high for their month and days high for their week"
+    )
+    line = lambda t: "; ".join(
+        f"{k} "
+        + (f"{t.loc['2025', k]:.2f} to {t.loc['2026', k]:.2f}, " if "2025" in t.index else "")
+        + f"change {t.loc['change', k]:+.2f} ({t.loc['low', k]:+.2f} to {t.loc['high', k]:+.2f})"
+        for k in t
+    )
     for w, (lo, hi) in WINDOWS.items():
         for pace, t in pace_change(daily(d, lo, hi)).items():
             print(f"  {w}, {pace}: {line(t)}")
-    for name, x, f in (("months' own trend removed", m, detrended), ("June to August", m[m.index.month <= 8], within_month), ("without December", m[m.index.month < 12], within_month)):
+    for name, x, f in (
+        ("months' own trend removed", m, detrended),
+        ("June to August", m[m.index.month <= 8], within_month),
+        ("without December", m[m.index.month < 12], within_month),
+    ):
         for pace, t in pace_change(x, prepare=f).items():
             print(f"  evening, {name}, {pace}: {line(t)}")
 
     print("\nAFTER LOW FREQUENCY: MW added per 0.1 Hz low")
     for y, (a, c) in YEARS.items():
         for steps in (1, 2, 4):
-            print(f"  {y}, next {15 * steps} minutes: " + "; ".join(f"{k} {v:+.0f} ({v - e:+.0f} to {v + e:+.0f})" for k, (v, e) in after_low_frequency(d, a, c, steps).items()))
+            print(
+                f"  {y}, next {15 * steps} minutes: "
+                + "; ".join(
+                    f"{k} {v:+.0f} ({v - e:+.0f} to {v + e:+.0f})"
+                    for k, (v, e) in after_low_frequency(d, a, c, steps).items()
+                )
+            )
 
 
 if __name__ == "__main__":

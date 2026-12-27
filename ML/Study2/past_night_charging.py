@@ -22,9 +22,11 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
 TRAIN_END, FROM = "2025-10-31", "2025-11"
-VERSIONS = {"temperature": ["c", "T", "sun", "mon"],
-            "+ yearly cycle": ["c", "T", "sun", "mon", "s1", "c1"],
-            "+ half-yearly cycle": ["c", "T", "sun", "mon", "s1", "c1", "s2", "c2"]}
+VERSIONS = {
+    "temperature": ["c", "T", "sun", "mon"],
+    "+ yearly cycle": ["c", "T", "sun", "mon", "s1", "c1"],
+    "+ half-yearly cycle": ["c", "T", "sun", "mon", "s1", "c1", "s2", "c2"],
+}
 
 
 def night(p):
@@ -34,8 +36,19 @@ def night(p):
 
 def features(ix, temp):
     k = 2 * np.pi * ix.dayofyear / 365.25
-    return pd.DataFrame({"c": 1.0, "T": temp.reindex(ix), "sun": ix.dayofweek == 6, "mon": ix.dayofweek == 0,
-                         "s1": np.sin(k), "c1": np.cos(k), "s2": np.sin(2 * k), "c2": np.cos(2 * k)}, index=ix).astype(float)
+    return pd.DataFrame(
+        {
+            "c": 1.0,
+            "T": temp.reindex(ix),
+            "sun": ix.dayofweek == 6,
+            "mon": ix.dayofweek == 0,
+            "s1": np.sin(k),
+            "c1": np.cos(k),
+            "s2": np.sin(2 * k),
+            "c2": np.cos(2 * k),
+        },
+        index=ix,
+    ).astype(float)
 
 
 def estimate(demand, temp, cols, train_end=TRAIN_END):
@@ -60,8 +73,10 @@ def main():
     print("Extra night charging, GW (01:30 to 03:45 above 00:00 to 00:30)")
     print(out.round(1).to_string())
     known = out.dropna()
-    print("\nTypical monthly miss where it can be checked (GW):",
-          {k: round(float(((known[k] - known["published"]) ** 2).mean() ** 0.5), 2) for k in VERSIONS})
+    print(
+        "\nTypical monthly miss where it can be checked (GW):",
+        {k: round(float(((known[k] - known["published"]) ** 2).mean() ** 0.5), 2) for k in VERSIONS},
+    )
 
 
 if __name__ == "__main__":

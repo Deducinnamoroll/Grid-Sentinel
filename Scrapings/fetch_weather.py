@@ -173,11 +173,17 @@ def fetch_archive(start: str, end: str) -> pd.DataFrame:
         y1 = min(pd.Timestamp(year=y0.year, month=12, day=31), pd.Timestamp(end))
         if y0 > y1:
             continue
-        payload = _get(ARCHIVE_URL, {
-            "latitude": lats, "longitude": lons, "timezone": TZ,
-            "start_date": y0.strftime("%Y-%m-%d"), "end_date": y1.strftime("%Y-%m-%d"),
-            "daily": ",".join(DAILY_VARS.values()),
-        })
+        payload = _get(
+            ARCHIVE_URL,
+            {
+                "latitude": lats,
+                "longitude": lons,
+                "timezone": TZ,
+                "start_date": y0.strftime("%Y-%m-%d"),
+                "end_date": y1.strftime("%Y-%m-%d"),
+                "daily": ",".join(DAILY_VARS.values()),
+            },
+        )
         parts.append(_daily_frame(payload, names, "archive"))
         time.sleep(2)
     out = pd.concat(parts, ignore_index=True).drop_duplicates(["date", "state"], keep="last")
@@ -187,11 +193,17 @@ def fetch_archive(start: str, end: str) -> pd.DataFrame:
 
 def fetch_recent_and_ahead(past_days: int = 10, forecast_days: int = 3) -> pd.DataFrame:
     names, lats, lons = _coords()
-    payload = _get(FORECAST_URL, {
-        "latitude": lats, "longitude": lons, "timezone": TZ,
-        "past_days": past_days, "forecast_days": forecast_days,
-        "daily": ",".join(DAILY_VARS.values()),
-    })
+    payload = _get(
+        FORECAST_URL,
+        {
+            "latitude": lats,
+            "longitude": lons,
+            "timezone": TZ,
+            "past_days": past_days,
+            "forecast_days": forecast_days,
+            "daily": ",".join(DAILY_VARS.values()),
+        },
+    )
     return _daily_frame(payload, names, "forecast_api").dropna(subset=["tmax_c"])
 
 
@@ -206,11 +218,17 @@ def fetch_previous_runs(start: str, end: str, have: set = frozenset()) -> pd.Dat
         if m0 > m1 or set(pd.date_range(m0, m1)) <= have:
             continue
         try:
-            payload = _get(PREVIOUS_RUNS_URL, {
-                "latitude": lats, "longitude": lons, "timezone": TZ,
-                "start_date": m0.strftime("%Y-%m-%d"), "end_date": m1.strftime("%Y-%m-%d"),
-                "hourly": ",".join(f"{v}_previous_day1" for v in HOURLY_VARS),
-            })
+            payload = _get(
+                PREVIOUS_RUNS_URL,
+                {
+                    "latitude": lats,
+                    "longitude": lons,
+                    "timezone": TZ,
+                    "start_date": m0.strftime("%Y-%m-%d"),
+                    "end_date": m1.strftime("%Y-%m-%d"),
+                    "hourly": ",".join(f"{v}_previous_day1" for v in HOURLY_VARS),
+                },
+            )
         except RateLimited as exc:
             print(f"  stopped at {m0.date()}: {exc} Run --backfill again later to resume.", flush=True)
             break
@@ -260,8 +278,9 @@ def daily():
     actual = pd.read_csv(ACTUAL_CSV, parse_dates=["date"])
 
     # Recent past: archive where it has caught up, else the forecast API's past days.
-    recent_archive = fetch_archive((today - pd.Timedelta(days=14)).strftime("%Y-%m-%d"),
-                                   (today - pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+    recent_archive = fetch_archive(
+        (today - pd.Timedelta(days=14)).strftime("%Y-%m-%d"), (today - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    )
     api = fetch_recent_and_ahead()
     api_past = api[(api["date"] < today) & ~api["date"].isin(recent_archive["date"].unique())]
     fresh = pd.concat([recent_archive, api_past])
@@ -273,7 +292,9 @@ def daily():
     # the backfilled previous-runs values. A target already logged keeps its first
     # forecast, so a rerun cannot replace it with a later, better-informed one.
     fc = pd.read_csv(FORECAST_CSV, parse_dates=["target_date"]) if FORECAST_CSV.exists() else pd.DataFrame()
-    ahead = api[api["date"] == today + pd.Timedelta(days=1)].rename(columns={"date": "target_date"}).drop(columns="source")
+    ahead = (
+        api[api["date"] == today + pd.Timedelta(days=1)].rename(columns={"date": "target_date"}).drop(columns="source")
+    )
     if not fc.empty:
         have = fc.set_index(["target_date", "state"]).index
         ahead = ahead[~ahead.set_index(["target_date", "state"]).index.isin(have)]

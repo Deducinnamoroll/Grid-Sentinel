@@ -45,7 +45,7 @@ def cuts(need, out, cap):
         n, g = need.iloc[i].values, out.iloc[i].values
         cut = lambda x: n.max() - (n - x).max()
         energy, c = g.sum() / 4, cap.iloc[i]
-        plan = fill(need.iloc[i - 8:i - 1].values.mean(axis=0), energy, c)
+        plan = fill(need.iloc[i - 8 : i - 1].values.mean(axis=0), energy, c)
         rows[need.index[i]] = {"as run": cut(g), "last week's plan": cut(plan), "best": cut(fill(n, energy, c))}
     return pd.DataFrame(rows).T
 
@@ -64,9 +64,13 @@ def main():
     dev = lambda p: (lambda x: x - x.groupby(month).transform("mean"))(p.loc[:, "17:30":"22:45"].mean(axis=1))
     n, g = dev(need), dev(out)
     top, low = n >= n.quantile(0.8), n <= n.quantile(0.2)
-    print(f"  the fifth of evenings with most need against the fifth with least: need {n[top].mean() - n[low].mean():+.1f}, discharge {g[top].mean() - g[low].mean():+.2f}")
+    print(
+        f"  the fifth of evenings with most need against the fifth with least: need {n[top].mean() - n[low].mean():+.1f}, discharge {g[top].mean() - g[low].mean():+.2f}"
+    )
     step = out.diff(axis=1)["17:15"]["2026-11-15":]
-    print(f"  added between 17:00 and 17:15 since 15 November: {step.mean():.1f} GW on average, {step.min():.1f} to {step.max():.1f} over {len(step)} days")
+    print(
+        f"  added between 17:00 and 17:15 since 15 November: {step.mean():.1f} GW on average, {step.min():.1f} to {step.max():.1f} over {len(step)} days"
+    )
     start = (out.loc[:, "16:00":"21:00"] > 2).idxmax(axis=1)
     print("  usual time discharge passes 2 GW:", {str(m): x.mode()[0] for m, x in start.groupby(month)})
 
@@ -78,8 +82,10 @@ def main():
     print(k.round(2).to_string())
     extra = r["last week's plan"] - r["as run"]
     lo, hi = ci(extra)
-    print(f"  all {len(r)} days: {r['as run'].mean():.2f} as run, {r['best'].mean():.2f} at best ({r['as run'].sum() / r['best'].sum():.0%}); "
-          f"last week's plan adds {extra.mean():.2f} ({lo:.2f} to {hi:.2f}) and is better on {(extra > 0).mean():.0%} of days")
+    print(
+        f"  all {len(r)} days: {r['as run'].mean():.2f} as run, {r['best'].mean():.2f} at best ({r['as run'].sum() / r['best'].sum():.0%}); "
+        f"last week's plan adds {extra.mean():.2f} ({lo:.2f} to {hi:.2f}) and is better on {(extra > 0).mean():.0%} of days"
+    )
 
 
 if __name__ == "__main__":

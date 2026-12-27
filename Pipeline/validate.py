@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import study2_io  # noqa: E402
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-REPO_ROOT   = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = REPO_ROOT / "Dataset"
 KNOWN_GAPS_FILE = REPO_ROOT / "Pipeline" / "known_gaps.json"
 NULL_BASELINE_FILE = REPO_ROOT / "Pipeline" / "null_baselines.json"
@@ -38,21 +38,21 @@ NULL_DRIFT_THRESHOLD_PP = 5.0
 
 STUDY1_D = DATASET_DIR / "study1_daily.csv"
 STUDY1_H = DATASET_DIR / "study1_hourly.csv"
-STUDY2   = DATASET_DIR / "study2_scada.csv"
-STUDY3   = DATASET_DIR / "study3_states.csv"
+STUDY2 = DATASET_DIR / "study2_scada.csv"
+STUDY3 = DATASET_DIR / "study3_states.csv"
 
 # ── Baseline thresholds ───────────────────────────────────────────────────────
 BASELINE_ROWS = {
-    "study1_daily":  2660,
+    "study1_daily": 2660,
     "study1_hourly": 46728,
-    "study2_scada":  56796,  # 2026-07-07: full rebuild from all raw XLS files after discovering ~40% of legacy date labels were wrong (day/month transposed)
+    "study2_scada": 56796,  # 2026-07-07: full rebuild from all raw XLS files after discovering ~40% of legacy date labels were wrong (day/month transposed)
     "study3_states": 99000,  # 2026-07-10: first full build, ~2678 dates x ~37 states/UTs/entities
 }
 
 BASELINE_COLS = {
-    "study1_daily":  144,
+    "study1_daily": 144,
     "study1_hourly": 151,
-    "study2_scada":  166,   # storage_demand_mw, storage_gen_mw added 2026-11-20; wide frame (slim file + study1_daily join), not the committed file
+    "study2_scada": 166,  # storage_demand_mw, storage_gen_mw added 2026-11-20; wide frame (slim file + study1_daily join), not the committed file
     "study3_states": 11,  # max_ace_mw added 2026-11-19
 }
 
@@ -87,12 +87,20 @@ def _record(status: str, dataset: str, message: str) -> None:
     print(f"  {tag}  {dataset}: {message}")
 
 
-def ok(dataset: str, message: str)   -> None: _record("PASS", dataset, message)
-def warn(dataset: str, message: str) -> None: _record("WARN", dataset, message)
-def fail(dataset: str, message: str) -> None: _record("FAIL", dataset, message)
+def ok(dataset: str, message: str) -> None:
+    _record("PASS", dataset, message)
+
+
+def warn(dataset: str, message: str) -> None:
+    _record("WARN", dataset, message)
+
+
+def fail(dataset: str, message: str) -> None:
+    _record("FAIL", dataset, message)
 
 
 # ── Loaders ───────────────────────────────────────────────────────────────────
+
 
 def _load(path: Path, label: str) -> pd.DataFrame | None:
     if not path.exists():
@@ -107,10 +115,7 @@ def _load_known_gaps() -> dict:
         return {}
     with open(KNOWN_GAPS_FILE, encoding="utf-8") as fh:
         data = json.load(fh)
-    return {
-        dataset: {entry["date"] for entry in entries}
-        for dataset, entries in data.get("gaps", {}).items()
-    }
+    return {dataset: {entry["date"] for entry in entries} for dataset, entries in data.get("gaps", {}).items()}
 
 
 _KNOWN_GAPS = _load_known_gaps()
@@ -173,9 +178,9 @@ def _check_date_gaps(df: pd.DataFrame, label: str, date_col: str = "date") -> No
 # _reconcile_daily() (Scrapings/parse_psp_*.py: SHARE_TOL_PP, FVI_MAX), which fix
 # these source-side errors at parse time, so a FAIL here means a new source quirk
 # the parser didn't catch or a row written around the parser.
-SHARE_TOL_PP = 1.0   # printed share vs. share recomputed from the gen table
-FVI_MAX      = 5.0   # FVI is a small index; every real day 2018-2026 is < 0.43
-FVI_WARN     = 1.0   # above this is possible but unusual -- worth eyeballing
+SHARE_TOL_PP = 1.0  # printed share vs. share recomputed from the gen table
+FVI_MAX = 5.0  # FVI is a small index; every real day 2018-2026 is < 0.43
+FVI_WARN = 1.0  # above this is possible but unusual -- worth eyeballing
 
 
 def _check_gen_share_and_fvi(df: pd.DataFrame, label: str) -> None:
@@ -188,8 +193,7 @@ def _check_gen_share_and_fvi(df: pd.DataFrame, label: str) -> None:
         total = df["gen_total_mu"].where(df["gen_total_mu"] > 0)
         targets = {
             "share_res_pct": df["gen_res_mu"] / total * 100,
-            "share_nonfossil_pct": (df["gen_hydro_mu"] + df["gen_nuclear_mu"]
-                                    + df["gen_res_mu"]) / total * 100,
+            "share_nonfossil_pct": (df["gen_hydro_mu"] + df["gen_nuclear_mu"] + df["gen_res_mu"]) / total * 100,
         }
         for col, calc in targets.items():
             if col not in df.columns:
@@ -197,8 +201,7 @@ def _check_gen_share_and_fvi(df: pd.DataFrame, label: str) -> None:
             bad = (df[col] - calc).abs() > SHARE_TOL_PP
             if bad.any():
                 dates = sorted(df.loc[bad, "date"].astype(str).str[:10].unique())
-                fail(label, f"{col}: {len(dates)} date(s) differ from gen columns by "
-                            f">{SHARE_TOL_PP} pt: {dates}")
+                fail(label, f"{col}: {len(dates)} date(s) differ from gen columns by >{SHARE_TOL_PP} pt: {dates}")
             else:
                 ok(label, f"{col} agrees with gen columns (within {SHARE_TOL_PP} pt)")
 
@@ -227,6 +230,7 @@ def _check_gen_share_and_fvi(df: pd.DataFrame, label: str) -> None:
 
 
 # ── study1_daily checks ───────────────────────────────────────────────────────
+
 
 def check_study1_daily() -> None:
     label = "study1_daily"
@@ -286,9 +290,9 @@ def check_study1_daily() -> None:
 
     # xb_net = import - export
     for country in XB_COUNTRIES:
-        imp_col  = f"xb_import_{country}_mu"
-        exp_col  = f"xb_export_{country}_mu"
-        net_col  = f"xb_net_{country}_mu"
+        imp_col = f"xb_import_{country}_mu"
+        exp_col = f"xb_export_{country}_mu"
+        net_col = f"xb_net_{country}_mu"
         if not all(c in df.columns for c in [imp_col, exp_col, net_col]):
             continue
         sub = df[[imp_col, exp_col, net_col]].dropna()
@@ -317,6 +321,7 @@ def check_study1_daily() -> None:
 
 # ── study2_scada checks ───────────────────────────────────────────────────────
 
+
 def check_study2_scada() -> None:
     label = "study2_scada"
     if not STUDY2.exists():
@@ -331,11 +336,13 @@ def check_study2_scada() -> None:
     s1 = pd.read_csv(STUDY1_D, low_memory=False)
     dup_cols = [c for c in raw.columns if c in set(s1.columns) and c != "date"]
     if dup_cols:
-        fail(label, f"committed file repeats {len(dup_cols)} study1_daily column(s) "
-                    f"(run python Pipeline/study2_io.py --slim-in-place): {dup_cols[:5]}")
+        fail(
+            label,
+            f"committed file repeats {len(dup_cols)} study1_daily column(s) "
+            f"(run python Pipeline/study2_io.py --slim-in-place): {dup_cols[:5]}",
+        )
     else:
-        ok(label, f"committed file is slim ({len(raw.columns)} cols, "
-                  f"{STUDY2.stat().st_size / 1e6:.1f} MB)")
+        ok(label, f"committed file is slim ({len(raw.columns)} cols, {STUDY2.stat().st_size / 1e6:.1f} MB)")
     orphan = sorted(set(raw["date"].astype(str)) - set(s1["date"].astype(str)))
     if orphan:
         fail(label, f"{len(orphan)} SCADA date(s) have no study1_daily row to join: {orphan[:5]}")
@@ -406,8 +413,11 @@ def check_study2_scada() -> None:
         MIN_SLOTS = 90
         severely_incomplete = slots_per_day[slots_per_day < MIN_SLOTS]
         if len(severely_incomplete):
-            fail(label, f"{len(severely_incomplete)} day(s) with < {MIN_SLOTS} slots "
-                        f"(corrupted source file, not real data): {severely_incomplete.index.tolist()}")
+            fail(
+                label,
+                f"{len(severely_incomplete)} day(s) with < {MIN_SLOTS} slots "
+                f"(corrupted source file, not real data): {severely_incomplete.index.tolist()}",
+            )
         else:
             ok(label, f"no days with < {MIN_SLOTS} slots")
 
@@ -438,6 +448,7 @@ def check_study2_scada() -> None:
 
 
 # ── study1_hourly checks ──────────────────────────────────────────────────────
+
 
 def check_study1_hourly() -> None:
     label = "study1_hourly"
@@ -481,6 +492,7 @@ def check_study1_hourly() -> None:
 
 
 # ── study3_states checks ──────────────────────────────────────────────────────
+
 
 def check_study3_states() -> None:
     label = "study3_states"
@@ -553,10 +565,9 @@ def check_study3_states() -> None:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Validate Grid-Sentinel output datasets."
-    )
+    parser = argparse.ArgumentParser(description="Validate Grid-Sentinel output datasets.")
     parser.add_argument(
         "--only",
         choices=["study1", "study2", "study3", "hourly"],
@@ -564,9 +575,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("  Grid-Sentinel -- validate.py")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
     if args.only == "study1":
         check_study1_daily()
@@ -590,9 +601,9 @@ def main() -> None:
     n_warn = sum(1 for r in _results if r[0] == "WARN")
     n_fail = sum(1 for r in _results if r[0] == "FAIL")
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  PASS: {n_pass}   WARN: {n_warn}   FAIL: {n_fail}")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
     if n_fail:
         print(f"  {n_fail} check(s) failed. Investigate before using the datasets.\n")

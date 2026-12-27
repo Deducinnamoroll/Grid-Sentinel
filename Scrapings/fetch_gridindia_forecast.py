@@ -78,7 +78,9 @@ def _pdf_text(path: str) -> tuple:
         raise FileNotFoundError("listed by the site but not on its file server")
     r.raise_for_status()
     with pdfplumber.open(io.BytesIO(r.content)) as pdf:
-        return "\n".join((p.extract_text() or "") for p in pdf.pages), [t for p in pdf.pages for t in p.extract_tables()]
+        return "\n".join((p.extract_text() or "") for p in pdf.pages), [
+            t for p in pdf.pages for t in p.extract_tables()
+        ]
 
 
 def parse_error_note(text: str) -> dict:
@@ -96,7 +98,8 @@ def parse_error_note(text: str) -> dict:
     return {
         "date": pd.to_datetime(d.group(1), format="%d-%b-%Y").strftime("%Y-%m-%d"),
         "measure": "peak" if dm.group(1).lower().startswith("peak") else "demand_met",
-        "da_demand_err_pct": float(dm.group(2)), "rt_demand_err_pct": float(dm.group(3)),
+        "da_demand_err_pct": float(dm.group(2)),
+        "rt_demand_err_pct": float(dm.group(3)),
         "da_energy_err_pct": float(en.group(1)) if en else None,
         "rt_energy_err_pct": float(en.group(2)) if en else None,
     }

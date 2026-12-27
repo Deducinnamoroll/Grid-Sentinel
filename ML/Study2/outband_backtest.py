@@ -44,7 +44,9 @@ def build(daily: pd.DataFrame) -> pd.DataFrame:
     f["res"] = d["share_res_pct"]
     f["solar_share"] = d["solar_gen_total_mu"] / d["gen_total_mu"] * 100
     f["peak"] = d["max_demand_met_total_mw"]
-    f["evening_gap"] = d["evening_peak_demand_total_mw"] - d["solar_hr_peak_mw"]  # evening demand above the solar-hours peak
+    f["evening_gap"] = (
+        d["evening_peak_demand_total_mw"] - d["solar_hr_peak_mw"]
+    )  # evening demand above the solar-hours peak
     f["shortage"] = d["energy_shortage_total_mu"]
     for c in ["ob", "below", "fvi", "res", "solar_share", "peak", "evening_gap", "shortage"]:
         f[f"{c}_d0"] = f[c]
@@ -62,8 +64,11 @@ def build(daily: pd.DataFrame) -> pd.DataFrame:
     return out.dropna(subset=["ob_r30"])
 
 
-FEATURES = ([f"{c}_{s}" for c in ["ob", "below", "fvi", "res", "solar_share", "peak", "evening_gap", "shortage"] for s in ("d0", "r7")]
-            + ["ob_d1", "ob_d6", "ob_r30", "ob_s30", "dow", "month", "doy"])
+FEATURES = [
+    f"{c}_{s}"
+    for c in ["ob", "below", "fvi", "res", "solar_share", "peak", "evening_gap", "shortage"]
+    for s in ("d0", "r7")
+] + ["ob_d1", "ob_d6", "ob_r30", "ob_s30", "dow", "month", "doy"]
 
 
 def main():
@@ -71,8 +76,11 @@ def main():
     feat = build(daily).dropna(subset=[TARGET])
     actual_wx = national_weather(pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"]))
     fc_path = REPO / "Dataset/weather_forecast_d1.csv"
-    fc_wx = (national_weather(pd.read_csv(fc_path, parse_dates=["target_date"]).rename(columns={"target_date": "date"}))
-             if fc_path.exists() else None)
+    fc_wx = (
+        national_weather(pd.read_csv(fc_path, parse_dates=["target_date"]).rename(columns={"target_date": "date"}))
+        if fc_path.exists()
+        else None
+    )
     wa = weather_features(feat, actual_wx, actual_wx)
     wf = weather_features(feat, actual_wx, fc_wx) if fc_wx is not None else None
 
@@ -85,15 +93,28 @@ def main():
     y = feat[TARGET]
 
     def fit(X):
-        m = lgb.LGBMRegressor(n_estimators=2000, learning_rate=0.02, num_leaves=15, min_child_samples=30,
-                              subsample=0.8, subsample_freq=1, colsample_bytree=0.8, random_state=42, verbosity=-1)
-        m.fit(X[tr], y[tr], eval_set=[(X[va], y[va])], eval_metric="l1",
-              callbacks=[lgb.early_stopping(100, verbose=False)])
+        m = lgb.LGBMRegressor(
+            n_estimators=2000,
+            learning_rate=0.02,
+            num_leaves=15,
+            min_child_samples=30,
+            subsample=0.8,
+            subsample_freq=1,
+            colsample_bytree=0.8,
+            random_state=42,
+            verbosity=-1,
+        )
+        m.fit(
+            X[tr],
+            y[tr],
+            eval_set=[(X[va], y[va])],
+            eval_metric="l1",
+            callbacks=[lgb.early_stopping(100, verbose=False)],
+        )
         return m
 
     a = y[usable].values
-    preds = {"30-day mean": feat.loc[usable, "ob_r30"].values,
-             "today's value": feat.loc[usable, "ob_d0"].values}
+    preds = {"30-day mean": feat.loc[usable, "ob_r30"].values, "today's value": feat.loc[usable, "ob_d0"].values}
     m0 = fit(feat[FEATURES])
     preds["model"] = m0.predict(feat.loc[usable, FEATURES])
     cols = FEATURES + WEATHER_FEATURES
@@ -103,7 +124,9 @@ def main():
         preds["+ weather (forecast)"] = m1.predict(wf.loc[usable, cols])
 
     hi = a >= np.percentile(y[tr | va], 90)  # the worst tenth of days, by training-era standards
-    print(f"Test days: {usable.sum()} (of {te.sum()}); mean out of band {a.mean():.1f}% of the day; {hi.sum()} high-stress days")
+    print(
+        f"Test days: {usable.sum()} (of {te.sum()}); mean out of band {a.mean():.1f}% of the day; {hi.sum()} high-stress days"
+    )
     print(f"{'arm':<24}{'MAE':>7}{'R2':>7}{'MAE on high days':>18}")
     for k, p in preds.items():
         err = np.abs(a - p)

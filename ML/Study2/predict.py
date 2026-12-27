@@ -62,8 +62,16 @@ from model_versions import stamp  # noqa: E402
 STUDY2_CSV = REPO_ROOT / "Dataset" / "study2_scada.csv"
 RISK_LOG = REPO_ROOT / "Dataset" / "predictions" / "study2_risk.csv"
 
-RISK_COLS = ["date", "time", "violation_prob", "ramp_prob", "actual_violation", "actual_ramp",
-             "model_version", "logged_on"]
+RISK_COLS = [
+    "date",
+    "time",
+    "violation_prob",
+    "ramp_prob",
+    "actual_violation",
+    "actual_ramp",
+    "model_version",
+    "logged_on",
+]
 
 # Early-stopping holdout: last 45 days of the training window (roughly 2x Study 1's
 # 90-day holdout in row-count terms, since this data has 96 rows/day).
@@ -124,7 +132,8 @@ def train_and_predict_day(feat_df: pd.DataFrame, target_day: pd.Timestamp):
         cols, params = model_spec(label_col)
         model = lgb.LGBMClassifier(random_state=42, verbosity=-1, deterministic=True, force_row_wise=True, **params)
         model.fit(
-            tr[cols], tr[label_col],
+            tr[cols],
+            tr[label_col],
             eval_set=[(val[cols], val[label_col])],
             eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
@@ -147,8 +156,7 @@ def _select_targets(args, valid_days: pd.Series, log: pd.DataFrame) -> list:
     if args.date:
         day = pd.Timestamp(args.date)
         if day not in set(valid_days):
-            print(f"ERROR: {day.date()} is not a usable day in study2_scada.csv "
-                  f"(missing or dropped as a bad day).")
+            print(f"ERROR: {day.date()} is not a usable day in study2_scada.csv (missing or dropped as a bad day).")
             sys.exit(1)
         return [day]
     if args.from_date:
@@ -162,8 +170,9 @@ def _select_targets(args, valid_days: pd.Series, log: pd.DataFrame) -> list:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("Usage:")[0].strip())
     parser.add_argument("--date", help="Predict this one day (YYYY-MM-DD) instead of the latest.")
-    parser.add_argument("--from", dest="from_date",
-                        help="Backfill every day from here (YYYY-MM-DD) that is missing from the log.")
+    parser.add_argument(
+        "--from", dest="from_date", help="Backfill every day from here (YYYY-MM-DD) that is missing from the log."
+    )
     parser.add_argument("--to", dest="to_date", help="With --from: last day to backfill (default: latest).")
     args = parser.parse_args()
 
@@ -235,8 +244,10 @@ def main():
     print(f"Wrote {len(log)} row(s) -> {RISK_LOG} ({n_backfilled} with a known actual outcome)")
     if new_frames:
         last = new_frames[-1]
-        print(f"Last predicted day's peak violation_prob: {last['violation_prob'].max():.4f}, "
-              f"peak ramp_prob: {last['ramp_prob'].max():.4f}")
+        print(
+            f"Last predicted day's peak violation_prob: {last['violation_prob'].max():.4f}, "
+            f"peak ramp_prob: {last['ramp_prob'].max():.4f}"
+        )
 
 
 if __name__ == "__main__":

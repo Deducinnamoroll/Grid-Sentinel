@@ -53,7 +53,9 @@ def main():
         for y, g in c[c.index.month.isin(months)].groupby(lambda t: t.year):
             if len(g) > 40:
                 a, b = slope(g), slope(g, "pct")
-                print(f"  {y}: {a[0] / 1000:.2f} GW ({a[1] / 1000:.2f} to {a[2] / 1000:.2f}), {b[0]:.2f}% ({b[1]:.2f} to {b[2]:.2f}); {len(g)} days")
+                print(
+                    f"  {y}: {a[0] / 1000:.2f} GW ({a[1] / 1000:.2f} to {a[2] / 1000:.2f}), {b[0]:.2f}% ({b[1]:.2f} to {b[2]:.2f}); {len(g)} days"
+                )
         q = c[c.index.month.isin(months)].copy()
         q["year"] = q.index.year - 2022
         q["trend"] = q["year"] * q["temp"]

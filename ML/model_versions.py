@@ -27,5 +27,7 @@ MODEL_VERSIONS = {
 
 def stamp(model: str) -> dict:
     """The two label columns for a row written now."""
-    return {"model_version": MODEL_VERSIONS[model],
-            "logged_on": pd.Timestamp.now(tz="Asia/Kolkata").strftime("%Y-%m-%d")}
+    return {
+        "model_version": MODEL_VERSIONS[model],
+        "logged_on": pd.Timestamp.now(tz="Asia/Kolkata").strftime("%Y-%m-%d"),
+    }

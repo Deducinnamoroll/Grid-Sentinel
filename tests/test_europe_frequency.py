@@ -1,4 +1,5 @@
 """fetch_europe_frequency.py: what is kept from a day of 1-second readings."""
+
 import sys
 from pathlib import Path
 
@@ -25,8 +26,8 @@ def test_instant_minute_and_blocks():
 def test_gaps_and_faults_are_missing():
     v = [0.0] + [50.0] * 599 + [None] * 300 + [50.0] * 900
     q = quarter_hours(payload(v))
-    assert np.isnan(q["instant"][0])          # a fault reading
-    assert np.isnan(q["block_after"][0])      # a third of the block is missing
+    assert np.isnan(q["instant"][0])  # a fault reading
+    assert np.isnan(q["block_after"][0])  # a third of the block is missing
     assert q["block_after"][1] == 50.0
 
 

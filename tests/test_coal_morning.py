@@ -1,4 +1,5 @@
 """ML/Study2/coal_morning.py on made-up days with a known answer."""
+
 import sys
 from pathlib import Path
 
@@ -12,9 +13,17 @@ import coal_morning as m  # noqa: E402
 def test_climbs_take_charging_out_of_need():
     t = pd.date_range("2026-12-01", periods=96, freq="15min")
     night, morning = (t.hour >= 1) & (t.hour < 5), (t.hour >= 7) & (t.hour < 9)
-    d = pd.DataFrame({"date": pd.Timestamp("2026-12-01"), "time": t.strftime("%H:%M"), "hydro_mw": 5000.0,
-                      "thermal_mw": np.where(morning, 160_000, 140_000), "net_demand_met_mw": np.where(morning, 190_000, 156_000),
-                      "storage_demand_mw": np.where(night, 6000, 0), "storage_gen_mw": np.where(morning, 5000, 0)})
+    d = pd.DataFrame(
+        {
+            "date": pd.Timestamp("2026-12-01"),
+            "time": t.strftime("%H:%M"),
+            "hydro_mw": 5000.0,
+            "thermal_mw": np.where(morning, 160_000, 140_000),
+            "net_demand_met_mw": np.where(morning, 190_000, 156_000),
+            "storage_demand_mw": np.where(night, 6000, 0),
+            "storage_gen_mw": np.where(morning, 5000, 0),
+        }
+    )
     c = m.climbs(d).iloc[0]
     assert (c.need, c.coal, c.hydro, c.storage) == (40, 20, 0, 11)
 

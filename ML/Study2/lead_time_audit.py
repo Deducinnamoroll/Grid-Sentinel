@@ -57,8 +57,13 @@ def fit_predict(hist, test, cols, params, y, seed=42):
     cut = hist.date.max() - pd.Timedelta(days=45)
     tr, va = hist[hist.date <= cut], hist[hist.date > cut]
     m = lgb.LGBMClassifier(random_state=seed, verbosity=-1, deterministic=True, force_row_wise=True, **params)
-    m.fit(tr[cols], tr[y], eval_set=[(va[cols], va[y])], eval_metric="average_precision",
-          callbacks=[lgb.early_stopping(50, verbose=False)])
+    m.fit(
+        tr[cols],
+        tr[y],
+        eval_set=[(va[cols], va[y])],
+        eval_metric="average_precision",
+        callbacks=[lgb.early_stopping(50, verbose=False)],
+    )
     cal = f.fit_platt(m.predict_proba(va[cols])[:, 1], va[y])
     return cal(m.predict_proba(test[cols])[:, 1])
 
@@ -88,8 +93,10 @@ def live_target(df, events):
         for label, g in (("all slots", d), ("calm slots only", d[d[f"{name}_now"] == 0])):
             y, p, q = g[f"actual_{name}"].values, g[f"{name}_prob"].values, g[rule].fillna(0).values
             lo, hi = boot(y, p, q, g.date.values)
-            print(f"  {name + ', ' + label:<26}{len(g):>7} {y.mean():>6.3f} {ap(y, p):>7.3f} {ap(y, q):>7.3f}   "
-                  f"{ap(y, p) - ap(y, q):+.3f} ({lo:+.3f} to {hi:+.3f})")
+            print(
+                f"  {name + ', ' + label:<26}{len(g):>7} {y.mean():>6.3f} {ap(y, p):>7.3f} {ap(y, q):>7.3f}   "
+                f"{ap(y, p) - ap(y, q):+.3f} ({lo:+.3f} to {hi:+.3f})"
+            )
 
 
 def main():
@@ -104,8 +111,11 @@ def main():
     if "--live" in sys.argv:
         return
     out = []
-    for name, ev, own in [("violation", events["violation"], False), ("ramp", events["ramp"], False),
-                          ("ramp", events["ramp"], True)]:
+    for name, ev, own in [
+        ("violation", events["violation"], False),
+        ("ramp", events["ramp"], False),
+        ("ramp", events["ramp"], True),
+    ]:
         cols, params = f.model_spec("violation_lead" if name == "violation" else "ramp_lead")
         if name == "violation":
             cols = f.VIOLATION_V1_COLS  # the inputs these results describe; shape_audit.py has the later ones
@@ -119,8 +129,13 @@ def main():
             if name == "violation":
                 d["rule"] = d["absdev"]
             else:
-                d["rule"] = np.nanmean([ev.reindex(s.index + pd.Timedelta(minutes=15 * k) - pd.Timedelta(days=j)).values
-                                        for j in range(1, 8)], axis=0)
+                d["rule"] = np.nanmean(
+                    [
+                        ev.reindex(s.index + pd.Timedelta(minutes=15 * k) - pd.Timedelta(days=j)).values
+                        for j in range(1, 8)
+                    ],
+                    axis=0,
+                )
             d = d.dropna(subset=["y"])
             ps, ys, rs, ds, qs = [], [], [], [], []
             for q in QUARTERS:
@@ -129,20 +144,37 @@ def main():
                 if te.empty:
                     continue
                 ps.append(fit_predict(hist, te, cols, params, "y"))
-                ys.append(te.y.values); rs.append(te.rule.fillna(0).values)
-                ds.append(te.date.values); qs.append(np.full(len(te), str(q)))
+                ys.append(te.y.values)
+                rs.append(te.rule.fillna(0).values)
+                ds.append(te.date.values)
+                qs.append(np.full(len(te), str(q)))
             y, p, r, dt, qq = map(np.concatenate, (ys, ps, rs, ds, qs))
             lo, hi = boot(y, p, r, dt)
-            print(f"  {15 * k:>4} min {y.mean():>6.3f} {ap(y, p):>7.3f} {ap(y, r):>7.3f}   {ap(y, p) - ap(y, r):+.3f} ({lo:+.3f} to {hi:+.3f})")
+            print(
+                f"  {15 * k:>4} min {y.mean():>6.3f} {ap(y, p):>7.3f} {ap(y, r):>7.3f}   {ap(y, p) - ap(y, r):+.3f} ({lo:+.3f} to {hi:+.3f})"
+            )
             for q in np.unique(qq):
                 m_ = qq == q
-                out.append(dict(model=name + (" + slot" if own else ""), lead=15 * k, quarter=q, rate=y[m_].mean(), model_ap=ap(y[m_], p[m_]), rule_ap=ap(y[m_], r[m_])))
+                out.append(
+                    dict(
+                        model=name + (" + slot" if own else ""),
+                        lead=15 * k,
+                        quarter=q,
+                        rate=y[m_].mean(),
+                        model_ap=ap(y[m_], p[m_]),
+                        rule_ap=ap(y[m_], r[m_]),
+                    )
+                )
     t = pd.DataFrame(out)
     print("\nBY QUARTER  PR-AUC, model / rule, at 15, 30, 60 and 120 minutes")
     for name, g in t.groupby("model", sort=False):
         print(f"  {name}")
         for q, gq in g.groupby("quarter"):
-            cells = "   ".join(f"{int(x.lead):>3} min {x.model_ap:.3f}/{x.rule_ap:.3f}" for x in gq.itertuples() if x.lead in (15, 30, 60, 120))
+            cells = "   ".join(
+                f"{int(x.lead):>3} min {x.model_ap:.3f}/{x.rule_ap:.3f}"
+                for x in gq.itertuples()
+                if x.lead in (15, 30, 60, 120)
+            )
             print(f"    {q} rate {gq.rate.mean():.3f}   {cells}")
         print(f"    model ahead of rule in {(g.model_ap > g.rule_ap).sum()} of {len(g)} quarter-and-lead cells")
 

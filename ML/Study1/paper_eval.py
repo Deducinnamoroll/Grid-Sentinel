@@ -143,6 +143,7 @@ def sarima_forecasts(daily: pd.DataFrame, made: pd.Series) -> np.ndarray:
     over the whole series with those parameters (no refit); for each made day,
     the 2-step forecast from the data up to it."""
     from statsmodels.tsa.statespace.sarimax import SARIMAX
+
     raw = daily.set_index("date")[TARGET].asfreq("D")
     s = np.log(raw.where(raw > 0))  # 2020-03-24 is stored as 0 MW
     s = s[s.index >= "2019-01-01"]
@@ -186,8 +187,10 @@ def part1(ctx):
     rtr, rva = tr & fin, va & fin
     Xtr, Xva, Xte = Xa[rtr].fillna(0), Xa[rva].fillna(0), Xf[u].fillna(0)
     sc = StandardScaler().fit(Xtr)
-    best = min((np.mean(np.abs(Ridge(alpha=a).fit(sc.transform(Xtr), y[rtr]).predict(sc.transform(Xva)) - y[rva])), a)
-               for a in (0.1, 1, 10, 100, 1000))[1]
+    best = min(
+        (np.mean(np.abs(Ridge(alpha=a).fit(sc.transform(Xtr), y[rtr]).predict(sc.transform(Xva)) - y[rva])), a)
+        for a in (0.1, 1, 10, 100, 1000)
+    )[1]
     ridge = Ridge(alpha=best).fit(sc.transform(Xtr), y[rtr])
     lin = (ridge.predict(sc.transform(Xte)) + today[u]) * factors[u]
 
@@ -207,8 +210,14 @@ def part1(ctx):
     # The live forecast also takes out half the recent same-weekday bias
     # (predict.weekday_correction, part 8), measured on the model's own errors.
     arms["+ weekday correction (live)"] = weekday_bias(
-        feat.loc[u, "date"].values, feat.loc[u, "target_date"].values, arms["LightGBM + weather + holiday"],
-        actual[u], k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+        feat.loc[u, "date"].values,
+        feat.loc[u, "target_date"].values,
+        arms["LightGBM + weather + holiday"],
+        actual[u],
+        k=WEEKDAY_K,
+        shrink=WEEKDAY_SHRINK,
+        min_n=WEEKDAY_MIN,
+    )
     a = actual[u]
     months = feat.loc[u, "target_date"].dt.month.values
     ok = np.all([np.isfinite(v) for v in arms.values()], axis=0)
@@ -236,8 +245,10 @@ def part2(ctx):
     diff, dm, p = dm_test(j.ours.values, j.nldc.values)
     _, dm7, p7 = dm_test(j.ours.values, j.nldc.values, h=8)
     print(f"\n2. AGAINST GRID-INDIA  {len(j)} days, {j.index.min().date()} to {j.index.max().date()}")
-    print(f"  ours {j.ours.mean():.2f}%  NLDC {j.nldc.mean():.2f}%  difference {diff:+.2f} points, "
-          f"ours closer on {(j.ours < j.nldc).mean():.0%} of days")
+    print(
+        f"  ours {j.ours.mean():.2f}%  NLDC {j.nldc.mean():.2f}%  difference {diff:+.2f} points, "
+        f"ours closer on {(j.ours < j.nldc).mean():.0%} of days"
+    )
     print(f"  DM {dm:+.2f} (p {p:.2g}); with 7 lags for autocorrelation, {dm7:+.2f} (p {p7:.2g})")
     for y_, g in j.groupby(j.index.year):
         print(f"  {y_}: {len(g)} days, ours {g.ours.mean():.2f}% NLDC {g.nldc.mean():.2f}%")
@@ -258,14 +269,25 @@ def part3(ctx, start="2024-01-01", step=28):
             continue
         val = known & (tdate >= f0 - pd.Timedelta(days=365)).values
         m = lgb.LGBMRegressor(n_estimators=2000, **LGB)
-        m.fit(Xa[known & ~val], y[known & ~val], eval_set=[(Xa[val], y[val])],
-              callbacks=[lgb.early_stopping(50, verbose=False)])
+        m.fit(
+            Xa[known & ~val],
+            y[known & ~val],
+            eval_set=[(Xa[val], y[val])],
+            callbacks=[lgb.early_stopping(50, verbose=False)],
+        )
         m2 = lgb.LGBMRegressor(n_estimators=max(m.best_iteration_, 50), **LGB).fit(Xa[known], y[known])
         pred[test] = (m2.predict(Xf[test]) + today[test]) * factors[test]
     ro = pd.DataFrame({"made": feat["date"], "target": tdate, "actual": actual, "model_pred": pred}).dropna()
     ro = ro.sort_values("target").reset_index(drop=True)
-    ro["pred"] = weekday_bias(ro.made.values, ro.target.values, ro.model_pred.values, ro.actual.values,
-                              k=WEEKDAY_K, shrink=WEEKDAY_SHRINK, min_n=WEEKDAY_MIN)
+    ro["pred"] = weekday_bias(
+        ro.made.values,
+        ro.target.values,
+        ro.model_pred.values,
+        ro.actual.values,
+        k=WEEKDAY_K,
+        shrink=WEEKDAY_SHRINK,
+        min_n=WEEKDAY_MIN,
+    )
     ro["ape"] = ape(ro.actual, ro.pred)
     ctx["ro"] = ro
     t = ro[ro.target >= "2024-01-01"]
@@ -302,11 +324,16 @@ def part4(ctx, window=180, min_seasonal=60, gamma=0.01):
             near = np.minimum(dd, 365 - dd) <= 45
             if near.sum() >= min_seasonal:
                 return np.quantile(rel_sorted[:n][near], level)
-        return np.quantile(rel_sorted[max(0, n - window):n], level)
+        return np.quantile(rel_sorted[max(0, n - window) : n], level)
 
     res = {}
-    for name, seasonal, adaptive in [("fixed", None, False), ("rolling", False, False), ("seasonal", True, False),
-                                     ("ACI", False, True), ("seasonal+ACI", True, True)]:
+    for name, seasonal, adaptive in [
+        ("fixed", None, False),
+        ("rolling", False, False),
+        ("seasonal", True, False),
+        ("ACI", False, True),
+        ("seasonal+ACI", True, True),
+    ]:
         k = np.full(len(ro), np.nan)
         a_t, pending = ALPHA, []  # (target day, miss) not yet known
         for i in range(len(ro)):
@@ -325,8 +352,11 @@ def part4(ctx, window=180, min_seasonal=60, gamma=0.01):
     ym = ro.target.dt.to_period("M").values
     rows = np.flatnonzero(ro.target >= "2025-01-01")
     print(f"\n4. RANGES ({LEVEL:.0%}) on the rolling-origin forecasts, {len(rows)} days from 2025 (2024: burn-in)")
-    print(f"{'method':<15}{'cover':>7}" + "".join(f"{s:>9}" for s in SEASONS)
-          + f"{'mo. SD':>8}{'width':>8}{'score':>8}   DM score vs rolling (p)")
+    print(
+        f"{'method':<15}{'cover':>7}"
+        + "".join(f"{s:>9}" for s in SEASONS)
+        + f"{'mo. SD':>8}{'width':>8}{'score':>8}   DM score vs rolling (p)"
+    )
     common = rows[np.all([np.isfinite(k[rows]) for k in res.values()], axis=0)]
 
     def daily_score(k, r):
@@ -345,8 +375,10 @@ def part4(ctx, window=180, min_seasonal=60, gamma=0.01):
         if name != "rolling":
             _, dm, pv = dm_test(daily_score(k, r), base_score)
             tail = f"   {dm:+.2f} ({pv:.2g})"
-        print(f"{name:<15}{inside.mean():>7.1%}{seas}{mo_sd:>6.1f}pt"
-              f"{np.mean((hi - lo) / a[r]) * 100:>7.2f}%{np.mean(score / a[r]) * 100:>7.2f}%{tail}")
+        print(
+            f"{name:<15}{inside.mean():>7.1%}{seas}{mo_sd:>6.1f}pt"
+            f"{np.mean((hi - lo) / a[r]) * 100:>7.2f}%{np.mean(score / a[r]) * 100:>7.2f}%{tail}"
+        )
 
 
 def holm_bh(p):
@@ -363,12 +395,15 @@ def holm_bh(p):
 def part5(ctx):
     from backtest import area_eval
     from weather import area_weather
+
     sys.path.insert(0, str(REPO / "Pipeline"))
     from predict_states import load_state_series  # noqa: E402
     from build_dashboard_data import STATE_RENAME  # noqa: E402
+
     actual_raw = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
-    fc_raw = (pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"])
-              .rename(columns={"target_date": "date"}))
+    fc_raw = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(
+        columns={"target_date": "date"}
+    )
     daily = ctx["daily"]
     areas = []
     for reg in ["NR", "WR", "SR", "ER", "NER"]:
@@ -391,59 +426,104 @@ def part5(ctx):
         _, dm_b, p_b = dm_test(r["blend_ape"][ok], r["wx_ape"][ok])
         _, dm_bn, p_bn = dm_test(r["blend_ape"][ok], r["naive_ape"][ok])
         _, dm_wd, p_wd = dm_test(r["wx_wd_ape"][ok], r["wx_ape"][ok])
-        rows.append(dict(area=name, kind=kind, n=int(ok.sum()), naive=r["naive_ape"][ok].mean(),
-                         base=r["base_ape"][ok].mean(), wx=r["wx_ape"][ok].mean(),
-                         dm_wx=dm_w, p_wx=p_w, dm_naive=dm_n, p_naive=p_n,
-                         win=r["wx_win_ape"][ok].mean(), dm_win=dm_win, p_win=p_win,
-                         blend_w=r["blend_w"], blend=r["blend_ape"][ok].mean(), dm_blend=dm_b, p_blend=p_b,
-                         dm_blend_naive=dm_bn, p_blend_naive=p_bn,
-                         wd=r["wx_wd_ape"][ok].mean(), dm_wd=dm_wd, p_wd=p_wd))
+        rows.append(
+            dict(
+                area=name,
+                kind=kind,
+                n=int(ok.sum()),
+                naive=r["naive_ape"][ok].mean(),
+                base=r["base_ape"][ok].mean(),
+                wx=r["wx_ape"][ok].mean(),
+                dm_wx=dm_w,
+                p_wx=p_w,
+                dm_naive=dm_n,
+                p_naive=p_n,
+                win=r["wx_win_ape"][ok].mean(),
+                dm_win=dm_win,
+                p_win=p_win,
+                blend_w=r["blend_w"],
+                blend=r["blend_ape"][ok].mean(),
+                dm_blend=dm_b,
+                p_blend=p_b,
+                dm_blend_naive=dm_bn,
+                p_blend_naive=p_bn,
+                wd=r["wx_wd_ape"][ok].mean(),
+                dm_wd=dm_wd,
+                p_wd=p_wd,
+            )
+        )
     t = pd.DataFrame(rows)
     for c in ("wx", "naive", "blend_naive"):
         t[f"holm_{c}"], t[f"bh_{c}"] = holm_bh(t[f"p_{c}"])
     print(f"\n5. REGIONS AND STATES  {len(t)} areas, fixed split, test days from 2024 with a weather forecast")
-    print(f"{'area':<18}{'n':>5}{'naive':>8}{'base':>7}{'weather':>9}   DM wx vs base (Holm p)   DM wx vs naive (Holm p)")
+    print(
+        f"{'area':<18}{'n':>5}{'naive':>8}{'base':>7}{'weather':>9}   DM wx vs base (Holm p)   DM wx vs naive (Holm p)"
+    )
     for _, x in t.iterrows():
-        print(f"{x.area:<18}{x.n:>5}{x.naive:>7.2f}%{x.base:>6.2f}%{x.wx:>8.2f}%   "
-              f"{x.dm_wx:+6.2f} ({x.holm_wx:.2g}){'':>9}{x.dm_naive:+6.2f} ({x.holm_naive:.2g})")
+        print(
+            f"{x.area:<18}{x.n:>5}{x.naive:>7.2f}%{x.base:>6.2f}%{x.wx:>8.2f}%   "
+            f"{x.dm_wx:+6.2f} ({x.holm_wx:.2g}){'':>9}{x.dm_naive:+6.2f} ({x.holm_naive:.2g})"
+        )
     for kind, g in t.groupby("kind", sort=False):
         better = (g.wx < g.base).sum()
-        print(f"  {kind}s: weather better in {better} of {len(g)}; significant at 5% after adjustment "
-              f"(DM < 0): Holm {((g.holm_wx < 0.05) & (g.dm_wx < 0)).sum()}, "
-              f"BH {((g.bh_wx < 0.05) & (g.dm_wx < 0)).sum()}; worse and significant (Holm): "
-              f"{((g.holm_wx < 0.05) & (g.dm_wx > 0)).sum()}. Beats naive (Holm): "
-              f"{((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()} of {len(g)}")
+        print(
+            f"  {kind}s: weather better in {better} of {len(g)}; significant at 5% after adjustment "
+            f"(DM < 0): Holm {((g.holm_wx < 0.05) & (g.dm_wx < 0)).sum()}, "
+            f"BH {((g.bh_wx < 0.05) & (g.dm_wx < 0)).sum()}; worse and significant (Holm): "
+            f"{((g.holm_wx < 0.05) & (g.dm_wx > 0)).sum()}. Beats naive (Holm): "
+            f"{((g.holm_naive < 0.05) & (g.dm_naive < 0)).sum()} of {len(g)}"
+        )
 
     print(f"\n5b. FESTIVAL WINDOWS AND A NAIVE BLEND, same days (blend weight on the model, chosen on 2023)")
-    print(f"{'area':<18}{'weather':>8}{'+windows':>9}   DM (p){'':>6}{'w':>5}{'blend':>8}   DM vs wx (p)   blend vs naive (Holm p)")
+    print(
+        f"{'area':<18}{'weather':>8}{'+windows':>9}   DM (p){'':>6}{'w':>5}{'blend':>8}   DM vs wx (p)   blend vs naive (Holm p)"
+    )
     for _, x in t.iterrows():
-        print(f"{x.area:<18}{x.wx:>7.2f}%{x.win:>8.2f}%   {x.dm_win:+5.2f} ({x.p_win:.2g}){'':>2}{x.blend_w:>5.1f}"
-              f"{x.blend:>7.2f}%   {x.dm_blend:+5.2f} ({x.p_blend:.2g})   {x.dm_blend_naive:+5.2f} ({x.holm_blend_naive:.2g})")
+        print(
+            f"{x.area:<18}{x.wx:>7.2f}%{x.win:>8.2f}%   {x.dm_win:+5.2f} ({x.p_win:.2g}){'':>2}{x.blend_w:>5.1f}"
+            f"{x.blend:>7.2f}%   {x.dm_blend:+5.2f} ({x.p_blend:.2g})   {x.dm_blend_naive:+5.2f} ({x.holm_blend_naive:.2g})"
+        )
     for kind, g in t.groupby("kind", sort=False):
-        print(f"  {kind}s: windows better in {(g.win < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> "
-              f"{g.win.median():.2f}%); blend better in {(g.blend < g.wx).sum()}, worse in {(g.blend > g.wx).sum()} "
-              f"(median {g.blend.median():.2f}%); blend beats naive (Holm): "
-              f"{((g.holm_blend_naive < 0.05) & (g.dm_blend_naive < 0)).sum()} of {len(g)}")
-    print(f"\n5c. WEEKDAY BIAS CORRECTION BY AREA  (half of the last {26} same-weekday forecasts' mean error, as live nationally)")
+        print(
+            f"  {kind}s: windows better in {(g.win < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> "
+            f"{g.win.median():.2f}%); blend better in {(g.blend < g.wx).sum()}, worse in {(g.blend > g.wx).sum()} "
+            f"(median {g.blend.median():.2f}%); blend beats naive (Holm): "
+            f"{((g.holm_blend_naive < 0.05) & (g.dm_blend_naive < 0)).sum()} of {len(g)}"
+        )
+    print(
+        f"\n5c. WEEKDAY BIAS CORRECTION BY AREA  (half of the last {26} same-weekday forecasts' mean error, as live nationally)"
+    )
     print(f"{'area':<18}{'weather':>8}{'+weekday':>9}   DM (p)")
     for _, x in t.iterrows():
         print(f"{x.area:<18}{x.wx:>7.2f}%{x.wd:>8.2f}%   {x.dm_wd:+5.2f} ({x.p_wd:.2g})")
     t["holm_wd"], t["bh_wd"] = holm_bh(t["p_wd"])
     for kind, g in t.groupby("kind", sort=False):
-        print(f"  {kind}s: better in {(g.wd < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> {g.wd.median():.2f}%); "
-              f"significant after Holm: better {((g.holm_wd < 0.05) & (g.dm_wd < 0)).sum()}, worse {((g.holm_wd < 0.05) & (g.dm_wd > 0)).sum()}")
+        print(
+            f"  {kind}s: better in {(g.wd < g.wx).sum()} of {len(g)} (median {g.wx.median():.2f}% -> {g.wd.median():.2f}%); "
+            f"significant after Holm: better {((g.holm_wd < 0.05) & (g.dm_wd < 0)).sum()}, worse {((g.holm_wd < 0.05) & (g.dm_wd > 0)).sum()}"
+        )
     ctx["areas"] = t
 
 
 def part6(ctx, top=20):
     from features import HolidayCorrection
+
     feat, u, a = ctx["feat"], ctx["usable"], ctx["actual"][ctx["usable"]]
     pred = ctx["live_pred"]
     td = feat.loc[u, "target_date"].reset_index(drop=True)
     err = (pred - a) / a * 100  # signed: positive = forecast too high
     hol = HolidayCorrection(ctx["daily"].set_index("date")[TARGET]).hol
-    near = [next((f"{n} ({(pd.Timestamp(h) - d).days:+d}d)" for h, n in sorted(hol.items())
-                  if abs((pd.Timestamp(h) - d).days) <= 1), "") for d in td]
+    near = [
+        next(
+            (
+                f"{n} ({(pd.Timestamp(h) - d).days:+d}d)"
+                for h, n in sorted(hol.items())
+                if abs((pd.Timestamp(h) - d).days) <= 1
+            ),
+            "",
+        )
+        for d in td
+    ]
     xa, xf = ctx["Xa"][u].reset_index(drop=True), ctx["Xf"][u].reset_index(drop=True)
     wx_miss = (xf["wx_tmax_c_t"] - xa["wx_tmax_c_t"]).values  # forecast minus observed, deg C
     rain = xa["wx_precip_mm_t"].values  # observed national rain on the target day
@@ -453,12 +533,16 @@ def part6(ctx, top=20):
     order = np.argsort(-np.abs(err))
     ok = np.isfinite(err)
     print(f"\n6. WORST DAYS  the live model's {top} largest errors of {ok.sum()} (part 1, fixed split)")
-    print(f"{'target day':<12}{'day':<5}{'error':>7}  {'holiday near target (corr.)':<34}{'made day':>9}"
-          f"{'tmax fc miss':>13}{'rain mm':>8}{'short MU':>9}")
+    print(
+        f"{'target day':<12}{'day':<5}{'error':>7}  {'holiday near target (corr.)':<34}{'made day':>9}"
+        f"{'tmax fc miss':>13}{'rain mm':>8}{'short MU':>9}"
+    )
     for i in order[:top]:
         h = f"{near[i]} ({(fac[i] - 1) * 100:+.0f}%)" if near[i] else ""
-        print(f"{td[i].date()!s:<12}{td[i].strftime('%a'):<5}{err[i]:>+6.1f}%  {h:<34}{made_anom[i]:>+8.1f}%"
-              f"{wx_miss[i]:>+11.1f}C{rain[i]:>8.1f}{short[i]:>9.1f}")
+        print(
+            f"{td[i].date()!s:<12}{td[i].strftime('%a'):<5}{err[i]:>+6.1f}%  {h:<34}{made_anom[i]:>+8.1f}%"
+            f"{wx_miss[i]:>+11.1f}C{rain[i]:>8.1f}{short[i]:>9.1f}"
+        )
     e2 = err[ok] ** 2
     k = int(np.ceil(0.05 * ok.sum()))
     print(f"  worst 5% of days ({k}) carry {np.sort(e2)[::-1][:k].sum() / e2.sum():.0%} of the squared error")
@@ -467,13 +551,19 @@ def part6(ctx, top=20):
     big_miss = np.abs(wx_miss) >= 1.5
     wet = rain >= np.nanpercentile(rain[ok], 90)
     odd_made = np.abs(made_anom) >= 5
-    groups = {"holiday within a day of target": is_h, "other days": ~is_h,
-              "made day 5% or more off its last week": odd_made, "made day within 5%": ~odd_made,
-              f"wettest 10% of target days ({np.nanpercentile(rain[ok], 90):.1f} mm or more)": wet,
-              "weather forecast missed tmax by 1.5C or more": big_miss & ok,
-              "weather forecast within 1.5C": ~big_miss & ok,
-              "Sunday": (td.dt.dayofweek == 6).values, "Monday": (td.dt.dayofweek == 0).values,
-              "Apr-Jun": td.dt.month.isin([4, 5, 6]).values, "monsoon Jul-Sep": td.dt.month.isin([7, 8, 9]).values}
+    groups = {
+        "holiday within a day of target": is_h,
+        "other days": ~is_h,
+        "made day 5% or more off its last week": odd_made,
+        "made day within 5%": ~odd_made,
+        f"wettest 10% of target days ({np.nanpercentile(rain[ok], 90):.1f} mm or more)": wet,
+        "weather forecast missed tmax by 1.5C or more": big_miss & ok,
+        "weather forecast within 1.5C": ~big_miss & ok,
+        "Sunday": (td.dt.dayofweek == 6).values,
+        "Monday": (td.dt.dayofweek == 0).values,
+        "Apr-Jun": td.dt.month.isin([4, 5, 6]).values,
+        "monsoon Jul-Sep": td.dt.month.isin([7, 8, 9]).values,
+    }
     for name, m in groups.items():
         m = m & ok
         print(f"  {name:<46}{m.sum():>5} days  mean error {ae[m].mean():.2f}%")
@@ -486,12 +576,14 @@ def part7(ctx):
     2026-12-23 (national weather only, festival windows off)."""
     from features import HolidayCorrection
     from weather import state_weights
+
     feat, u, a = ctx["feat"], ctx["usable"], ctx["actual"]
     today, tr, va = ctx["today"], ctx["tr"], ctx["va"]
     y = a - today
     act = pd.read_csv(REPO / "Dataset/weather_daily.csv", parse_dates=["date"])
-    fc = (pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"])
-          .rename(columns={"target_date": "date"}))
+    fc = pd.read_csv(REPO / "Dataset/weather_forecast_d1.csv", parse_dates=["target_date"]).rename(
+        columns={"target_date": "date"}
+    )
     w = state_weights()
 
     def spread(target_raw):
@@ -506,8 +598,14 @@ def part7(ctx):
         n = np.nansum(np.isfinite(chg) * wv, axis=1)
         mean = np.nansum(chg * wv, axis=1) / n
         sd = np.sqrt(np.nansum((chg - mean[:, None]) ** 2 * wv, axis=1) / n)
-        out = pd.DataFrame({"sp_chg_sd": sd, "sp_cool3": np.nansum((chg <= -3) * wv, axis=1),
-                            "sp_rain10": np.nansum((rn >= 10) * wv, axis=1)}, index=feat.index)
+        out = pd.DataFrame(
+            {
+                "sp_chg_sd": sd,
+                "sp_cool3": np.nansum((chg <= -3) * wv, axis=1),
+                "sp_rain10": np.nansum((rn >= 10) * wv, axis=1),
+            },
+            index=feat.index,
+        )
         out[~np.isfinite(chg).all(axis=1)] = np.nan
         return out
 
@@ -549,14 +647,22 @@ def part7(ctx):
         if not k.startswith("before"):
             _, dm, pv = dm_test(e[ok], ref[ok])
             tail = f"   {dm:+6.2f} ({pv:.2g})"
-        print(f"{k:<24}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%"
-              f"{e[ok & nf].mean():>9.2f}%{tail}")
+        print(
+            f"{k:<24}{e[ok].mean():>6.2f}%{e[ok & np.isin(months, [4, 5, 6])].mean():>8.2f}%"
+            f"{e[ok & nf].mean():>9.2f}%{tail}"
+        )
 
 
 def part8(ctx):
     feat, u = ctx["feat"], ctx["usable"]
-    sets = {"fixed split": (feat.loc[u, "date"].values, feat.loc[u, "target_date"].values,
-                            ctx["model_pred"], ctx["actual"][u])}
+    sets = {
+        "fixed split": (
+            feat.loc[u, "date"].values,
+            feat.loc[u, "target_date"].values,
+            ctx["model_pred"],
+            ctx["actual"][u],
+        )
+    }
     if "ro" in ctx:
         ro = ctx["ro"]
         sets["rolling origin"] = (ro.made.values, ro.target.values, ro.model_pred.values, ro.actual.values)
@@ -584,12 +690,18 @@ def part8(ctx):
 def _snapshot():
     def sha(name):
         return hashlib.sha256((REPO / "Dataset" / name).read_bytes()).hexdigest()[:12]
+
     import lightgbm, scipy, sklearn, statsmodels
+
     last = pd.read_csv(REPO / "Dataset/study1_daily.csv", usecols=["date"])["date"].max()
-    print(f"Data: study1_daily.csv to {last} (sha256 {sha('study1_daily.csv')}), weather_daily {sha('weather_daily.csv')}, "
-          f"weather_forecast_d1 {sha('weather_forecast_d1.csv')}")
-    print(f"Python {platform.python_version()}, lightgbm {lightgbm.__version__}, statsmodels {statsmodels.__version__}, "
-          f"scikit-learn {sklearn.__version__}, scipy {scipy.__version__}, pandas {pd.__version__}, numpy {np.__version__}")
+    print(
+        f"Data: study1_daily.csv to {last} (sha256 {sha('study1_daily.csv')}), weather_daily {sha('weather_daily.csv')}, "
+        f"weather_forecast_d1 {sha('weather_forecast_d1.csv')}"
+    )
+    print(
+        f"Python {platform.python_version()}, lightgbm {lightgbm.__version__}, statsmodels {statsmodels.__version__}, "
+        f"scikit-learn {sklearn.__version__}, scipy {scipy.__version__}, pandas {pd.__version__}, numpy {np.__version__}"
+    )
 
 
 def main():
@@ -605,14 +717,22 @@ def main():
     with_actual = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
     with_fc = weather_features(feat, made_wx=actual_wx, target_wx=fc_wx, vars_=MODEL_VARS)
     te = (feat["date"] >= "2024-01-01").values
-    usable = (te & with_actual[MODEL_FEATURES].notna().all(axis=1).values
-              & with_fc[MODEL_FEATURES].notna().all(axis=1).values)
+    usable = (
+        te & with_actual[MODEL_FEATURES].notna().all(axis=1).values & with_fc[MODEL_FEATURES].notna().all(axis=1).values
+    )
     ctx = dict(
-        daily=daily, feat=feat, factors=factors, usable=usable,
-        today=feat[f"{TARGET}_today"].values, actual=feat[TARGET].values,
+        daily=daily,
+        feat=feat,
+        factors=factors,
+        usable=usable,
+        today=feat[f"{TARGET}_today"].values,
+        actual=feat[TARGET].values,
         tr=(feat["date"] <= "2022-12-31").values,
         va=((feat["date"] > "2022-12-31") & (feat["date"] <= "2023-12-31")).values,
-        Xb=feat[base_cols], Xa=with_actual[base_cols + MODEL_FEATURES], Xf=with_fc[base_cols + MODEL_FEATURES], base_cols=base_cols,
+        Xb=feat[base_cols],
+        Xa=with_actual[base_cols + MODEL_FEATURES],
+        Xf=with_fc[base_cols + MODEL_FEATURES],
+        base_cols=base_cols,
     )
     for n, fn in [(1, part1), (2, part2), (3, part3), (4, part4), (5, part5), (6, part6), (7, part7), (8, part8)]:
         if n in parts:

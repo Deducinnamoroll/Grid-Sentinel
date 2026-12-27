@@ -10,11 +10,13 @@ import pandas as pd
 REGIONS = ["NR", "WR", "SR", "ER", "NER"]
 COUNTRIES = ["bhutan", "nepal", "bangladesh"]
 
+
 def _to_float(val):
     if val is None:
         return None
     try:
         import pandas as pd
+
         if pd.isna(val):
             return None
     except (TypeError, ValueError):
@@ -31,8 +33,7 @@ def _to_float(val):
 def _parse_date_str(raw):
     """Try several date formats; return datetime.date or None."""
     raw = str(raw).strip()
-    for fmt in ["%d-%b-%y", "%d-%b-%Y", "%d %b %y", "%d %b %Y",
-                "%d/%m/%Y", "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"]:
+    for fmt in ["%d-%b-%y", "%d-%b-%Y", "%d %b %y", "%d %b %Y", "%d/%m/%Y", "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"]:
         try:
             return datetime.strptime(raw, fmt).date()
         except ValueError:
@@ -42,6 +43,7 @@ def _parse_date_str(raw):
 
 def _pdf_extract_date(pdf):
     from datetime import timedelta
+
     # ── 1. Subject line: "for the date DD.MM.YYYY" -- explicit data date, no offset needed
     sub_re = re.compile(
         r"for\s+the\s+date\s+(\d{1,2}[.\-/]\d{1,2}[.\-/]\d{2,4})",
@@ -130,8 +132,11 @@ def _pdf_regional_summary(tables):
         elif "energyshortage" in label:
             for r in col_idx:
                 result[f"energy_shortage_{r.lower()}_mu"] = get(r)
-        elif ("maximumdemandmet" in label or "demandmetduring" in label) and \
-                not label.startswith("time") and "hour" not in label:
+        elif (
+            ("maximumdemandmet" in label or "demandmetduring" in label)
+            and not label.startswith("time")
+            and "hour" not in label
+        ):
             for r in col_idx:
                 result[f"max_demand_met_{r.lower()}_mw"] = get(r)
         elif "time" in label and "maximumdemandmet" in label:
@@ -155,14 +160,14 @@ def _pdf_frequency(tables):
                 break
         if header_idx is None:
             continue
-        for row in t[header_idx + 1:]:
+        for row in t[header_idx + 1 :]:
             if "allindia" in str(row[0] or "").strip().lower().replace(" ", ""):
-                result["freq_fvi"]            = _to_float(row[1]) if len(row) > 1 else None
-                result["freq_pct_below_497"]  = _to_float(row[2]) if len(row) > 2 else None
-                result["freq_pct_497_498"]    = _to_float(row[3]) if len(row) > 3 else None
-                result["freq_pct_498_499"]    = _to_float(row[4]) if len(row) > 4 else None
-                result["freq_pct_below_499"]  = _to_float(row[5]) if len(row) > 5 else None
-                result["freq_pct_499_5005"]   = _to_float(row[6]) if len(row) > 6 else None
+                result["freq_fvi"] = _to_float(row[1]) if len(row) > 1 else None
+                result["freq_pct_below_497"] = _to_float(row[2]) if len(row) > 2 else None
+                result["freq_pct_497_498"] = _to_float(row[3]) if len(row) > 3 else None
+                result["freq_pct_498_499"] = _to_float(row[4]) if len(row) > 4 else None
+                result["freq_pct_below_499"] = _to_float(row[5]) if len(row) > 5 else None
+                result["freq_pct_499_5005"] = _to_float(row[6]) if len(row) > 6 else None
                 result["freq_pct_above_5005"] = _to_float(row[7]) if len(row) > 7 else None
                 break
         if result:
@@ -173,16 +178,26 @@ def _pdf_frequency(tables):
 def _pdf_generation(tables):
     result = {}
     source_map = {
-        "coal": "gen_coal_mu", "lignite": "gen_lignite_mu", "hydro": "gen_hydro_mu",
-        "nuclear": "gen_nuclear_mu", "gas": "gen_gas_mu", "res": "gen_res_mu",
+        "coal": "gen_coal_mu",
+        "lignite": "gen_lignite_mu",
+        "hydro": "gen_hydro_mu",
+        "nuclear": "gen_nuclear_mu",
+        "gas": "gen_gas_mu",
+        "res": "gen_res_mu",
         "total": "gen_total_mu",
     }
     for t in tables:
         if not t:
             continue
         headers = [str(c or "").strip().lower() for c in t[0]]
-        ai_col = next((i for i, h in enumerate(headers)
-                       if "all india" in h or "all\nindia" in h or "allindia" in h.replace(" ", "")), None)
+        ai_col = next(
+            (
+                i
+                for i, h in enumerate(headers)
+                if "all india" in h or "all\nindia" in h or "allindia" in h.replace(" ", "")
+            ),
+            None,
+        )
         if ai_col is None:
             continue
         row_labels = [str(r[0] or "").lower() for r in t[1:]]
@@ -222,7 +237,7 @@ def _pdf_outage(tables):
             continue
         row_labels = [str(r[0] or "").strip().lower().replace(" ", "") for r in t]
         has_central = any(l.startswith("centralsector") for l in row_labels)
-        has_state   = any(l.startswith("statesector")   for l in row_labels)
+        has_state = any(l.startswith("statesector") for l in row_labels)
         if not (has_central and has_state):
             continue
 
@@ -339,6 +354,7 @@ def _pdf_diversity(tables):
 def parse_pdf(filepath):
     """Parse a single PSP PDF -> dict of daily features."""
     import pdfplumber
+
     with pdfplumber.open(filepath) as pdf:
         date = _pdf_extract_date(pdf)
         if date is None:
@@ -348,9 +364,15 @@ def parse_pdf(filepath):
         tables = pdf.pages[1].extract_tables() if len(pdf.pages) > 1 else []
 
         row = {"date": date}
-        _section_parsers = (_pdf_regional_summary, _pdf_frequency, _pdf_generation,
-                            _pdf_outage, _pdf_regional_ie, _pdf_transnational,
-                            _pdf_diversity)
+        _section_parsers = (
+            _pdf_regional_summary,
+            _pdf_frequency,
+            _pdf_generation,
+            _pdf_outage,
+            _pdf_regional_ie,
+            _pdf_transnational,
+            _pdf_diversity,
+        )
         for _fn in _section_parsers:
             row.update(_fn(tables))
 
@@ -359,10 +381,17 @@ def parse_pdf(filepath):
         # page[1], or render without spaces. If ANY major block came back
         # empty, re-scan ALL pages and fill only the still-missing keys.
         # This pass never overwrites a value already parsed from page[1].
-        if any(row.get(k) is None for k in (
-                "evening_peak_demand_total_mw", "max_demand_met_total_mw",
-                "freq_fvi", "gen_coal_mu", "diversity_regional",
-                "outage_total_total_mw")):
+        if any(
+            row.get(k) is None
+            for k in (
+                "evening_peak_demand_total_mw",
+                "max_demand_met_total_mw",
+                "freq_fvi",
+                "gen_coal_mu",
+                "diversity_regional",
+                "outage_total_total_mw",
+            )
+        ):
             all_tables = [t for pg in pdf.pages for t in (pg.extract_tables() or [])]
             for _fn in _section_parsers:
                 for _k, _v in _fn(all_tables).items():
@@ -370,6 +399,7 @@ def parse_pdf(filepath):
                         row[_k] = _v
 
     return row
+
 
 def _xls_read_sheet(filepath, sheet):
     return pd.read_excel(filepath, sheet_name=sheet, engine="xlrd", header=None)
@@ -381,6 +411,7 @@ def _xls_find_date(df):
     'Date of Reporting' is the publication date; the data covers the day before.
     """
     from datetime import timedelta
+
     for _, row in df.iterrows():
         for j, cell in enumerate(row):
             if isinstance(cell, str) and "date of reporting" in cell.lower():
@@ -424,7 +455,7 @@ def _xls_parse_mop_e(df):
 
     # ── locate key structural rows ──────────────────────────────────────────
     # We scan col 0 for known labels (case-insensitive)
-    label_rows = {}   # label_key -> row_index
+    label_rows = {}  # label_key -> row_index
     for i, row in df.iterrows():
         lbl = str(row.iloc[0]).strip().lower() if not pd.isna(row.iloc[0]) else ""
         if lbl:
@@ -486,8 +517,11 @@ def _xls_parse_mop_e(df):
             elif "energy shortage" in lbl:
                 for r in list(col_map):
                     result[f"energy_shortage_{r.lower()}_mu"] = gr(r)
-            elif ("maximum demand met" in lbl or "demand met during" in lbl) and \
-                    not lbl.lstrip().startswith("time") and "hour" not in lbl:
+            elif (
+                ("maximum demand met" in lbl or "demand met during" in lbl)
+                and not lbl.lstrip().startswith("time")
+                and "hour" not in lbl
+            ):
                 for r in list(col_map):
                     result[f"max_demand_met_{r.lower()}_mw"] = gr(r)
             elif "time" in lbl and "maximum demand met" in lbl:
@@ -511,12 +545,12 @@ def _xls_parse_mop_e(df):
             lbl = str(df.iloc[i, 0]).strip().lower() if not pd.isna(df.iloc[i, 0]) else ""
             if "all india" in lbl:
                 row = df.iloc[i]
-                result["freq_fvi"]            = _to_float(row.iloc[1]) if len(row) > 1 else None
-                result["freq_pct_below_497"]  = _to_float(row.iloc[2]) if len(row) > 2 else None
-                result["freq_pct_497_498"]    = _to_float(row.iloc[3]) if len(row) > 3 else None
-                result["freq_pct_498_499"]    = _to_float(row.iloc[4]) if len(row) > 4 else None
-                result["freq_pct_below_499"]  = _to_float(row.iloc[5]) if len(row) > 5 else None
-                result["freq_pct_499_5005"]   = _to_float(row.iloc[6]) if len(row) > 6 else None
+                result["freq_fvi"] = _to_float(row.iloc[1]) if len(row) > 1 else None
+                result["freq_pct_below_497"] = _to_float(row.iloc[2]) if len(row) > 2 else None
+                result["freq_pct_497_498"] = _to_float(row.iloc[3]) if len(row) > 3 else None
+                result["freq_pct_498_499"] = _to_float(row.iloc[4]) if len(row) > 4 else None
+                result["freq_pct_below_499"] = _to_float(row.iloc[5]) if len(row) > 5 else None
+                result["freq_pct_499_5005"] = _to_float(row.iloc[6]) if len(row) > 6 else None
                 result["freq_pct_above_5005"] = _to_float(row.iloc[7]) if len(row) > 7 else None
                 break
 
@@ -525,17 +559,17 @@ def _xls_parse_mop_e(df):
         vals_lower = [str(v).strip().lower() for v in row if not pd.isna(v)]
         if "bhutan" in vals_lower:
             # This is the header row; actual row is below
-            bhutan_col  = next((j for j, v in enumerate(row) if str(v).strip().lower() == "bhutan"), None)
-            nepal_col   = next((j for j, v in enumerate(row) if str(v).strip().lower() == "nepal"), None)
-            bd_col      = next((j for j, v in enumerate(row) if "bangladesh" in str(v).strip().lower()), None)
-            godda_col   = next((j for j, v in enumerate(row) if "godda" in str(v).strip().lower()), None)
+            bhutan_col = next((j for j, v in enumerate(row) if str(v).strip().lower() == "bhutan"), None)
+            nepal_col = next((j for j, v in enumerate(row) if str(v).strip().lower() == "nepal"), None)
+            bd_col = next((j for j, v in enumerate(row) if "bangladesh" in str(v).strip().lower()), None)
+            godda_col = next((j for j, v in enumerate(row) if "godda" in str(v).strip().lower()), None)
             # scan next rows for "actual"
             for k in range(i + 1, min(i + 5, nrows)):
                 lbl = str(df.iloc[k, 0]).strip().lower() if not pd.isna(df.iloc[k, 0]) else ""
                 if "actual" in lbl:
-                    result["trans_bhutan_mu"]     = fval(k, bhutan_col) if bhutan_col else None
-                    result["trans_nepal_mu"]       = fval(k, nepal_col) if nepal_col else None
-                    result["trans_bangladesh_mu"]  = fval(k, bd_col) if bd_col else None
+                    result["trans_bhutan_mu"] = fval(k, bhutan_col) if bhutan_col else None
+                    result["trans_nepal_mu"] = fval(k, nepal_col) if nepal_col else None
+                    result["trans_bangladesh_mu"] = fval(k, bd_col) if bd_col else None
                     # Godda -> Bangladesh (new in 2024)
                     if godda_col:
                         result["trans_godda_bangladesh_mu"] = fval(k, godda_col)
@@ -617,9 +651,13 @@ def _xls_parse_mop_e(df):
                 if ai_col is None:
                     break
                 source_map = {
-                    "coal": "gen_coal_mu", "lignite": "gen_lignite_mu",
-                    "hydro": "gen_hydro_mu", "nuclear": "gen_nuclear_mu",
-                    "gas": "gen_gas_mu", "res": "gen_res_mu", "total": "gen_total_mu",
+                    "coal": "gen_coal_mu",
+                    "lignite": "gen_lignite_mu",
+                    "hydro": "gen_hydro_mu",
+                    "nuclear": "gen_nuclear_mu",
+                    "gas": "gen_gas_mu",
+                    "res": "gen_res_mu",
+                    "total": "gen_total_mu",
                 }
                 for k in range(i + 1, min(i + 10, nrows)):
                     lbl = str(df.iloc[k, 0]).strip().lower() if not pd.isna(df.iloc[k, 0]) else ""
@@ -662,10 +700,10 @@ def _xls_parse_mop_e(df):
         for j, cell in enumerate(row):
             lbl = str(cell).strip().lower() if not pd.isna(cell) else ""
             if lbl == "solar hr":
-                result["solar_hr_peak_mw"]     = _to_float(row.iloc[j + 1]) if j + 1 < len(row) else None
+                result["solar_hr_peak_mw"] = _to_float(row.iloc[j + 1]) if j + 1 < len(row) else None
                 result["solar_hr_shortage_mw"] = _to_float(row.iloc[j + 4]) if j + 4 < len(row) else None
             elif lbl == "non-solar hr":
-                result["nonsolar_hr_peak_mw"]     = _to_float(row.iloc[j + 1]) if j + 1 < len(row) else None
+                result["nonsolar_hr_peak_mw"] = _to_float(row.iloc[j + 1]) if j + 1 < len(row) else None
                 result["nonsolar_hr_shortage_mw"] = _to_float(row.iloc[j + 4]) if j + 4 < len(row) else None
 
     return result
@@ -679,8 +717,10 @@ def _xls_parse_crossborder(df):
     """
     result = {}
     country_map = {
-        "bhutan": "bhutan", "nepal": "nepal",
-        "bangladesh": "bangladesh", "myanmar": "myanmar",
+        "bhutan": "bhutan",
+        "nepal": "nepal",
+        "bangladesh": "bangladesh",
+        "myanmar": "myanmar",
     }
 
     # TOTAL is the last column in the CrossBorder sheet (col 12)
@@ -744,10 +784,10 @@ def _xls_parse_ir_line(df):
         label = str(row.iloc[0]).strip()
         if label not in PAIR_LABELS:
             continue
-        key = label.replace("-", "_").lower()   # e.g. "er_nr"
+        key = label.replace("-", "_").lower()  # e.g. "er_nr"
         result[f"ir_{key}_import_mu"] = _to_float(row.iloc[6]) if len(row) > 6 else None
         result[f"ir_{key}_export_mu"] = _to_float(row.iloc[7]) if len(row) > 7 else None
-        result[f"ir_{key}_net_mu"]    = _to_float(row.iloc[9]) if len(row) > 9 else None
+        result[f"ir_{key}_net_mu"] = _to_float(row.iloc[9]) if len(row) > 9 else None
 
     return result
 
@@ -762,7 +802,7 @@ def _parse_timeseries_time_cell(val):
     """
     if val is None:
         return None
-    if hasattr(val, 'hour') and hasattr(val, 'minute'):
+    if hasattr(val, "hour") and hasattr(val, "minute"):
         return val.hour, val.minute
     try:
         f = float(val)
@@ -779,18 +819,38 @@ def _parse_timeseries_time_cell(val):
     return None
 
 
-SCADA_SOURCE_COLS = ("nuclear_mw", "wind_mw", "solar_mw", "hydro_mw",
-                     "gas_mw", "thermal_mw", "others_mw", "storage_gen_mw")
+SCADA_SOURCE_COLS = (
+    "nuclear_mw",
+    "wind_mw",
+    "solar_mw",
+    "hydro_mw",
+    "gas_mw",
+    "thermal_mw",
+    "others_mw",
+    "storage_gen_mw",
+)
 
 # Every slot record carries these keys in this order, None when the report has
 # no such column, so the output columns are the same for every report era.
 # The two storage columns (pumped hydro and battery storage) first appear on
 # 2026-05-06 (discharge, "STORAGE (PSP&BESS)") and 2026-06-01 (charging,
 # "STORAGE DEMAND (PSP&BESS)"); added to the dataset 2026-11-20.
-SCADA_SLOT_COLS = ("freq_hz", "demand_met_mw", "nuclear_mw", "wind_mw", "solar_mw",
-                   "hydro_mw", "gas_mw", "thermal_mw", "others_mw",
-                   "net_demand_met_mw", "total_gen_mw", "net_trans_exchange_mw",
-                   "storage_demand_mw", "storage_gen_mw")
+SCADA_SLOT_COLS = (
+    "freq_hz",
+    "demand_met_mw",
+    "nuclear_mw",
+    "wind_mw",
+    "solar_mw",
+    "hydro_mw",
+    "gas_mw",
+    "thermal_mw",
+    "others_mw",
+    "net_demand_met_mw",
+    "total_gen_mw",
+    "net_trans_exchange_mw",
+    "storage_demand_mw",
+    "storage_gen_mw",
+)
 
 
 def _blank_scada_dropouts(rec):
@@ -857,21 +917,21 @@ def _xls_parse_timeseries_records(df):
     label_order = [
         ("NET TRANSNATIONAL EXCHANGE", "net_trans_exchange_mw"),
         ("NET TRANSANATIONAL EXCHANGE", "net_trans_exchange_mw"),
-        ("NET DEMAND MET",             "net_demand_met_mw"),
+        ("NET DEMAND MET", "net_demand_met_mw"),
         # Before plain "DEMAND MET" and "STORAGE": charging load, part of demand met.
-        ("STORAGE DEMAND",             "storage_demand_mw"),
+        ("STORAGE DEMAND", "storage_demand_mw"),
         # Discharge from pumped hydro and batteries, part of total generation.
-        ("STORAGE",                    "storage_gen_mw"),
-        ("TOTAL GENERATION",           "total_gen_mw"),
-        ("DEMAND MET",                 "demand_met_mw"),
-        ("FREQUENCY",                  "freq_hz"),
-        ("NUCLEAR",                    "nuclear_mw"),
-        ("WIND",                       "wind_mw"),
-        ("SOLAR",                      "solar_mw"),
-        ("HYDRO",                      "hydro_mw"),
-        ("GAS",                        "gas_mw"),
-        ("THERMAL",                    "thermal_mw"),
-        ("OTHERS",                     "others_mw"),
+        ("STORAGE", "storage_gen_mw"),
+        ("TOTAL GENERATION", "total_gen_mw"),
+        ("DEMAND MET", "demand_met_mw"),
+        ("FREQUENCY", "freq_hz"),
+        ("NUCLEAR", "nuclear_mw"),
+        ("WIND", "wind_mw"),
+        ("SOLAR", "solar_mw"),
+        ("HYDRO", "hydro_mw"),
+        ("GAS", "gas_mw"),
+        ("THERMAL", "thermal_mw"),
+        ("OTHERS", "others_mw"),
     ]
 
     col_metric = {}  # col_idx -> metric_key
@@ -911,8 +971,7 @@ def _xls_parse_timeseries_records(df):
         prev = seen.get(rec["hhmm"])
         if prev is not None:
             if prev != rec:
-                print(f"  TimeSeries: slot {rec['time']} appears twice with different "
-                      f"values -- keeping the first")
+                print(f"  TimeSeries: slot {rec['time']} appears twice with different values -- keeping the first")
             continue
         seen[rec["hhmm"]] = rec
         records.append(rec)
@@ -1025,8 +1084,7 @@ def _reconcile_daily(row):
             if printed is None or abs(printed - calc) > SHARE_TOL_PP:
                 row[key] = round(calc, 2)
                 if printed is not None:
-                    print(f"  {tag}: {key} {printed} disagrees with gen table, "
-                          f"recomputed {round(calc, 2)}")
+                    print(f"  {tag}: {key} {printed} disagrees with gen table, recomputed {round(calc, 2)}")
 
     fvi = num("freq_fvi")
     if fvi is not None and not (0 <= fvi <= FVI_MAX):
@@ -1046,6 +1104,7 @@ def _reconcile_daily(row):
 # ═══════════════════════════════════════════════════════════════════════════════
 # ── DISPATCHER ────────────────────────────────────────────────────────────────
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def parse_file(filepath):
     """Dispatch to PDF or XLS parser based on extension."""
@@ -1168,8 +1227,7 @@ def build_timeseries_long(input_path, output_csv):
             records = _xls_parse_timeseries_records(df_ts)
             if not records:
                 has_time_header = any(
-                    str(df_ts.iloc[i, 0]).strip().upper() == "TIME"
-                    for i in range(min(10, len(df_ts)))
+                    str(df_ts.iloc[i, 0]).strip().upper() == "TIME" for i in range(min(10, len(df_ts)))
                 )
                 if has_time_header:
                     skipped.append(f.name + " (TimeSeries header present but no data rows)")
@@ -1179,15 +1237,17 @@ def build_timeseries_long(input_path, output_csv):
 
             for rec in records:
                 rec["date"] = date
-                rec.update(daily)   # broadcast daily features onto every 15-min row
+                rec.update(daily)  # broadcast daily features onto every 15-min row
                 all_rows.append(rec)
 
         except Exception as e:
             errors.append((f.name, str(e)))
 
-    print(f"\nProcessed {len(files)}: {len(all_rows)} rows from "
-          f"{len(files) - len(skipped) - len(errors)} file(s), "
-          f"{len(skipped)} skipped (no TimeSeries sheet), {len(errors)} failed.")
+    print(
+        f"\nProcessed {len(files)}: {len(all_rows)} rows from "
+        f"{len(files) - len(skipped) - len(errors)} file(s), "
+        f"{len(skipped)} skipped (no TimeSeries sheet), {len(errors)} failed."
+    )
     if errors:
         print(f"\nErrors ({len(errors)}):")
         for name, e in errors:
@@ -1221,6 +1281,8 @@ if __name__ == "__main__":
             print("Failed to parse -- see warnings above.")
     else:
         print("Usage: python parse_psp.py INPUT_DIR OUTPUT_CSV              (wide, one row per day)")
-        print("   or: python parse_psp.py long INPUT_DIR OUTPUT_CSV        (long, one row per 15-min block; FY2025+ only)")
+        print(
+            "   or: python parse_psp.py long INPUT_DIR OUTPUT_CSV        (long, one row per 15-min block; FY2025+ only)"
+        )
         print("   or: python parse_psp.py single_file.pdf")
         print("   or: python parse_psp.py single_file.xls")

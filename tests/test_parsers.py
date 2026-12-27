@@ -24,6 +24,7 @@ datasets in the same change; these tests then pass again.
 
 Run:  python -m pytest tests -q
 """
+
 import math
 import shutil
 import tempfile
@@ -103,7 +104,8 @@ def test_states_parser_matches_dataset(report, study3):
     stored = study3[study3["date"] == day].set_index("state")
     assert set(got) == set(stored.index), (
         f"{report}: entities differ, only parsed {sorted(set(got) - set(stored.index))}, "
-        f"only stored {sorted(set(stored.index) - set(got))}")
+        f"only stored {sorted(set(stored.index) - set(got))}"
+    )
     bad = [s for s in got if not all(_same(got[s][c], stored.loc[s, c]) for c in ps.COLS)]
     assert not bad, f"{report}: values differ for {bad[:5]}"
     assert all(s in ps.STATE_TO_REGION for s in got), "an entity has no region in STATE_TO_REGION"
@@ -138,8 +140,9 @@ def _append_roundtrip(monkeypatch, tmp_path, csv_name, attr, func_name, report):
     df[df["date"] != day].to_csv(copy, index=False)
     monkeypatch.setattr(update_live, attr, copy)
     assert getattr(update_live, func_name)(RAW / report) is True
-    assert copy.read_bytes().replace(b"\r\n", b"\n") == src.read_bytes().replace(b"\r\n", b"\n"), \
+    assert copy.read_bytes().replace(b"\r\n", b"\n") == src.read_bytes().replace(b"\r\n", b"\n"), (
         f"{csv_name} after re-appending {day} is not identical to the committed file"
+    )
 
 
 def test_append_study1_restores_day_exactly(monkeypatch, tmp_path):
@@ -149,7 +152,9 @@ def test_append_study1_restores_day_exactly(monkeypatch, tmp_path):
 
 
 def test_append_study3_restores_day_exactly(monkeypatch, tmp_path):
-    _append_roundtrip(monkeypatch, tmp_path, "study3_states.csv", "STUDY3_CSV", "append_study3", "29.09.26_NLDC_PSP.xls")
+    _append_roundtrip(
+        monkeypatch, tmp_path, "study3_states.csv", "STUDY3_CSV", "append_study3", "29.09.26_NLDC_PSP.xls"
+    )
 
 
 def test_append_study2_restores_day_exactly(monkeypatch, tmp_path):

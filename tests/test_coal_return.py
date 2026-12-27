@@ -1,4 +1,5 @@
 """ML/Study2/coal_return.py on made-up days."""
+
 import sys
 from pathlib import Path
 
@@ -16,7 +17,15 @@ def made_up(returning):
     week = pd.Series(rng.normal(0, 7, wk.nunique()), index=wk.unique()).loc[wk].to_numpy()
     day = rng.normal(0, 5, len(ix))
     available = 180 + returning * week
-    return pd.DataFrame({"need": 200 + week + day, "available": available, "coal": 0.88 * available + 0.6 * day, "out": 40 - returning * week}, index=ix)
+    return pd.DataFrame(
+        {
+            "need": 200 + week + day,
+            "available": available,
+            "coal": 0.88 * available + 0.6 * day,
+            "out": 40 - returning * week,
+        },
+        index=ix,
+    )
 
 
 def test_split_adds_up_to_coal():
