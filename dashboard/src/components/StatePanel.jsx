@@ -23,7 +23,11 @@ export default function StatePanel({ study3Latest }) {
       accent="emerald"
     >
       <StatGrid>
-        <StatCard value={fmtMW(totals.totalDemand)} label="Total demand (all states)" sub={totals.date} />
+        <StatCard
+          value={fmtMW(totals.totalDemand)}
+          label="Total demand (all states)"
+          sub={totals.date}
+        />
         <StatCard value={totals.stateCount} label="States/UTs reporting" />
         <StatCard
           value={totals.statesWithShortage}
@@ -39,7 +43,9 @@ export default function StatePanel({ study3Latest }) {
 
       <div className="mt-5 rounded-2xl border border-white/8 bg-black/20 p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">Top 10 states by demand met</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Top 10 states by demand met
+          </div>
           <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
             {Object.entries(REGION_LIGHT).map(([r, c]) => (
               <span key={r} className="inline-flex items-center gap-1">
@@ -56,7 +62,10 @@ export default function StatePanel({ study3Latest }) {
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/5">
                 <div
                   className="h-full rounded-full"
-                  style={{ width: `${(s.max_demand_met_mw / maxDemand) * 100}%`, background: REGION_LIGHT[s.region] || '#34d399' }}
+                  style={{
+                    width: `${(s.max_demand_met_mw / maxDemand) * 100}%`,
+                    background: REGION_LIGHT[s.region] || '#34d399',
+                  }}
                 />
               </div>
               <div className="w-20 shrink-0 text-right text-xs tabular-nums text-slate-400">
@@ -69,10 +78,15 @@ export default function StatePanel({ study3Latest }) {
 
       {statesWithShortage.length > 0 && (
         <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-400/[0.04] p-4">
-          <div className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-300/80">States reporting a shortage</div>
+          <div className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-300/80">
+            States reporting a shortage
+          </div>
           <div className="flex flex-wrap gap-2">
             {statesWithShortage.map((s) => (
-              <span key={s.state} className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-2.5 py-1 text-xs text-amber-200">
+              <span
+                key={s.state}
+                className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-2.5 py-1 text-xs text-amber-200"
+              >
                 {s.state}: {Math.round(s.shortage_max_demand_mw).toLocaleString('en-IN')} MW
               </span>
             ))}

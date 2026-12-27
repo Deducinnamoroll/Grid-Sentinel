@@ -7,15 +7,31 @@ const numFmts = new Map()
 function numFmt(digits) {
   let f = numFmts.get(digits)
   if (!f) {
-    f = new Intl.NumberFormat('en-IN', { maximumFractionDigits: digits, minimumFractionDigits: digits })
+    f = new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: digits,
+      minimumFractionDigits: digits,
+    })
     numFmts.set(digits, f)
   }
   return f
 }
-const monthYear = new Intl.DateTimeFormat('en-IN', { year: '2-digit', month: 'short', timeZone: 'UTC' })
-const dayMonthYear = new Intl.DateTimeFormat('en-IN', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+const monthYear = new Intl.DateTimeFormat('en-IN', {
+  year: '2-digit',
+  month: 'short',
+  timeZone: 'UTC',
+})
+const dayMonthYear = new Intl.DateTimeFormat('en-IN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
 const shortCache = new Map()
-const dayMonth = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const dayMonth = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
 
 export function fmtMW(v) {
   if (v === null || v === undefined || Number.isNaN(v)) return 'N/A'
@@ -45,7 +61,9 @@ export function index0to100(values) {
   const finite = values.filter((v) => v !== null && v !== undefined && Number.isFinite(v))
   const min = Math.min(...finite)
   const max = Math.max(...finite)
-  return values.map((v) => (v === null || v === undefined ? null : max === min ? 50 : ((v - min) / (max - min)) * 100))
+  return values.map((v) =>
+    v === null || v === undefined ? null : max === min ? 50 : ((v - min) / (max - min)) * 100,
+  )
 }
 
 export function shortCorridorName(name) {
@@ -66,7 +84,13 @@ export function fmtMU(v, digits = 0) {
   return v === null || v === undefined || Number.isNaN(v) ? 'N/A' : fmtNum(v, digits) + ' MU'
 }
 
-export const REGION_NAMES = { NR: 'Northern', WR: 'Western', SR: 'Southern', ER: 'Eastern', NER: 'North-Eastern' }
+export const REGION_NAMES = {
+  NR: 'Northern',
+  WR: 'Western',
+  SR: 'Southern',
+  ER: 'Eastern',
+  NER: 'North-Eastern',
+}
 
 // Percentage axis tick. A raw `v + '%'` printed float noise such as
 // "100.00200000000001%" when stacked monthly averages summed just over 100.

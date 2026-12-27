@@ -66,8 +66,8 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
     >
       {!anomalies.length ? (
         <Empty>
-          No anomalies in the current logged window. That's the expected, healthy state most days, not a sign that anything is
-          broken. Forecast log and risk timeline both grow daily via CI.
+          No anomalies in the current logged window. That's the expected, healthy state most days,
+          not a sign that anything is broken. Forecast log and risk timeline both grow daily via CI.
         </Empty>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-gradient-to-b from-sky-500/[0.14] via-[#0a1220] to-black">
@@ -76,7 +76,10 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
               <thead className="sticky top-0 bg-[#0a1220]/95 backdrop-blur-sm">
                 <tr>
                   {['When', 'Type', 'Severity', 'Detail'].map((h) => (
-                    <th key={h} className="border-b border-white/8 px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th
+                      key={h}
+                      className="border-b border-white/8 px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500"
+                    >
                       {h}
                     </th>
                   ))}
@@ -85,12 +88,18 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
               <tbody>
                 {anomalies.slice(0, 50).map((a, i) => (
                   <tr key={i} className="transition hover:bg-white/[0.03]">
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs tabular-nums text-slate-300">{a.when}</td>
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-300">{a.type}</td>
+                    <td className="border-b border-white/6 px-4 py-2.5 text-xs tabular-nums text-slate-300">
+                      {a.when}
+                    </td>
+                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-300">
+                      {a.type}
+                    </td>
                     <td className="border-b border-white/6 px-4 py-2.5 text-xs">
                       <Badge tone={a.severity}>{a.severity}</Badge>
                     </td>
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-400">{a.detail}</td>
+                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-400">
+                      {a.detail}
+                    </td>
                   </tr>
                 ))}
               </tbody>

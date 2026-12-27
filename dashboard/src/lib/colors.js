@@ -8,7 +8,13 @@ export const CAT = ['#0284c7', '#d97706', '#8b5cf6', '#059669', '#f43f5e']
 export const REGION_COLORS = { NR: CAT[0], WR: CAT[1], SR: CAT[2], ER: CAT[3], NER: CAT[4] }
 // Lighter steps of the same five hues, for thin lines and bars where the
 // 600-step fill would be too dark against the card.
-export const REGION_LIGHT = { NR: '#38bdf8', WR: '#fbbf24', SR: '#a78bfa', ER: '#34d399', NER: '#fb7185' }
+export const REGION_LIGHT = {
+  NR: '#38bdf8',
+  WR: '#fbbf24',
+  SR: '#a78bfa',
+  ER: '#34d399',
+  NER: '#fb7185',
+}
 export const COUNTRY_COLORS = { bhutan: CAT[0], nepal: CAT[1], bangladesh: CAT[2], myanmar: CAT[3] }
 export const SOURCE_COLORS = { solar: CAT[1], wind: CAT[0], hydro: CAT[2] }
 

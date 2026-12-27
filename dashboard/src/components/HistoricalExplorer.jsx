@@ -1,7 +1,20 @@
 import { useState } from 'react'
 import {
-  AreaChart, Area, LineChart, Line, BarChart, Bar, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine, Brush,
+  AreaChart,
+  Area,
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  ReferenceLine,
+  Brush,
 } from 'recharts'
 import { SectionCard, Empty, ChartTooltip } from './ui'
 import { DATE_AXIS } from '../lib/chart'
@@ -23,7 +36,9 @@ function FullHistory({ history }) {
       <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
         <div className="mb-3 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500">
           <span>National peak demand met (MW)</span>
-          <span className="normal-case tracking-normal text-slate-600">Drag the strip below to zoom</span>
+          <span className="normal-case tracking-normal text-slate-600">
+            Drag the strip below to zoom
+          </span>
         </div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -35,10 +50,32 @@ function FullHistory({ history }) {
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 10 }} {...DATE_AXIS} />
-              <YAxis stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={(v) => Math.round(v / 1000) + 'k'} width={44} />
-              <Tooltip content={<ChartTooltip formatter={(v) => Math.round(v).toLocaleString('en-IN') + ' MW'} />} />
-              <Area type="monotone" dataKey="Demand" stroke="#38bdf8" strokeWidth={1.5} fill="url(#demandHistGrad)" dot={false} isAnimationActive={false} />
+              <XAxis
+                dataKey="date"
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 10 }}
+                {...DATE_AXIS}
+              />
+              <YAxis
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={(v) => Math.round(v / 1000) + 'k'}
+                width={44}
+              />
+              <Tooltip
+                content={
+                  <ChartTooltip formatter={(v) => Math.round(v).toLocaleString('en-IN') + ' MW'} />
+                }
+              />
+              <Area
+                type="monotone"
+                dataKey="Demand"
+                stroke="#38bdf8"
+                strokeWidth={1.5}
+                fill="url(#demandHistGrad)"
+                dot={false}
+                isAnimationActive={false}
+              />
               <Brush
                 dataKey="date"
                 height={24}
@@ -55,7 +92,9 @@ function FullHistory({ history }) {
       <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
         <div className="mb-3 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500">
           <span>RES share of generation (%)</span>
-          <span className="normal-case tracking-normal text-slate-600">Drag the strip below to zoom</span>
+          <span className="normal-case tracking-normal text-slate-600">
+            Drag the strip below to zoom
+          </span>
         </div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -67,10 +106,32 @@ function FullHistory({ history }) {
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 10 }} {...DATE_AXIS} />
-              <YAxis stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={pctTick} width={40} />
-              <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : v.toFixed(1) + '%')} />} />
-              <Area type="monotone" dataKey="RES share" stroke="#fbbf24" strokeWidth={1.5} fill="url(#resHistGrad)" dot={false} isAnimationActive={false} />
+              <XAxis
+                dataKey="date"
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 10 }}
+                {...DATE_AXIS}
+              />
+              <YAxis
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                tickFormatter={pctTick}
+                width={40}
+              />
+              <Tooltip
+                content={
+                  <ChartTooltip formatter={(v) => (v === null ? 'N/A' : v.toFixed(1) + '%')} />
+                }
+              />
+              <Area
+                type="monotone"
+                dataKey="RES share"
+                stroke="#fbbf24"
+                strokeWidth={1.5}
+                fill="url(#resHistGrad)"
+                dot={false}
+                isAnimationActive={false}
+              />
               <Brush
                 dataKey="date"
                 height={24}
@@ -100,20 +161,45 @@ function Era1Tab({ era1Monthly }) {
   return (
     <div>
       <p className="mb-4 text-sm leading-relaxed text-slate-400">
-        Non-live, historical: intra-day ramp magnitude (max hour-to-hour demand swing) tracked against rising RES share, both
-        indexed to a common 0–100 scale (each series' own min-max), never a dual-axis chart.
+        Non-live, historical: intra-day ramp magnitude (max hour-to-hour demand swing) tracked
+        against rising RES share, both indexed to a common 0–100 scale (each series' own min-max),
+        never a dual-axis chart.
       </p>
       <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="month" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} {...DATE_AXIS} />
-              <YAxis domain={[0, 100]} stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} width={30} />
+              <XAxis
+                dataKey="month"
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                {...DATE_AXIS}
+              />
+              <YAxis
+                domain={[0, 100]}
+                stroke="rgba(255,255,255,0.3)"
+                tick={{ fill: '#64748b', fontSize: 11 }}
+                width={30}
+              />
               <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(0)} />} />
               <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
-              <Line type="monotone" dataKey="Ramp magnitude (indexed)" stroke="#38bdf8" strokeWidth={2} dot={false}  isAnimationActive={false}/>
-              <Line type="monotone" dataKey="RES share % (indexed)" stroke="#fb7185" strokeWidth={2} dot={false}  isAnimationActive={false}/>
+              <Line
+                type="monotone"
+                dataKey="Ramp magnitude (indexed)"
+                stroke="#38bdf8"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="RES share % (indexed)"
+                stroke="#fb7185"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -126,13 +212,30 @@ function CorrBar({ title, bars }) {
   const data = bars.map((b) => ({ name: shortCorridorName(b.name), corr: b.corr }))
   return (
     <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">{title}</div>
+      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
+        {title}
+      </div>
       <div style={{ height: Math.max(160, data.length * 34) }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 40, left: 8, bottom: 4 }}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 4, right: 40, left: 8, bottom: 4 }}
+          >
             <CartesianGrid stroke="rgba(255,255,255,0.06)" horizontal={false} />
-            <XAxis type="number" domain={[-0.5, 0.5]} stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} />
-            <YAxis type="category" dataKey="name" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#94a3b8', fontSize: 11 }} width={90} />
+            <XAxis
+              type="number"
+              domain={[-0.5, 0.5]}
+              stroke="rgba(255,255,255,0.3)"
+              tick={{ fill: '#64748b', fontSize: 11 }}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              stroke="rgba(255,255,255,0.3)"
+              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              width={90}
+            />
             <ReferenceLine x={0} stroke="rgba(255,255,255,0.25)" />
             <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(3)} />} />
             <Bar dataKey="corr" radius={3} isAnimationActive={false}>
@@ -149,14 +252,19 @@ function CorrBar({ title, bars }) {
 
 function Era2Tab({ era2CorridorCorr }) {
   if (!era2CorridorCorr.length) return <Empty>No data.</Empty>
-  const corridor = era2CorridorCorr.filter((r) => r.group === 'corridor').sort((a, b) => a.corr - b.corr)
-  const xb = era2CorridorCorr.filter((r) => r.group === 'cross_border').sort((a, b) => a.corr - b.corr)
+  const corridor = era2CorridorCorr
+    .filter((r) => r.group === 'corridor')
+    .sort((a, b) => a.corr - b.corr)
+  const xb = era2CorridorCorr
+    .filter((r) => r.group === 'cross_border')
+    .sort((a, b) => a.corr - b.corr)
 
   return (
     <div>
       <p className="mb-4 text-sm leading-relaxed text-slate-400">
-        Non-live, historical: daily-resolution correlation between corridor/cross-border power flow and same-day frequency
-        stress. Blue = flow relieves stress; red = flow coincides with stress.
+        Non-live, historical: daily-resolution correlation between corridor/cross-border power flow
+        and same-day frequency stress. Blue = flow relieves stress; red = flow coincides with
+        stress.
       </p>
       <div className="space-y-4">
         <CorrBar title="Corridor flow vs. frequency stress" bars={corridor} />

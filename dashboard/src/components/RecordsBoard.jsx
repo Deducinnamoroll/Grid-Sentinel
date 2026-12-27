@@ -35,9 +35,19 @@ function RecordSteps({ steps, latest, asOf, color }) {
   const dotY = latest === null || latest === undefined ? null : Y(latest)
   return (
     <div className="relative h-14 w-full" aria-hidden="true">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full overflow-visible"
+      >
         <path d={`${path} V100 H0 Z`} fill={color} fillOpacity="0.08" />
-        <path d={path} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <path
+          d={path}
+          fill="none"
+          stroke={color}
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
       {dotY !== null && (
         <span
@@ -45,8 +55,12 @@ function RecordSteps({ steps, latest, asOf, color }) {
           style={{ left: '100%', top: `${dotY}%` }}
         />
       )}
-      <span className="absolute -bottom-4 left-0 text-[10px] text-slate-600">{fmtDateShort(steps.date[0])}</span>
-      <span className="absolute -bottom-4 right-0 text-[10px] text-slate-600">{fmtDateShort(asOf)}</span>
+      <span className="absolute -bottom-4 left-0 text-[10px] text-slate-600">
+        {fmtDateShort(steps.date[0])}
+      </span>
+      <span className="absolute -bottom-4 right-0 text-[10px] text-slate-600">
+        {fmtDateShort(asOf)}
+      </span>
     </div>
   )
 }
@@ -64,7 +78,10 @@ function RecordRow({ r, asOf }) {
     <li className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-white/[0.06] py-5 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,11rem)] sm:items-center">
       <div>
         <div className="text-sm text-slate-400">{r.label}</div>
-        <div className="mt-1 text-xl font-semibold sm:text-2xl tabular-nums tracking-tight" style={{ color }}>
+        <div
+          className="mt-1 text-xl font-semibold sm:text-2xl tabular-nums tracking-tight"
+          style={{ color }}
+        >
           {fmtValue(r.value, r.unit)}
         </div>
         <div className="mt-0.5 text-xs text-slate-500">
@@ -77,7 +94,9 @@ function RecordRow({ r, asOf }) {
       </div>
       <div className="self-end text-sm sm:self-auto">
         <div className="text-slate-500">Latest day</div>
-        <div className="mt-0.5 font-medium tabular-nums text-slate-100">{fmtValue(r.latest, r.unit)}</div>
+        <div className="mt-0.5 font-medium tabular-nums text-slate-100">
+          {fmtValue(r.latest, r.unit)}
+        </div>
         <div className="mt-0.5 text-xs text-slate-500">{latestText}</div>
       </div>
     </li>
@@ -102,7 +121,10 @@ export default function RecordsBoard({ records, asOf }) {
       {bad.length > 0 && (
         <>
           <h3 className="mt-10 text-sm font-semibold text-slate-200">The worst days</h3>
-          <p className="mt-1 text-sm text-slate-500">Records nobody wants: the most demand left unserved, and the most time with frequency outside 49.9 to 50.05 Hz.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Records nobody wants: the most demand left unserved, and the most time with frequency
+            outside 49.9 to 50.05 Hz.
+          </p>
           <ul className="mt-5">
             {bad.map((r) => (
               <RecordRow key={r.id} r={r} asOf={asOf} />

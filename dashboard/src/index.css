@@ -8,7 +8,11 @@ html {
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   background: #06070a;
 }
 
@@ -26,21 +30,46 @@ body {
   animation: tab-progress 900ms ease-in-out infinite;
 }
 @keyframes tab-progress {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(300%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
 }
 
 /* Switching tabs is a crossfade with nothing moving: the old tab lies over the
    new one and fades out while the new one fades in (useCrossfade in App.jsx).
    Opacity only, so the browser can run it while the charts are being built. */
-.tab-in { animation: fade-in 240ms ease-out backwards; }
-.tab-out { opacity: 0; animation: tab-out 240ms ease-out; }
-@keyframes tab-out { from { opacity: 1; } to { opacity: 0; } }
+.tab-in {
+  animation: fade-in 240ms ease-out backwards;
+}
+.tab-out {
+  opacity: 0;
+  animation: tab-out 240ms ease-out;
+}
+@keyframes tab-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 
 /* A section built as it nears the screen fades up instead of popping into
    its placeholder. */
-.lazy-in { animation: lazy-in 360ms ease-out backwards; }
-@keyframes lazy-in { from { opacity: 0.35; } to { opacity: 1; } }
+.lazy-in {
+  animation: lazy-in 360ms ease-out backwards;
+}
+@keyframes lazy-in {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
 
 .fade-in {
   animation: fade-in 400ms ease-out both;
@@ -48,19 +77,32 @@ body {
 /* Opacity only: a downward slide here moved against the tab content rising
    in on first load. */
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* First-load placeholders: a soft light sweeps across. */
 .skeleton {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 75%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
   background-size: 200% 100%;
   animation: skeleton 1.4s ease-in-out infinite;
 }
 @keyframes skeleton {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

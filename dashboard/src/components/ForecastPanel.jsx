@@ -1,4 +1,14 @@
-import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import {
+  ComposedChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from 'recharts'
 import { SectionCard, StatCard, StatGrid, Empty, ChartTooltip } from './ui'
 import { fmtMW, fmtDateShort } from '../lib/format'
 
@@ -7,7 +17,9 @@ export default function ForecastPanel({ forecast }) {
     return (
       <SectionCard title="Next-day peak demand forecast" accent="violet">
         <Empty>
-          Forecast history is empty. <code className="rounded bg-white/10 px-1.5 py-0.5">ML/Study1/predict.py</code> runs daily via CI. Check back after the next run.
+          Forecast history is empty.{' '}
+          <code className="rounded bg-white/10 px-1.5 py-0.5">ML/Study1/predict.py</code> runs daily
+          via CI. Check back after the next run.
         </Empty>
       </SectionCard>
     )
@@ -53,17 +65,33 @@ export default function ForecastPanel({ forecast }) {
         <StatCard
           value={lastScored ? fmtMW(lastScored.actual_mw) : 'N/A'}
           label="Latest actual"
-          sub={lastScored ? `${lastScored.target_date}, forecast ${fmtMW(lastScored.predicted_mw)}` : null}
+          sub={
+            lastScored
+              ? `${lastScored.target_date}, forecast ${fmtMW(lastScored.predicted_mw)}`
+              : null
+          }
         />
         <StatCard
-          value={lastScored ? `${lastScored.residual_mw >= 0 ? '+' : ''}${Math.round(lastScored.residual_mw).toLocaleString('en-IN')} MW` : 'N/A'}
+          value={
+            lastScored
+              ? `${lastScored.residual_mw >= 0 ? '+' : ''}${Math.round(lastScored.residual_mw).toLocaleString('en-IN')} MW`
+              : 'N/A'
+          }
           label="Its error"
-          sub={lastScored ? `${((lastScored.residual_mw / lastScored.actual_mw) * 100).toFixed(1)}% (actual minus forecast)` : null}
+          sub={
+            lastScored
+              ? `${((lastScored.residual_mw / lastScored.actual_mw) * 100).toFixed(1)}% (actual minus forecast)`
+              : null
+          }
         />
         <StatCard
           value={avgMape !== null ? avgMape.toFixed(2) + '%' : 'N/A'}
           label="Avg. MAPE (logged history)"
-          sub={ranged.length ? `actual inside the 80% range on ${inside} of ${ranged.length} days (${Math.round((inside / ranged.length) * 100)}%)` : null}
+          sub={
+            ranged.length
+              ? `actual inside the 80% range on ${inside} of ${ranged.length} days (${Math.round((inside / ranged.length) * 100)}%)`
+              : null
+          }
         />
       </StatGrid>
 
@@ -71,19 +99,48 @@ export default function ForecastPanel({ forecast }) {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-            <XAxis dataKey="date" stroke="rgba(255,255,255,0.3)" tick={{ fill: '#64748b', fontSize: 11 }} />
+            <XAxis
+              dataKey="date"
+              stroke="rgba(255,255,255,0.3)"
+              tick={{ fill: '#64748b', fontSize: 11 }}
+            />
             <YAxis
               stroke="rgba(255,255,255,0.3)"
               tick={{ fill: '#64748b', fontSize: 11 }}
               tickFormatter={(v) => Math.round(v / 1000) + 'k'}
               width={44}
-              domain={[(min) => Math.floor((min - 10000) / 10000) * 10000, (max) => Math.ceil((max + 10000) / 10000) * 10000]}
+              domain={[
+                (min) => Math.floor((min - 10000) / 10000) * 10000,
+                (max) => Math.ceil((max + 10000) / 10000) * 10000,
+              ]}
             />
             <Tooltip content={<ChartTooltip formatter={fmtCell} />} />
             <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
-            <Area type="monotone" dataKey="80% range" stroke="none" fill="#a78bfa" fillOpacity={0.22} isAnimationActive={false} />
-            <Line type="monotone" dataKey="Predicted" stroke="#a78bfa" strokeWidth={1.75} dot={false} isAnimationActive={false} />
-            <Line type="monotone" dataKey="Actual" stroke="#38bdf8" strokeWidth={1.75} dot={false} connectNulls={false} isAnimationActive={false} />
+            <Area
+              type="monotone"
+              dataKey="80% range"
+              stroke="none"
+              fill="#a78bfa"
+              fillOpacity={0.22}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="Predicted"
+              stroke="#a78bfa"
+              strokeWidth={1.75}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="Actual"
+              stroke="#38bdf8"
+              strokeWidth={1.75}
+              dot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

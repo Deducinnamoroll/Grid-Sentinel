@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ComposedChart, Area, Line, LineChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from 'recharts'
+import {
+  ComposedChart,
+  Area,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  ReferenceLine,
+} from 'recharts'
 import { SectionCard, ChartBox, ChartTooltip, Empty } from './ui'
 import { AXIS, GRID, LEGEND, TIME_AXIS } from '../lib/chart'
 import { fmtDateLong, fmtNum } from '../lib/format'
@@ -60,7 +72,10 @@ export default function DayView({ index }) {
   }, [want])
 
   const day = month && month.id === want ? month.days[date] : undefined
-  const sources = useMemo(() => (day ? SOURCES.filter((s) => !s.optional || day[s.key]) : []), [day])
+  const sources = useMemo(
+    () => (day ? SOURCES.filter((s) => !s.optional || day[s.key]) : []),
+    [day],
+  )
   const hasStorage = Boolean(day && (day.storageIn || day.storageOut))
   const rows = useMemo(() => {
     if (!day) return []
@@ -84,7 +99,14 @@ export default function DayView({ index }) {
     const peak = Math.max(...dem)
     const peakAt = month.slots[day.demand.indexOf(peak)]
     const solarMax = Math.max(...valid(day.solar))
-    return { peak, peakAt, min: Math.min(...dem), solarMax, fLo: Math.min(...freq), fHi: Math.max(...freq) }
+    return {
+      peak,
+      peakAt,
+      min: Math.min(...dem),
+      solarMax,
+      fLo: Math.min(...freq),
+      fHi: Math.max(...freq),
+    }
   }, [day, month])
 
   const step = (n) => {
@@ -94,14 +116,21 @@ export default function DayView({ index }) {
     setDate(d)
   }
 
-  const btn = 'rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-sky-400/40 disabled:opacity-30'
+  const btn =
+    'rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-sky-400/40 disabled:opacity-30'
   return (
     <SectionCard
       title="A day on the grid"
       subtitle="Every 15 minutes of any day since November 2024, from NLDC's SCADA: what each source generated, how demand moved, and how far frequency drifted from 50 Hz."
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className={btn} onClick={() => step(-1)} disabled={date <= index.first} aria-label="Previous day">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => step(-1)}
+          disabled={date <= index.first}
+          aria-label="Previous day"
+        >
           Previous
         </button>
         <input
@@ -113,14 +142,22 @@ export default function DayView({ index }) {
           className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-200 outline-none [color-scheme:dark] focus:border-sky-400/40"
           aria-label="Day to show"
         />
-        <button type="button" className={btn} onClick={() => step(1)} disabled={date >= index.last} aria-label="Next day">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => step(1)}
+          disabled={date >= index.last}
+          aria-label="Next day"
+        >
           Next
         </button>
         <span className="ml-1 text-xs text-slate-500">{fmtDateLong(date)}</span>
       </div>
 
       {error && <Empty>Couldn't load this month ({error}).</Empty>}
-      {!error && month?.id === want && !day && <Empty>No SCADA data for this day (the report was missing or too broken to use).</Empty>}
+      {!error && month?.id === want && !day && (
+        <Empty>No SCADA data for this day (the report was missing or too broken to use).</Empty>
+      )}
       {!error && !day && month?.id !== want && <div className="skeleton h-80 rounded-2xl" />}
 
       {day && (
@@ -146,19 +183,44 @@ export default function DayView({ index }) {
                   <CartesianGrid {...GRID} />
                   <XAxis dataKey="t" {...AXIS} {...TIME_AXIS} />
                   <YAxis {...AXIS} tickFormatter={kTick} width={44} />
-                  <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : fmtNum(v) + ' MW')} />} />
+                  <Tooltip
+                    content={
+                      <ChartTooltip formatter={(v) => (v === null ? 'N/A' : fmtNum(v) + ' MW')} />
+                    }
+                  />
                   <Legend {...LEGEND} />
                   {sources.map((s) => (
-                    <Area key={s.key} type="monotone" dataKey={s.label} stackId="g" stroke={s.color} fill={s.color} fillOpacity={0.6} strokeWidth={0.5} isAnimationActive={false} />
+                    <Area
+                      key={s.key}
+                      type="monotone"
+                      dataKey={s.label}
+                      stackId="g"
+                      stroke={s.color}
+                      fill={s.color}
+                      fillOpacity={0.6}
+                      strokeWidth={0.5}
+                      isAnimationActive={false}
+                    />
                   ))}
-                  <Line type="monotone" dataKey="Demand" stroke="#f8fafc" strokeWidth={2} dot={false} isAnimationActive={false} />
+                  <Line
+                    type="monotone"
+                    dataKey="Demand"
+                    stroke="#f8fafc"
+                    strokeWidth={2}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           </ChartBox>
 
           {hasStorage && (
-            <ChartBox className="mt-4" title="Pumped hydro and battery storage (MW)" note="Charging below zero, discharging above">
+            <ChartBox
+              className="mt-4"
+              title="Pumped hydro and battery storage (MW)"
+              note="Charging below zero, discharging above"
+            >
               <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -166,10 +228,25 @@ export default function DayView({ index }) {
                     <XAxis dataKey="t" {...AXIS} {...TIME_AXIS} />
                     <YAxis {...AXIS} tickFormatter={kTick} width={44} />
                     <ReferenceLine y={0} stroke="rgba(255,255,255,0.25)" />
-                    <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : fmtNum(Math.abs(v)) + ' MW')} />} />
+                    <Tooltip
+                      content={
+                        <ChartTooltip
+                          formatter={(v) => (v === null ? 'N/A' : fmtNum(Math.abs(v)) + ' MW')}
+                        />
+                      }
+                    />
                     <Legend {...LEGEND} />
                     {['Charging', 'Discharging'].map((k) => (
-                      <Area key={k} type="monotone" dataKey={k} stroke={STORAGE_COLORS[k]} fill={STORAGE_COLORS[k]} fillOpacity={0.35} strokeWidth={1.5} isAnimationActive={false} />
+                      <Area
+                        key={k}
+                        type="monotone"
+                        dataKey={k}
+                        stroke={STORAGE_COLORS[k]}
+                        fill={STORAGE_COLORS[k]}
+                        fillOpacity={0.35}
+                        strokeWidth={1.5}
+                        isAnimationActive={false}
+                      />
                     ))}
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -183,17 +260,41 @@ export default function DayView({ index }) {
                 <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid {...GRID} />
                   <XAxis dataKey="t" {...AXIS} {...TIME_AXIS} />
-                  <YAxis {...AXIS} domain={[49.8, 50.2]} width={44} tickFormatter={(v) => v.toFixed(1)} />
+                  <YAxis
+                    {...AXIS}
+                    domain={[49.8, 50.2]}
+                    width={44}
+                    tickFormatter={(v) => v.toFixed(1)}
+                  />
                   <ReferenceLine y={49.9} stroke="rgba(251,113,133,0.5)" strokeDasharray="4 4" />
                   <ReferenceLine y={50.05} stroke="rgba(56,189,248,0.5)" strokeDasharray="4 4" />
-                  <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : v.toFixed(2) + ' Hz')} />} />
-                  <Line type="monotone" dataKey="Frequency" stroke="#fb7185" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                  <Tooltip
+                    content={
+                      <ChartTooltip
+                        formatter={(v) => (v === null ? 'N/A' : v.toFixed(2) + ' Hz')}
+                      />
+                    }
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="Frequency"
+                    stroke="#fb7185"
+                    strokeWidth={1.5}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </ChartBox>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            Demand met includes storage charging: pumped hydro plants pumping water uphill and batteries charging, mostly at midday on solar power, to give it back in the evening. Generation, which includes storage discharge, runs a little above demand met; the gap is transmission losses and power used inside the plants, with a small part traded with neighbouring countries. NLDC has reported storage discharge since 6 May 2026 and charging since 1 June 2026. Frequency drops when load runs ahead of generation and rises when it falls behind.
+            Demand met includes storage charging: pumped hydro plants pumping water uphill and
+            batteries charging, mostly at midday on solar power, to give it back in the evening.
+            Generation, which includes storage discharge, runs a little above demand met; the gap is
+            transmission losses and power used inside the plants, with a small part traded with
+            neighbouring countries. NLDC has reported storage discharge since 6 May 2026 and
+            charging since 1 June 2026. Frequency drops when load runs ahead of generation and rises
+            when it falls behind.
           </p>
         </>
       )}

@@ -1,8 +1,21 @@
 import { LazyMount } from '../components/ui'
 import { useMemo } from 'react'
 import {
-  ComposedChart, Bar, Line, BarChart, Cell, Scatter, ScatterChart, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Legend, ReferenceLine,
+  ComposedChart,
+  Bar,
+  Line,
+  BarChart,
+  Cell,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+  ZAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  ReferenceLine,
 } from 'recharts'
 import ForecastPanel from '../components/ForecastPanel'
 import RiskPanel from '../components/RiskPanel'
@@ -23,8 +36,13 @@ function ForecastAccuracy({ forecast }) {
       // residual = actual - predicted, so positive means the model under-forecast.
       const err = (r.residual_mw / r.actual_mw) * 100
       const win = done.slice(Math.max(0, i - 6), i + 1)
-      const mape = win.reduce((a, w) => a + Math.abs(w.residual_mw / w.actual_mw), 0) / win.length * 100
-      out.push({ date: r.target_date, 'Daily error': err, '7-day MAPE': win.length >= 7 ? mape : null })
+      const mape =
+        (win.reduce((a, w) => a + Math.abs(w.residual_mw / w.actual_mw), 0) / win.length) * 100
+      out.push({
+        date: r.target_date,
+        'Daily error': err,
+        '7-day MAPE': win.length >= 7 ? mape : null,
+      })
     }
     return out
   }, [forecast])
@@ -40,7 +58,9 @@ function ForecastAccuracy({ forecast }) {
   const errs = rows.map((r) => r['Daily error'])
   const mean = errs.reduce((a, b) => a + b, 0) / errs.length
   const within2 = (errs.filter((e) => Math.abs(e) <= 2).length / errs.length) * 100
-  const worst = rows.reduce((a, b) => (Math.abs(b['Daily error']) > Math.abs(a['Daily error']) ? b : a))
+  const worst = rows.reduce((a, b) =>
+    Math.abs(b['Daily error']) > Math.abs(a['Daily error']) ? b : a,
+  )
 
   // Histogram of daily % error in 1-point bins, clipped at +/-8%.
   const bins = []
@@ -57,10 +77,27 @@ function ForecastAccuracy({ forecast }) {
       accent="violet"
     >
       <StatGrid>
-        <StatCard value={rows.length} label="Forecasts scored" sub={`${fmtDateShort(rows[0].date)} to ${fmtDateShort(rows[rows.length - 1].date)}`} />
-        <StatCard value={`${mean >= 0 ? '+' : ''}${mean.toFixed(2)}%`} label="Average bias" sub={mean >= 0 ? 'tends to under-forecast' : 'tends to over-forecast'} />
-        <StatCard value={within2.toFixed(0) + '%'} label="Days within 2%" tone={within2 >= 70 ? 'good' : 'warning'} />
-        <StatCard value={`${worst['Daily error'] >= 0 ? '+' : ''}${worst['Daily error'].toFixed(1)}%`} label="Worst miss" sub={fmtDateLong(worst.date)} tone="warning" />
+        <StatCard
+          value={rows.length}
+          label="Forecasts scored"
+          sub={`${fmtDateShort(rows[0].date)} to ${fmtDateShort(rows[rows.length - 1].date)}`}
+        />
+        <StatCard
+          value={`${mean >= 0 ? '+' : ''}${mean.toFixed(2)}%`}
+          label="Average bias"
+          sub={mean >= 0 ? 'tends to under-forecast' : 'tends to over-forecast'}
+        />
+        <StatCard
+          value={within2.toFixed(0) + '%'}
+          label="Days within 2%"
+          tone={within2 >= 70 ? 'good' : 'warning'}
+        />
+        <StatCard
+          value={`${worst['Daily error'] >= 0 ? '+' : ''}${worst['Daily error'].toFixed(1)}%`}
+          label="Worst miss"
+          sub={fmtDateLong(worst.date)}
+          tone="warning"
+        />
       </StatGrid>
       <div className="mt-5 grid gap-4 lg:grid-cols-[3fr_2fr]">
         <ChartBox title="Daily error (%) and trailing 7-day MAPE">
@@ -71,14 +108,27 @@ function ForecastAccuracy({ forecast }) {
                 <XAxis dataKey="date" {...AXIS} tickFormatter={fmtDateShort} minTickGap={40} />
                 <YAxis {...AXIS} tickFormatter={pctTick} width={40} />
                 <ReferenceLine y={0} stroke="rgba(255,255,255,0.3)" />
-                <Tooltip content={<ChartTooltip formatter={(v) => (v === null ? 'N/A' : v.toFixed(2) + '%')} />} labelFormatter={fmtDateLong} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+                <Tooltip
+                  content={
+                    <ChartTooltip formatter={(v) => (v === null ? 'N/A' : v.toFixed(2) + '%')} />
+                  }
+                  labelFormatter={fmtDateLong}
+                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                />
                 <Legend {...LEGEND} />
                 <Bar dataKey="Daily error" isAnimationActive={false}>
                   {rows.map((r, i) => (
                     <Cell key={i} fill={r['Daily error'] >= 0 ? '#a78bfa' : '#38bdf8'} />
                   ))}
                 </Bar>
-                <Line type="monotone" dataKey="7-day MAPE" stroke="#f8fafc" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  type="monotone"
+                  dataKey="7-day MAPE"
+                  stroke="#f8fafc"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -88,27 +138,44 @@ function ForecastAccuracy({ forecast }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bins} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid {...GRID} />
-                <XAxis dataKey="label" {...AXIS} tick={{ ...AXIS.tick, fontSize: 10 }} interval={1} />
+                <XAxis
+                  dataKey="label"
+                  {...AXIS}
+                  tick={{ ...AXIS.tick, fontSize: 10 }}
+                  interval={1}
+                />
                 <YAxis {...AXIS} allowDecimals={false} width={30} />
                 <Tooltip
                   content={<ChartTooltip formatter={(v) => `${v} days`} />}
                   labelFormatter={(l) => `${l} to ${parseInt(l, 10) + 1}%`}
                   cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                 />
-                <Bar dataKey="count" name="Days" fill="#a78bfa" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar
+                  dataKey="count"
+                  name="Days"
+                  fill="#a78bfa"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </ChartBox>
       </div>
-      <p className="mt-3 text-[11px] text-slate-600">Bins clip at plus or minus 8%; a larger miss counts in the end bin.</p>
+      <p className="mt-3 text-[11px] text-slate-600">
+        Bins clip at plus or minus 8%; a larger miss counts in the end bin.
+      </p>
     </SectionCard>
   )
 }
 
 function ReliabilityDiagram({ title, cal, color }) {
   if (!cal) return <Empty>Not enough labelled slots yet for {title.toLowerCase()}.</Empty>
-  const pts = cal.bins.map((b) => ({ predicted: b.predicted * 100, observed: b.observed * 100, n: b.n }))
+  const pts = cal.bins.map((b) => ({
+    predicted: b.predicted * 100,
+    observed: b.observed * 100,
+    n: b.n,
+  }))
   const max = Math.ceil(Math.max(...pts.map((p) => Math.max(p.predicted, p.observed)), 1) / 5) * 5
   return (
     <ChartBox title={title}>
@@ -136,9 +203,23 @@ function ReliabilityDiagram({ title, cal, color }) {
               domain={[0, max]}
               {...AXIS}
               tickFormatter={pctTick}
-              label={{ value: 'Predicted risk', position: 'insideBottom', offset: -10, fill: '#64748b', fontSize: 11 }}
+              label={{
+                value: 'Predicted risk',
+                position: 'insideBottom',
+                offset: -10,
+                fill: '#64748b',
+                fontSize: 11,
+              }}
             />
-            <YAxis type="number" dataKey="observed" name="Observed" domain={[0, max]} {...AXIS} tickFormatter={pctTick} width={40} />
+            <YAxis
+              type="number"
+              dataKey="observed"
+              name="Observed"
+              domain={[0, max]}
+              {...AXIS}
+              tickFormatter={pctTick}
+              width={40}
+            />
             <ZAxis range={[90, 90]} />
             <ReferenceLine
               segment={[
@@ -154,31 +235,54 @@ function ReliabilityDiagram({ title, cal, color }) {
                 active && payload?.length ? (
                   <div className="rounded-xl border border-white/10 bg-[#0a0c11]/95 px-3 py-2 text-xs shadow-xl">
                     <div className="text-slate-400">
-                      Predicted <span className="font-medium text-slate-200">{payload[0].payload.predicted.toFixed(1)}%</span>
+                      Predicted{' '}
+                      <span className="font-medium text-slate-200">
+                        {payload[0].payload.predicted.toFixed(1)}%
+                      </span>
                     </div>
                     <div className="text-slate-400">
-                      Happened <span className="font-medium text-slate-200">{payload[0].payload.observed.toFixed(1)}%</span>
+                      Happened{' '}
+                      <span className="font-medium text-slate-200">
+                        {payload[0].payload.observed.toFixed(1)}%
+                      </span>
                     </div>
-                    <div className="text-slate-500">{fmtNum(payload[0].payload.n)} slots in this decile</div>
+                    <div className="text-slate-500">
+                      {fmtNum(payload[0].payload.n)} slots in this decile
+                    </div>
                   </div>
                 ) : null
               }
             />
-            <Scatter data={pts} fill={color} stroke="#0d1016" strokeWidth={2} line={{ stroke: color, strokeWidth: 2 }} isAnimationActive={false} />
+            <Scatter
+              data={pts}
+              fill={color}
+              stroke="#0d1016"
+              strokeWidth={2}
+              line={{ stroke: color, strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
           </ScatterChart>
         </ResponsiveContainer>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-slate-500">
-        At its alert threshold ({(cal.threshold * 100).toFixed(1)}%) the model flagged {fmtNum(cal.flagged)} of {fmtNum(cal.n)} slots:{' '}
-        <span className="text-slate-300">{cal.precision === null ? 'N/A' : (cal.precision * 100).toFixed(0) + '%'}</span> of alerts were real, and
-        it caught <span className="text-slate-300">{cal.recall === null ? 'N/A' : (cal.recall * 100).toFixed(0) + '%'}</span> of the{' '}
-        {fmtNum(cal.positives)} actual events.
+        At its alert threshold ({(cal.threshold * 100).toFixed(1)}%) the model flagged{' '}
+        {fmtNum(cal.flagged)} of {fmtNum(cal.n)} slots:{' '}
+        <span className="text-slate-300">
+          {cal.precision === null ? 'N/A' : (cal.precision * 100).toFixed(0) + '%'}
+        </span>{' '}
+        of alerts were real, and it caught{' '}
+        <span className="text-slate-300">
+          {cal.recall === null ? 'N/A' : (cal.recall * 100).toFixed(0) + '%'}
+        </span>{' '}
+        of the {fmtNum(cal.positives)} actual events.
       </p>
       {cal.baselineAvgPrecision != null && (
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
-          The bar to clear: ranking slots by {cal.baselineLabel}, with no model, gives an average precision of{' '}
-          <span className="text-slate-300">{cal.baselineAvgPrecision.toFixed(3)}</span>
-          {cal.avgPrecision > cal.baselineAvgPrecision ? ', so the model adds to it.' : ', so on this log the model does not beat it.'}
+          The bar to clear: ranking slots by {cal.baselineLabel}, with no model, gives an average
+          precision of <span className="text-slate-300">{cal.baselineAvgPrecision.toFixed(3)}</span>
+          {cal.avgPrecision > cal.baselineAvgPrecision
+            ? ', so the model adds to it.'
+            : ', so on this log the model does not beat it.'}
         </p>
       )}
     </ChartBox>
@@ -187,7 +291,9 @@ function ReliabilityDiagram({ title, cal, color }) {
 
 function RiskCalibration({ calibration }) {
   if (!calibration) return null
-  const under = ['violation', 'ramp'].filter((k) => calibration[k] && calibration[k].bins.slice(-3).every((b) => b.observed > b.predicted))
+  const under = ['violation', 'ramp'].filter(
+    (k) => calibration[k] && calibration[k].bins.slice(-3).every((b) => b.observed > b.predicted),
+  )
   return (
     <SectionCard
       title="Is the risk score trustworthy?"
@@ -195,13 +301,19 @@ function RiskCalibration({ calibration }) {
       accent="rose"
     >
       <div className="grid gap-4 lg:grid-cols-2">
-        <ReliabilityDiagram title="Frequency-violation risk" cal={calibration.violation} color="#fb7185" />
+        <ReliabilityDiagram
+          title="Frequency-violation risk"
+          cal={calibration.violation}
+          color="#fb7185"
+        />
         <ReliabilityDiagram title="Ramp-shock risk" cal={calibration.ramp} color="#38bdf8" />
       </div>
       {under.length > 0 && (
         <p className="mt-3 text-xs leading-relaxed text-slate-500">
-          In the riskiest groups, {under.length === 2 ? 'both models' : `the ${under[0]} model`} understate the risk: events happen more often than
-          the score says. Ranking is what the alerts rely on (ROC AUC above), so read the score as relative, not as a literal probability.
+          In the riskiest groups, {under.length === 2 ? 'both models' : `the ${under[0]} model`}{' '}
+          understate the risk: events happen more often than the score says. Ranking is what the
+          alerts rely on (ROC AUC above), so read the score as relative, not as a literal
+          probability.
         </p>
       )}
     </SectionCard>
@@ -215,28 +327,32 @@ export default function ModelsTab({ data }) {
     <>
       <ForecastPanel forecast={forecast} />
       <LazyMount minHeight={520}>
-      <ForecastAccuracy forecast={forecast} />
+        <ForecastAccuracy forecast={forecast} />
       </LazyMount>
       <LazyMount minHeight={640}>
-      <RegionalForecastPanel rows={data.regionalForecast || []} />
+        <RegionalForecastPanel rows={data.regionalForecast || []} />
       </LazyMount>
       <LazyMount minHeight={560}>
-      <RiskPanel risk={risk} />
+        <RiskPanel risk={risk} />
       </LazyMount>
       <LazyMount minHeight={620}>
-      <RiskCalibration calibration={data.calibration} />
+        <RiskCalibration calibration={data.calibration} />
       </LazyMount>
       <LazyMount minHeight={480}>
-      <AnomalyLog forecast={forecast} risk={risk} thresholds={data.featureImportance?.thresholds} />
+        <AnomalyLog
+          forecast={forecast}
+          risk={risk}
+          thresholds={data.featureImportance?.thresholds}
+        />
       </LazyMount>
       <LazyMount minHeight={900}>
-      <ResearchFindings
-        hourDowHeatmap={data.hourDowHeatmap}
-        monthSeasonality={data.monthSeasonality || []}
-        solarHourRates={data.solarHourRates}
-        resShareFindings={data.resShareFindings}
-        featureImportance={data.featureImportance}
-      />
+        <ResearchFindings
+          hourDowHeatmap={data.hourDowHeatmap}
+          monthSeasonality={data.monthSeasonality || []}
+          solarHourRates={data.solarHourRates}
+          resShareFindings={data.resShareFindings}
+          featureImportance={data.featureImportance}
+        />
       </LazyMount>
     </>
   )

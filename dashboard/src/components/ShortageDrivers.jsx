@@ -1,6 +1,15 @@
 import { useMemo } from 'react'
 import {
-  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceArea,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  ReferenceArea,
 } from 'recharts'
 import { SectionCard, ChartBox, ChartTooltip } from './ui'
 import { AXIS, GRID, LEGEND } from '../lib/chart'
@@ -44,20 +53,33 @@ function EffectRows({ group, min, max }) {
           const clear = r.lo > 0 || r.hi < 0
           const tone = !clear ? 'bg-slate-500' : r.eff < 0 ? 'bg-amber-300' : 'bg-rose-400'
           return (
-            <li key={r.name} className="grid grid-cols-[minmax(0,8.5rem)_1fr_3.5rem] items-center gap-3 text-xs">
+            <li
+              key={r.name}
+              className="grid grid-cols-[minmax(0,8.5rem)_1fr_3.5rem] items-center gap-3 text-xs"
+            >
               <span className={clear ? 'text-slate-200' : 'text-slate-500'}>
                 {r.name}
                 {r.sd && <span className="block text-[10px] text-slate-500">per {r.sd}</span>}
               </span>
               <span className="relative h-4" aria-hidden="true">
-                <span className="absolute inset-y-0 w-px bg-white/20" style={{ left: `${x(0)}%` }} />
-                <span className={`absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full ${tone} opacity-40`}
-                  style={{ left: `${x(r.lo)}%`, width: `${x(r.hi) - x(r.lo)}%` }} />
-                <span className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${tone}`}
-                  style={{ left: `${x(r.eff)}%` }} />
+                <span
+                  className="absolute inset-y-0 w-px bg-white/20"
+                  style={{ left: `${x(0)}%` }}
+                />
+                <span
+                  className={`absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full ${tone} opacity-40`}
+                  style={{ left: `${x(r.lo)}%`, width: `${x(r.hi) - x(r.lo)}%` }}
+                />
+                <span
+                  className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${tone}`}
+                  style={{ left: `${x(r.eff)}%` }}
+                />
               </span>
-              <span className={`text-right tabular-nums ${clear ? 'text-slate-200' : 'text-slate-500'}`}>
-                {r.eff > 0 ? '+' : ''}{r.eff.toFixed(0)}%
+              <span
+                className={`text-right tabular-nums ${clear ? 'text-slate-200' : 'text-slate-500'}`}
+              >
+                {r.eff > 0 ? '+' : ''}
+                {r.eff.toFixed(0)}%
               </span>
             </li>
           )
@@ -69,11 +91,17 @@ function EffectRows({ group, min, max }) {
 
 export default function ShortageDrivers({ coal }) {
   const rows = useMemo(
-    () => zipColumns(coal).map((r) => ({ label: fmtMonth(r.month), 'Energy not served': r.shortage, 'Coal stock': r.coalDays })),
+    () =>
+      zipColumns(coal).map((r) => ({
+        label: fmtMonth(r.month),
+        'Energy not served': r.shortage,
+        'Coal stock': r.coalDays,
+      })),
     [coal],
   )
   const low = rows.filter((r) => r['Coal stock'] !== null && r['Coal stock'] < LOW_COAL)
-  const lowMean = low.reduce((a, r) => a + (r['Energy not served'] || 0), 0) / Math.max(low.length, 1)
+  const lowMean =
+    low.reduce((a, r) => a + (r['Energy not served'] || 0), 0) / Math.max(low.length, 1)
 
   return (
     <SectionCard
@@ -91,18 +119,53 @@ export default function ShortageDrivers({ coal }) {
               <CartesianGrid {...GRID} />
               <XAxis dataKey="label" {...AXIS} minTickGap={24} />
               <YAxis yAxisId="s" {...AXIS} width={36} />
-              <YAxis yAxisId="c" orientation="right" {...AXIS} width={30} domain={[0, 30]} reversed />
+              <YAxis
+                yAxisId="c"
+                orientation="right"
+                {...AXIS}
+                width={30}
+                domain={[0, 30]}
+                reversed
+              />
               <ReferenceArea yAxisId="c" y1={0} y2={LOW_COAL} fill="#fbbf24" fillOpacity={0.06} />
-              <Tooltip content={<ChartTooltip formatter={(v, n) => (v === null ? 'N/A' : n === 'Coal stock' ? `${fmtNum(v, 1)} days` : `${fmtNum(v, 1)} MU/day`)} />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+              <Tooltip
+                content={
+                  <ChartTooltip
+                    formatter={(v, n) =>
+                      v === null
+                        ? 'N/A'
+                        : n === 'Coal stock'
+                          ? `${fmtNum(v, 1)} days`
+                          : `${fmtNum(v, 1)} MU/day`
+                    }
+                  />
+                }
+                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+              />
               <Legend {...LEGEND} />
-              <Bar yAxisId="s" dataKey="Energy not served" fill="#fb7185" fillOpacity={0.75} isAnimationActive={false} />
-              <Line yAxisId="c" dataKey="Coal stock" stroke="#fbbf24" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
+              <Bar
+                yAxisId="s"
+                dataKey="Energy not served"
+                fill="#fb7185"
+                fillOpacity={0.75}
+                isAnimationActive={false}
+              />
+              <Line
+                yAxisId="c"
+                dataKey="Coal stock"
+                stroke="#fbbf24"
+                strokeWidth={2}
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
       </ChartBox>
       <p className="mt-2 text-[11px] text-slate-500">
-        Coal axis on the right runs downward, so a falling pile rises toward the bars. Months CEA did not publish are gaps.
+        Coal axis on the right runs downward, so a falling pile rises toward the bars. Months CEA
+        did not publish are gaps.
       </p>
 
       <div className="mt-6 grid gap-8 md:grid-cols-2">
@@ -110,11 +173,12 @@ export default function ShortageDrivers({ coal }) {
         <EffectRows group={DAILY} min={-65} max={60} />
       </div>
       <p className="mt-5 max-w-3xl text-xs leading-relaxed text-slate-500">
-        Change in energy not served for a one standard deviation rise in each driver, with its 90% interval; grey where the
-        interval crosses zero. Month to month uses CEA&rsquo;s monthly coal statement; day to day compares each day with the
-        rest of its month, so slow movers like coal stock drop out. Demand pressure is the day&rsquo;s peak as a share of the
-        highest peak of the past year. This is association, not cause: some shortage is load shed by choice, when power is
-        dear or a distribution company cannot pay, and none of these data show that.
+        Change in energy not served for a one standard deviation rise in each driver, with its 90%
+        interval; grey where the interval crosses zero. Month to month uses CEA&rsquo;s monthly coal
+        statement; day to day compares each day with the rest of its month, so slow movers like coal
+        stock drop out. Demand pressure is the day&rsquo;s peak as a share of the highest peak of
+        the past year. This is association, not cause: some shortage is load shed by choice, when
+        power is dear or a distribution company cannot pay, and none of these data show that.
       </p>
     </SectionCard>
   )

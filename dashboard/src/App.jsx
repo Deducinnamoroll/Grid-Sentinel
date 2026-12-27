@@ -10,12 +10,54 @@ import { loadData, peekData } from './lib/data'
 // Each tab carries the same accent as its section cards, plus a short hint
 // shown on wide screens so the bar spans its width with something useful.
 const TABS = [
-  { id: 'overview', label: 'Overview', hint: "Today's grid", color: '#38bdf8', icon: 'M3 12h4l3-8 4 16 3-8h4', load: () => import('./tabs/OverviewTab') },
-  { id: 'states', label: 'States', hint: 'Map and trends', color: '#34d399', icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14', load: () => import('./tabs/StatesTab') },
-  { id: 'flows', label: 'Power flows', hint: 'Regions, borders', color: '#22d3ee', icon: 'M4 8h13l-3-3M20 16H7l3 3', load: () => import('./tabs/FlowsTab') },
-  { id: 'renewables', label: 'Renewables', hint: 'Solar, wind, duck', color: '#fbbf24', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z', load: () => import('./tabs/RenewablesTab') },
-  { id: 'reliability', label: 'Reliability', hint: 'Frequency, outages', color: '#fb7185', icon: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3zM9 12l2 2 4-4', load: () => import('./tabs/ReliabilityTab') },
-  { id: 'models', label: 'Models', hint: 'Forecasts, risk', color: '#a78bfa', icon: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6', load: () => import('./tabs/ModelsTab') },
+  {
+    id: 'overview',
+    label: 'Overview',
+    hint: "Today's grid",
+    color: '#38bdf8',
+    icon: 'M3 12h4l3-8 4 16 3-8h4',
+    load: () => import('./tabs/OverviewTab'),
+  },
+  {
+    id: 'states',
+    label: 'States',
+    hint: 'Map and trends',
+    color: '#34d399',
+    icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+    load: () => import('./tabs/StatesTab'),
+  },
+  {
+    id: 'flows',
+    label: 'Power flows',
+    hint: 'Regions, borders',
+    color: '#22d3ee',
+    icon: 'M4 8h13l-3-3M20 16H7l3 3',
+    load: () => import('./tabs/FlowsTab'),
+  },
+  {
+    id: 'renewables',
+    label: 'Renewables',
+    hint: 'Solar, wind, duck',
+    color: '#fbbf24',
+    icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+    load: () => import('./tabs/RenewablesTab'),
+  },
+  {
+    id: 'reliability',
+    label: 'Reliability',
+    hint: 'Frequency, outages',
+    color: '#fb7185',
+    icon: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3zM9 12l2 2 4-4',
+    load: () => import('./tabs/ReliabilityTab'),
+  },
+  {
+    id: 'models',
+    label: 'Models',
+    hint: 'Forecasts, risk',
+    color: '#a78bfa',
+    icon: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
+    load: () => import('./tabs/ModelsTab'),
+  },
 ]
 
 // Tab code, cached the same way as tab data: a promise while loading, then the
@@ -74,7 +116,16 @@ function useTabView(active) {
 
 function TabIcon({ d, color }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 transition-colors duration-300" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 transition-colors duration-300"
+      fill="none"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={d} />
     </svg>
   )
@@ -113,7 +164,10 @@ function TabBar({ active, pending, onSelect }) {
               boxShadow: `inset 0 0 0 1px ${activeTab.color}59`,
             }}
           >
-            <span className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full" style={{ background: `${activeTab.color}e6` }}>
+            <span
+              className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full"
+              style={{ background: `${activeTab.color}e6` }}
+            >
               {pending && <span className="tab-progress absolute inset-y-0 w-1/3 bg-white/80" />}
             </span>
           </span>
@@ -143,7 +197,9 @@ function TabBar({ active, pending, onSelect }) {
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{t.label}</span>
-                <span className={`hidden truncate text-[11px] transition-colors duration-300 lg:block ${on ? 'text-slate-400' : 'text-slate-600 group-hover:text-slate-500'}`}>
+                <span
+                  className={`hidden truncate text-[11px] transition-colors duration-300 lg:block ${on ? 'text-slate-400' : 'text-slate-600 group-hover:text-slate-500'}`}
+                >
                   {t.hint}
                 </span>
               </span>
@@ -302,7 +358,10 @@ function App() {
         {error && (
           <div className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] px-5 py-3 text-center text-sm text-amber-300">
             Couldn't load this tab ({error}). Run{' '}
-            <code className="rounded bg-white/10 px-1.5 py-0.5">python Pipeline/build_dashboard_data.py</code> to generate its data.
+            <code className="rounded bg-white/10 px-1.5 py-0.5">
+              python Pipeline/build_dashboard_data.py
+            </code>{' '}
+            to generate its data.
           </div>
         )}
         {!shown && !error && <Skeleton />}
@@ -317,7 +376,9 @@ function App() {
                     role="tabpanel"
                     aria-hidden={!on}
                     inert={!on}
-                    onAnimationEnd={out ? (e) => e.target === e.currentTarget && endLeaving() : undefined}
+                    onAnimationEnd={
+                      out ? (e) => e.target === e.currentTarget && endLeaving() : undefined
+                    }
                     style={on ? undefined : out ? leavingStyle(leaving.shift) : HIDDEN}
                     className={`flex flex-col gap-6 ${on ? 'tab-in' : out ? 'tab-out' : ''}`}
                   >

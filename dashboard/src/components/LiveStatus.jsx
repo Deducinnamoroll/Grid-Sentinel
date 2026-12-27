@@ -31,7 +31,10 @@ export default function LiveStatus({ dailySlim, summary }) {
   const inBand = 100 - freqBelow - freqAbove
 
   const total = latest.gen_total_mu || GEN_MIX.reduce((a, m) => a + (latest[m.key] || 0), 0)
-  const segments = GEN_MIX.map((m) => ({ ...m, pct: total ? ((latest[m.key] || 0) / total) * 100 : 0 })).filter((s) => s.pct > 0)
+  const segments = GEN_MIX.map((m) => ({
+    ...m,
+    pct: total ? ((latest[m.key] || 0) / total) * 100 : 0,
+  })).filter((s) => s.pct > 0)
 
   return (
     <SectionCard
@@ -42,9 +45,12 @@ export default function LiveStatus({ dailySlim, summary }) {
       {summary?.sentences?.length > 0 && (
         // A plain-English reading of the day (Pipeline/dashboard_insights.py),
         // first sentence brighter, with the day's demand curve beside it.
-        <div className={`mb-7 grid items-center gap-x-10 gap-y-6 ${summary.curve ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]' : ''}`}>
+        <div
+          className={`mb-7 grid items-center gap-x-10 gap-y-6 ${summary.curve ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]' : ''}`}
+        >
           <p className="max-w-3xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
-            <span className="text-slate-100">{summary.sentences[0]}</span> {summary.sentences.slice(1).join(' ')}
+            <span className="text-slate-100">{summary.sentences[0]}</span>{' '}
+            {summary.sentences.slice(1).join(' ')}
           </p>
           {summary.curve && <DayCurve curve={summary.curve} />}
         </div>
@@ -53,7 +59,11 @@ export default function LiveStatus({ dailySlim, summary }) {
         <StatCard
           value={fmtMW(demand)}
           label="Peak demand met"
-          sub={demandDelta !== null ? `${demandDelta >= 0 ? '+' : ''}${Math.round(demandDelta).toLocaleString('en-IN')} MW vs. prior day` : null}
+          sub={
+            demandDelta !== null
+              ? `${demandDelta >= 0 ? '+' : ''}${Math.round(demandDelta).toLocaleString('en-IN')} MW vs. prior day`
+              : null
+          }
         />
         <StatCard value={fmtPct(res)} label="RES share of generation" tone="good" />
         <StatCard
@@ -62,14 +72,23 @@ export default function LiveStatus({ dailySlim, summary }) {
           sub="49.9–50.05 Hz"
           tone={inBand < 90 ? 'warning' : 'good'}
         />
-        <StatCard value={fmtMW((latest.energy_met_total_mu * 1000) / 24)} label="Avg. hourly energy met (approx.)" />
+        <StatCard
+          value={fmtMW((latest.energy_met_total_mu * 1000) / 24)}
+          label="Avg. hourly energy met (approx.)"
+        />
       </StatGrid>
 
       <div className="mt-5 rounded-2xl border border-white/8 bg-black/20 p-4">
-        <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">Generation mix, latest day</div>
+        <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
+          Generation mix, latest day
+        </div>
         <div className="flex h-3 w-full overflow-hidden rounded-full border border-white/10">
           {segments.map((s) => (
-            <div key={s.name} style={{ width: `${s.pct}%`, background: s.color }} title={`${s.name}: ${s.pct.toFixed(1)}%`} />
+            <div
+              key={s.name}
+              style={{ width: `${s.pct}%`, background: s.color }}
+              title={`${s.name}: ${s.pct.toFixed(1)}%`}
+            />
           ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">

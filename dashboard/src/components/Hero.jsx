@@ -28,8 +28,12 @@ const GRID_BG = {
 function Stat({ label, value, accent }) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-0.5 px-5 py-3 sm:items-start sm:px-6">
-      <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</span>
-      <span className={`flex items-center gap-2 text-sm font-semibold ${accent ? 'text-white' : 'text-slate-200'}`}>
+      <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        {label}
+      </span>
+      <span
+        className={`flex items-center gap-2 text-sm font-semibold ${accent ? 'text-white' : 'text-slate-200'}`}
+      >
         {accent && (
           <span className="relative flex h-2 w-2" aria-hidden="true">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/60 motion-reduce:animate-none" />
@@ -57,27 +61,39 @@ export default function Hero({ asOfDate }) {
           Grid-Sentinel
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
-          How close is the grid to its limits, and when? Seven years of NLDC daily reports and live SCADA readings,
-          cleaned into one record of <span className="text-slate-200">demand, generation, flows and frequency</span>.
+          How close is the grid to its limits, and when? Seven years of NLDC daily reports and live
+          SCADA readings, cleaned into one record of{' '}
+          <span className="text-slate-200">demand, generation, flows and frequency</span>.
         </p>
 
-        <ol className="mx-auto mt-8 grid max-w-xl grid-cols-3 text-center" aria-label="Research eras">
+        <ol
+          className="mx-auto mt-8 grid max-w-xl grid-cols-3 text-center"
+          aria-label="Research eras"
+        >
           {ERAS.map((e, i) => (
             <li key={e.year} className="relative flex flex-col items-center">
               <div className="flex w-full items-center">
-                <span className={`h-px flex-1 ${i === 0 ? 'bg-transparent' : 'bg-gradient-to-r from-sky-400/20 to-sky-400/50'}`} />
+                <span
+                  className={`h-px flex-1 ${i === 0 ? 'bg-transparent' : 'bg-gradient-to-r from-sky-400/20 to-sky-400/50'}`}
+                />
                 <span
                   className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 ${
-                    e.now ? 'border-emerald-300 bg-emerald-400 ring-4 ring-emerald-400/15' : 'border-sky-300/80 bg-[#0c111a]'
+                    e.now
+                      ? 'border-emerald-300 bg-emerald-400 ring-4 ring-emerald-400/15'
+                      : 'border-sky-300/80 bg-[#0c111a]'
                   }`}
                 />
-                <span className={`h-px flex-1 ${e.now ? 'bg-gradient-to-r from-emerald-400/60 to-transparent' : 'bg-gradient-to-r from-sky-400/50 to-sky-400/20'}`} />
+                <span
+                  className={`h-px flex-1 ${e.now ? 'bg-gradient-to-r from-emerald-400/60 to-transparent' : 'bg-gradient-to-r from-sky-400/50 to-sky-400/20'}`}
+                />
               </div>
               <span className="mt-2.5 text-sm font-semibold tabular-nums text-slate-100">
                 {e.year}
                 {e.now && <span className="sr-only"> to now</span>}
               </span>
-              <span className={`mt-0.5 px-1 text-xs leading-snug sm:px-2 ${e.now ? 'text-emerald-300/90' : 'text-slate-500'}`}>
+              <span
+                className={`mt-0.5 px-1 text-xs leading-snug sm:px-2 ${e.now ? 'text-emerald-300/90' : 'text-slate-500'}`}
+              >
                 {e.label}
                 {e.now && <span className="hidden text-emerald-300/60 sm:inline">, ongoing</span>}
               </span>
@@ -87,7 +103,11 @@ export default function Hero({ asOfDate }) {
 
         <div
           className="mx-auto mt-8 inline-flex max-w-full flex-col divide-y divide-white/[0.07] overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur sm:flex-row sm:divide-x sm:divide-y-0"
-          title={asOfDate ? `NLDC published its report for ${fmtDateLong(asOfDate)} on ${fmtDateLong(nextDay(asOfDate))}` : undefined}
+          title={
+            asOfDate
+              ? `NLDC published its report for ${fmtDateLong(asOfDate)} on ${fmtDateLong(nextDay(asOfDate))}`
+              : undefined
+          }
         >
           {asOfDate ? (
             <>
@@ -98,7 +118,9 @@ export default function Hero({ asOfDate }) {
             <Stat label="Status" value="Loading…" />
           )}
         </div>
-        <p className="mt-3 text-[11px] text-slate-500">NLDC publishes each day's report the following afternoon.</p>
+        <p className="mt-3 text-[11px] text-slate-500">
+          NLDC publishes each day's report the following afternoon.
+        </p>
       </div>
     </section>
   )
