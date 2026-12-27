@@ -40,7 +40,7 @@ from features import (
     build_feature_table,
     make_ahead_target,
 )
-from paper_eval import dm_test  # noqa: E402
+from paper_common import dm_test  # noqa: E402
 from weather import MODEL_FEATURES, MODEL_VARS, national_weather, weather_features  # noqa: E402
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

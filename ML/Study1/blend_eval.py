@@ -40,10 +40,16 @@ Usage:
 import sys
 import warnings
 
-from features import weekday_lags
-from paper_eval import *  # noqa: F401,F403  (sets the path; same loaders and tests)
-from paper_eval import LGB, WEEKDAY_K, WEEKDAY_MIN, WEEKDAY_SHRINK, ape, dm_test
-from predict import RIDGE_ALPHA
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+from backtest import HORIZON, REPO, load, weekday_bias
+from features import TARGET, weekday_lags
+from paper_common import LGB, ape, dm_test, holm_bh
+from predict import RIDGE_ALPHA, WEEKDAY_K, WEEKDAY_MIN, WEEKDAY_SHRINK
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import StandardScaler
+from weather import MODEL_FEATURES, MODEL_VARS, weather_features
 
 warnings.filterwarnings("ignore")
 LIVE = "LightGBM + correction"
@@ -169,7 +175,7 @@ def refit(j, f0, y, step=28):
 
 def rolling():
     from joblib import Parallel, delayed
-    from paper_eval import part4
+    from paper_areas import part4
 
     daily, feat, base, actual_wx, fc_wx, factors = load()
     Xa = weather_features(feat, made_wx=actual_wx, target_wx=actual_wx, vars_=MODEL_VARS)
@@ -292,7 +298,6 @@ def one_area(name, kind, series, col, wx):
 
 def areas():
     from joblib import Parallel, delayed
-    from paper_eval import holm_bh
     from weather import area_weather
 
     sys.path.insert(0, str(REPO / "Pipeline"))
