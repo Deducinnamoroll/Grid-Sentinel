@@ -170,6 +170,7 @@ export function Select({ id, label, value, onChange, options }) {
 // Whether the tab a component sits in is the visible one. App keeps visited
 // tabs mounted (hidden) so switching back is instant; anything that would
 // start work on its own, like LazyMount below, checks this first.
+// oxlint-disable-next-line react/only-export-components -- only affects live reload while developing
 export const TabActiveContext = createContext(true)
 
 // Renders its children only once they come near the screen, then keeps them.

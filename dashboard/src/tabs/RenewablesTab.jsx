@@ -72,12 +72,10 @@ function DuckCurve({ duck }) {
           label="Month"
           value={month}
           onChange={setMonth}
-          options={[...duck.months]
-            .reverse()
-            .map((mm) => ({
-              value: mm,
-              label: fmtMonth(mm) + (mm === latest ? ' (month to date)' : ''),
-            }))}
+          options={[...duck.months].reverse().map((mm) => ({
+            value: mm,
+            label: fmtMonth(mm) + (mm === latest ? ' (month to date)' : ''),
+          }))}
         />
       </div>
       <StatGrid>
