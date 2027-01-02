@@ -197,7 +197,7 @@ function Readout({ day, view, time, slot }) {
     { label: 'Frequency', value: hz === null ? 'N/A' : `${hz.toFixed(2)} Hz` },
   ]
   return (
-    <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4 border-y border-slate-600/70 py-4 sm:grid-cols-4 lg:grid-cols-6 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+    <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4 border-y border-slate-600/70 py-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-[repeat(9,minmax(0,1fr))_1.35fr_5.5rem]">
       {items.map((it) => (
         <div key={it.label} className="min-w-0">
           <dt className="flex items-center gap-1.5 whitespace-nowrap text-sm text-slate-300">

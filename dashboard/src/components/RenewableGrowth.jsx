@@ -26,7 +26,8 @@ const kTick = (v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : v)
 
 export function GrowthStage({ monthly, data }) {
   const first = data.yearly[0]
-  const last = data.yearly[data.yearly.length - 1]
+  // Not the newest year: in January that is a handful of winter days.
+  const last = data.yearly.findLast((r) => r.days >= 330)
   const multiple = perDay(last, 'solar') / perDay(first, 'solar')
   const lastFull = monthly.length > 1 ? monthly[monthly.length - 2] : null
   const rec = data.records
@@ -48,7 +49,7 @@ export function GrowthStage({ monthly, data }) {
   return (
     <Stage
       mood="sun"
-      title={`Solar makes ${multiple.toFixed(1)} times what it did in ${first.year}`}
+      title={`Solar made ${multiple.toFixed(1)} times as much in ${last.year} as in ${first.year}`}
       subtitle="Average energy a day in each month, in MU. Solar passed wind in 2020 and has pulled away since. Wind and hydro peak with the monsoon."
     >
       <div className="h-[24rem] lg:h-[32rem]">

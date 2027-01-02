@@ -9,11 +9,11 @@ Built with Python, LightGBM, React and Recharts on public NLDC data, with GitHub
 **Live dashboard:** [grid-sentinel-vm.vercel.app](https://grid-sentinel-vm.vercel.app/)
 **Dataset on Kaggle:** [halcyonvector/india-power-grid-nldc-daily-psp-reports](https://www.kaggle.com/datasets/halcyonvector/india-power-grid-nldc-daily-psp-reports)
 
-![Overview tab: the title and data eras, then 31 December 2026 on the grid, with each source stacked every 15 minutes under that day's sky](docs/screenshots/overview.png)
+![Overview tab: 1 January 2027 on the grid, with each source stacked every 15 minutes under that day's sky, and the reading for each source below](docs/screenshots/overview.png)
 
 ![States tab: India map of energy by state over the last 365 days, with Maharashtra's record and monthly peaks beside it](docs/screenshots/states.png)
 
-<sub>Screenshots taken on 2 January 2027, with data through 31 December 2026.</sub>
+<sub>Screenshots taken on 2 January 2027, with data through 1 January 2027.</sub>
 
 ---
 
