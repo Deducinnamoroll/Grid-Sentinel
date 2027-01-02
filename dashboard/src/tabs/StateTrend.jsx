@@ -1,5 +1,5 @@
 /** One state's trend and forecast. */
-import { ChartBox, ChartTooltip, SectionCard, Select, Pills, Empty } from '../components/ui'
+import { ChartBox, ChartTooltip, Select, Pills, Empty } from '../components/ui'
 import { useMemo, useState } from 'react'
 import {
   ResponsiveContainer,
@@ -15,7 +15,7 @@ import {
 } from 'recharts'
 import { GRID, AXIS, DATE_AXIS } from '../lib/chart'
 import { zipColumns } from '../lib/data'
-import { fmtMW, fmtNum, fmtDayMonth, fmtMonth } from '../lib/format'
+import { fmtMW, fmtNum, fmtDayMonth, fmtMonth, REGION_NAMES } from '../lib/format'
 import { REGION_LIGHT } from '../lib/colors'
 
 const TREND_METRICS = [
@@ -46,7 +46,9 @@ const fmtRange = (v) =>
 // next forecast, live accuracy against a same-weekday-last-week baseline, and
 // the last 90 days of forecast vs actual, and the 2024-2026 backtest verdict
 // (paper_eval.py part 5), flagged where the model did not clearly beat naive.
-function StateForecast({ fc, state, color }) {
+export function StateForecast({ fc, entity, className }) {
+  const state = entity?.name
+  const color = REGION_LIGHT[entity?.region] || '#34d399'
   const rows = useMemo(
     () =>
       fc
@@ -70,11 +72,11 @@ function StateForecast({ fc, state, color }) {
   const bt = fc.backtest
   return (
     <ChartBox
-      className="mt-4"
+      className={className}
       title={`${state}: daily peak forecast vs actual (MW)`}
       note="Two days ahead, with the state's weather forecast where it has one; shaded: 80% range"
     >
-      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400">
+      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-400">
         <span>
           Next:{' '}
           <span className="font-medium tabular-nums text-slate-100">
@@ -82,7 +84,7 @@ function StateForecast({ fc, state, color }) {
           </span>{' '}
           for {day(fc.latest.target)}
           {fc.latest.lower != null && fc.latest.upper != null && (
-            <span className="text-slate-500">
+            <span className="text-slate-400">
               {' '}
               (80% range {fmtNum(fc.latest.lower)} to {fmtNum(fc.latest.upper)})
             </span>
@@ -108,7 +110,7 @@ function StateForecast({ fc, state, color }) {
         )}
       </div>
       {bt && !bt.beatsNaive && (
-        <p className="mb-3 border-l-2 border-amber-400/70 pl-3 text-xs leading-relaxed text-amber-200/90">
+        <p className="mb-3 border-l-2 border-amber-400/70 pl-3 text-sm leading-relaxed text-amber-200/90">
           Treat this forecast as a rough guide. In a 2024 to 2026 backtest it was not clearly better
           than simply repeating the latest day ({bt.mape.toFixed(1)}% against {bt.naive.toFixed(1)}%
           average error, a gap within chance once 38 areas are tested), because {state}'s peak{' '}
@@ -119,7 +121,7 @@ function StateForecast({ fc, state, color }) {
         </p>
       )}
       {bt && bt.beatsNaive && (
-        <p className="mb-3 text-xs text-slate-500">
+        <p className="mb-3 text-sm text-slate-400">
           2024 to 2026 backtest: {bt.mape.toFixed(1)}% average error, against {bt.naive.toFixed(1)}%
           for repeating the latest day.
         </p>
@@ -168,6 +170,42 @@ function StateForecast({ fc, state, color }) {
   )
 }
 
+// The state's year in one line of figures.
+function StateRecord({ entity }) {
+  const growth = entity.growthPct
+  const figures = [
+    ['Energy in a year', `${fmtNum(entity.energyMu)} MU`],
+    ['Highest peak', fmtMW(entity.peakMw)],
+    [
+      'Growth',
+      growth === null || growth === undefined
+        ? 'N/A'
+        : `${growth > 0 ? '+' : ''}${growth.toFixed(1)}%`,
+    ],
+    [
+      'Shortage',
+      entity.shortageDays
+        ? `${fmtNum(entity.shortageMu, 1)} MU, ${entity.shortageDays} days`
+        : 'None',
+    ],
+  ]
+  return (
+    <>
+      <p className="text-base text-slate-300">{REGION_NAMES[entity.region]} region</p>
+      <dl className="mb-6 mt-4 flex flex-wrap gap-x-9 gap-y-3">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[15px] text-slate-300">{label}</dt>
+            <dd className="font-display text-xl font-semibold tabular-nums text-slate-50">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
 export function StateTrend({ data, selected, onSelect }) {
   const [metricId, setMetricId] = useState('peak')
   const metric = TREND_METRICS.find((m) => m.id === metricId)
@@ -194,27 +232,25 @@ export function StateTrend({ data, selected, onSelect }) {
   const shown = firstIdx > 0 ? rows.slice(firstIdx) : rows
   const lastMonth = data.months[data.months.length - 1]
   // Line takes the selected state's region colour, same as its ranking chip.
-  const lineColor =
-    REGION_LIGHT[data.entities.find((e) => e.name === selected)?.region] || '#34d399'
+  const entity = data.entities.find((e) => e.name === selected)
+  const lineColor = REGION_LIGHT[entity?.region] || '#34d399'
 
   return (
-    <SectionCard
-      title="State trend"
-      subtitle="Monthly history for any state, UT or grid entity since 2019. Energy and shortage are per-day averages, so the current, partial month compares fairly."
-      accent="emerald"
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Select
-          id="state-trend-select"
-          label="State"
-          value={selected}
-          onChange={onSelect}
-          options={options}
-        />
-        <Pills options={TREND_METRICS} value={metricId} onChange={setMetricId} tone="emerald" />
+    <div className="min-w-0">
+      <Select
+        id="state-trend-select"
+        label="State"
+        value={selected}
+        onChange={onSelect}
+        options={options}
+      />
+      <h3 className="mt-4 font-display text-4xl font-semibold text-slate-50">{selected}</h3>
+      {entity && <StateRecord entity={entity} />}
+      <div className="mb-4">
+        <Pills options={TREND_METRICS} value={metricId} onChange={setMetricId} />
       </div>
       <ChartBox
-        title={`${selected}: ${metric.label}`}
+        title={`${metric.label}, month by month`}
         note={`${fmtMonth(lastMonth)} is month-to-date`}
       >
         {shown.length ? (
@@ -251,7 +287,6 @@ export function StateTrend({ data, selected, onSelect }) {
           <Empty>No history for {selected}.</Empty>
         )}
       </ChartBox>
-      <StateForecast fc={data.stateForecast?.[selected]} state={selected} color={lineColor} />
-    </SectionCard>
+    </div>
   )
 }

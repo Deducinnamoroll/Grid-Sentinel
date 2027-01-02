@@ -1,7 +1,7 @@
-// Categorical order for multi-series charts, validated with the dataviz
-// skill's validate_palette.js against the card surface #0d1016 (dark mode):
-// lightness band, chroma, adjacent-pair CVD and normal-vision separation and
-// contrast all PASS. Assign in this fixed order, never cycled; a filter that
+import { SOURCE } from './sources'
+
+// Categorical order for multi-series charts. Each colour has at least 3:1
+// contrast with the panel surface (#202a2f). Assign in this fixed order, never cycled; a filter that
 // hides a series must not repaint the others (colour follows the entity).
 export const CAT = ['#0284c7', '#d97706', '#8b5cf6', '#059669', '#f43f5e']
 
@@ -9,14 +9,14 @@ export const REGION_COLORS = { NR: CAT[0], WR: CAT[1], SR: CAT[2], ER: CAT[3], N
 // Lighter steps of the same five hues, for thin lines and bars where the
 // 600-step fill would be too dark against the card.
 export const REGION_LIGHT = {
-  NR: '#38bdf8',
+  NR: '#5bb9cb',
   WR: '#fbbf24',
   SR: '#a78bfa',
   ER: '#34d399',
   NER: '#fb7185',
 }
 export const COUNTRY_COLORS = { bhutan: CAT[0], nepal: CAT[1], bangladesh: CAT[2], myanmar: CAT[3] }
-export const SOURCE_COLORS = { solar: CAT[1], wind: CAT[0], hydro: CAT[2] }
+export const SOURCE_COLORS = { solar: SOURCE.solar, wind: SOURCE.wind, hydro: SOURCE.hydro }
 
 function hexToRgb(h) {
   const n = parseInt(h.slice(1), 16)
@@ -34,7 +34,7 @@ function mix(a, b, t) {
 // the dark surface. Each map metric gets its own hue so switching metric is
 // visibly a different view, while each ramp still reads as one hue.
 export const RAMPS = {
-  sky: ['#0c2233', '#7dd3fc'],
+  sky: ['#22414b', '#9adbe6'],
   violet: ['#1e1838', '#c4b5fd'],
   amber: ['#2a1d0c', '#fcd34d'],
   emerald: ['#12302a', '#6ee7b7'],
@@ -53,8 +53,8 @@ export const SEQ_GRADIENT = SEQ_DEFAULT.gradient
 
 // Diverging: rose (negative) <- neutral slate -> sky (positive).
 const DIV_NEG = '#fb7185'
-const DIV_MID = '#334155'
-const DIV_POS = '#38bdf8'
+const DIV_MID = '#4a555a'
+const DIV_POS = '#5bb9cb'
 export function diverging(t) {
   // t in [-1, 1]
   const c = Math.max(-1, Math.min(1, t))
@@ -62,4 +62,4 @@ export function diverging(t) {
 }
 export const DIV_GRADIENT = `linear-gradient(90deg, ${DIV_NEG}, ${DIV_MID}, ${DIV_POS})`
 
-export const NO_DATA = '#1b2029'
+export const NO_DATA = '#2b353a'

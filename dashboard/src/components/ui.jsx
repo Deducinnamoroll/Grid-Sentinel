@@ -1,62 +1,95 @@
 import { createContext, startTransition, useContext, useEffect, useRef, useState } from 'react'
 
-export function SectionCard({ title, subtitle, children, accent = 'sky' }) {
-  const accentBorder = {
-    sky: 'border-sky-500/15',
-    amber: 'border-amber-500/15',
-    violet: 'border-violet-500/15',
-    rose: 'border-rose-500/15',
-    emerald: 'border-emerald-500/15',
-  }[accent]
-
+function Heading({ title, subtitle, method, large }) {
+  if (!title) return null
+  const size = large
+    ? 'text-[clamp(1.9rem,2.9vw,3.25rem)] leading-[1.06]'
+    : 'text-2xl sm:text-[1.75rem]'
   return (
-    <section
-      className={`rounded-3xl border ${accentBorder} bg-[#0d1016]/76 p-6 shadow-[0_0_0_1px_rgba(56,189,248,0.04)] backdrop-blur-sm sm:p-8`}
-    >
-      {title && (
-        <div className="mb-5">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-50 sm:text-xl">{title}</h2>
-          {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{subtitle}</p>}
-        </div>
+    <div className="mb-6">
+      <h2 className={`font-display font-semibold text-slate-50 ${size}`}>{title}</h2>
+      {subtitle && (
+        <p className="mt-2 max-w-3xl text-base leading-relaxed text-slate-200">{subtitle}</p>
       )}
+      {method && <Method>{method}</Method>}
+    </div>
+  )
+}
+
+// Long method notes stay on the page but out of the way until asked for.
+export function Method({ label = 'How this is worked out', children }) {
+  return (
+    <details className="mt-3 max-w-4xl text-[15px] text-slate-300">
+      <summary className="w-fit cursor-pointer text-slate-100 underline decoration-white/25 underline-offset-4 hover:decoration-white/70">
+        {label}
+      </summary>
+      <p className="mt-2 leading-relaxed">{children}</p>
+    </details>
+  )
+}
+
+export function SectionCard({ title, subtitle, method, children }) {
+  return (
+    <section className="panel rounded-xl p-5 sm:p-8">
+      <Heading title={title} subtitle={subtitle} method={method} />
       {children}
     </section>
+  )
+}
+
+// A tab's opening card, in that tab's own light.
+export function Stage({ title, subtitle, method, mood, children }) {
+  return (
+    <section className={`stage-${mood} rounded-xl p-5 sm:p-8`}>
+      <Heading title={title} subtitle={subtitle} method={method} large />
+      {children}
+    </section>
+  )
+}
+
+// Figures read down a margin beside their chart.
+export function Facts({ items, className = '' }) {
+  return (
+    <dl
+      className={`self-start divide-y divide-slate-600/70 border-y border-slate-600/70 ${className}`}
+    >
+      {items.map((it) => (
+        <div key={it.label} className="py-3">
+          <dt className="text-[15px] text-slate-300">{it.label}</dt>
+          <dd className="font-display text-2xl font-semibold tabular-nums text-slate-50">
+            {it.value}
+          </dd>
+          {it.sub && <dd className="text-sm leading-snug text-slate-300">{it.sub}</dd>}
+        </div>
+      ))}
+    </dl>
   )
 }
 
 export function StatCard({ label, value, sub, tone = 'default' }) {
   const toneClass = {
     default: 'text-slate-50',
-    warning: 'text-amber-400',
-    critical: 'text-rose-400',
-    good: 'text-emerald-400',
+    warning: 'text-amber-300',
+    critical: 'text-rose-300',
+    good: 'text-emerald-300',
   }[tone]
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/8 bg-[#0a0c11]/85 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:border-sky-400/25">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent" />
-      <div className={`relative text-2xl font-semibold tabular-nums tracking-tight ${toneClass}`}>
+    <div className="border-t border-slate-600 pt-3">
+      <div className="text-sm text-slate-300">{label}</div>
+      <div className={`mt-0.5 font-display text-2xl font-semibold tabular-nums ${toneClass}`}>
         {value}
       </div>
-      <div className="relative mt-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-        {label}
-      </div>
-      {sub && <div className="relative mt-1 text-xs text-slate-400">{sub}</div>}
+      {sub && <div className="mt-0.5 text-sm text-slate-400">{sub}</div>}
     </div>
   )
 }
 
 export function StatGrid({ children }) {
-  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{children}</div>
+  return <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">{children}</div>
 }
 
 export function Badge({ tone = 'info', children }) {
-  const dot = {
-    critical: 'bg-rose-400',
-    warning: 'bg-amber-400',
-    info: 'bg-slate-500',
-    good: 'bg-emerald-400',
-  }[tone]
   const text = {
     critical: 'text-rose-300',
     warning: 'text-amber-300',
@@ -65,7 +98,6 @@ export function Badge({ tone = 'info', children }) {
   }[tone]
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${text}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {children}
     </span>
   )
@@ -73,7 +105,7 @@ export function Badge({ tone = 'info', children }) {
 
 export function Empty({ children }) {
   return (
-    <div className="rounded-xl border border-white/6 bg-black/20 px-5 py-10 text-center text-sm text-slate-500">
+    <div className="rounded-xl border border-white/6 bg-black/20 px-5 py-10 text-center text-sm text-slate-300">
       {children}
     </div>
   )
@@ -82,7 +114,7 @@ export function Empty({ children }) {
 export function ChartTooltip({ active, payload, label, formatter }) {
   if (!active || !payload || !payload.length) return null
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0a0c11]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-sm">
+    <div className="rounded-xl border border-white/10 bg-[#151c20]/95 px-3 py-2 text-sm shadow-xl backdrop-blur-sm">
       <div className="mb-1 font-semibold text-slate-200">{label}</div>
       {payload.map((p, i) => (
         <div key={i} className="flex items-center gap-2 text-slate-400">
@@ -97,15 +129,15 @@ export function ChartTooltip({ active, payload, label, formatter }) {
   )
 }
 
-// Inner chart container used across tabs: same bordered box the original
-// panels draw inline, with an optional uppercase caption and right-side note.
+// A chart inside a panel: a rule and a caption, not another box, with an
+// optional right-side note.
 export function ChartBox({ title, note, children, className = '' }) {
   return (
-    <div className={`min-w-0 rounded-2xl border border-white/8 bg-black/20 p-4 ${className}`}>
+    <div className={`min-w-0 border-t border-slate-700 pt-4 ${className}`}>
       {(title || note) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium uppercase tracking-wider text-slate-500">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[15px] font-medium text-slate-100">
           <span>{title}</span>
-          {note && <span className="normal-case tracking-normal text-slate-600">{note}</span>}
+          {note && <span className="text-sm font-normal text-slate-300">{note}</span>}
         </div>
       )}
       {children}
@@ -113,27 +145,20 @@ export function ChartBox({ title, note, children, className = '' }) {
   )
 }
 
-const PILL_TONES = {
-  sky: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
-  amber: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
-  emerald: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
-  rose: 'border-rose-400/30 bg-rose-400/10 text-rose-200',
-  violet: 'border-violet-400/30 bg-violet-400/10 text-violet-200',
-}
-
-// Small segmented control, same look as the Historical Explorer's sub-tabs.
-export function Pills({ options, value, onChange, tone = 'amber' }) {
+// One joined control, so a set of choices reads as one thing to press.
+export function Pills({ options, value, onChange }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-well p-1">
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
+          aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
             value === o.id
-              ? PILL_TONES[o.tone || tone]
-              : 'border-white/8 bg-white/[0.02] text-slate-400 hover:border-white/20 hover:text-slate-200'
+              ? 'bg-slate-100 text-ground'
+              : 'text-slate-300 hover:bg-white/10 hover:text-slate-50'
           }`}
         >
           {o.label}
@@ -145,9 +170,9 @@ export function Pills({ options, value, onChange, tone = 'amber' }) {
 
 export function Select({ id, label, value, onChange, options }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       {label && (
-        <label htmlFor={id} className="text-xs font-medium uppercase tracking-wider text-slate-500">
+        <label htmlFor={id} className="text-sm font-medium text-slate-300">
           {label}
         </label>
       )}
@@ -155,10 +180,10 @@ export function Select({ id, label, value, onChange, options }) {
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-200 outline-none transition focus:border-sky-400/40"
+        className="min-w-0 max-w-full rounded-lg border border-white/10 bg-well px-3 py-2 text-[15px] text-slate-50"
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-[#0d1016]">
+          <option key={o.value} value={o.value} className="bg-[#202a2f]">
             {o.label}
           </option>
         ))}
@@ -230,7 +255,10 @@ function releaseWhenDrawn(job, box, frames = 0) {
   else releaseMount(job)
 }
 
-export function LazyMount({ children, minHeight = 420 }) {
+// `heights` are the section's measured heights on a phone, a tablet and a
+// desktop. A single number left the phone page growing by half as it was read.
+export function LazyMount({ children, heights }) {
+  const [phone, tablet, desktop] = heights
   const active = useContext(TabActiveContext)
   const ref = useRef(null)
   const job = useRef(null)
@@ -280,8 +308,8 @@ export function LazyMount({ children, minHeight = 420 }) {
   return (
     <div
       ref={ref}
-      style={{ minHeight }}
-      className="rounded-3xl border border-white/6 bg-[#0d1016]/40"
+      style={{ '--phone': `${phone}px`, '--tablet': `${tablet}px`, '--desktop': `${desktop}px` }}
+      className="lazy-slot panel rounded-xl"
       aria-hidden="true"
     />
   )

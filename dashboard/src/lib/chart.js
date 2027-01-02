@@ -1,8 +1,15 @@
+import { createElement } from 'react'
+
 // Shared Recharts axis/grid styling so every new chart matches the old ones.
-export const AXIS = { stroke: 'rgba(255,255,255,0.3)', tick: { fill: '#64748b', fontSize: 11 } }
+export const AXIS = { stroke: 'rgba(255,255,255,0.3)', tick: { fill: '#bcc1bb', fontSize: 13 } }
 export const GRID = { stroke: 'rgba(255,255,255,0.06)', vertical: false }
 // itemSorter null: legend follows series order (Recharts 3 sorts alphabetically by default).
-export const LEGEND = { wrapperStyle: { fontSize: 12, color: '#94a3b8' }, itemSorter: null }
+export const LEGEND = {
+  wrapperStyle: { fontSize: 14 },
+  itemSorter: null,
+  // The words stay light; only the swatch takes the series colour.
+  formatter: (name) => createElement('span', { style: { color: '#d3d6d0' } }, name),
+}
 
 // Category axes of dates or months: Recharts picks which labels to show from
 // their measured width, so they never run together. A fixed "every nth label"

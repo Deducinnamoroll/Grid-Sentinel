@@ -60,8 +60,9 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
 
   return (
     <SectionCard
-      title="Anomaly Log"
-      subtitle={`Days where the demand forecast missed by a wide margin, or slots where predicted risk crossed each classifier's own VAL-selected best-F1 threshold (violation ≥ ${(effectiveThresholds.violation * 100).toFixed(1)}%, ramp-shock ≥ ${(effectiveThresholds.ramp * 100).toFixed(1)}%), not an arbitrary round number. Severity is "critical" at 2x that threshold or more, "warning" below it, same rule for both risk types, so severity tracks model confidence, not just which classifier fired. Derived from output of the demand forecast and the risk models, not a separate detector.`}
+      title="Days and hours that stood out"
+      subtitle="Forecasts that missed by 5% or more, and quarter hours where a risk crossed its alert level."
+      method={`Days where the demand forecast missed by a wide margin, or slots where predicted risk crossed each classifier's own VAL-selected best-F1 threshold (violation ≥ ${(effectiveThresholds.violation * 100).toFixed(1)}%, ramp-shock ≥ ${(effectiveThresholds.ramp * 100).toFixed(1)}%), not an arbitrary round number. Severity is "critical" at 2x that threshold or more, "warning" below it, same rule for both risk types, so severity tracks model confidence, not just which classifier fired. Derived from output of the demand forecast and the risk models, not a separate detector.`}
       accent="rose"
     >
       {!anomalies.length ? (
@@ -70,15 +71,15 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
           not a sign that anything is broken. Forecast log and risk timeline both grow daily via CI.
         </Empty>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white/8 bg-gradient-to-b from-sky-500/[0.14] via-[#0a1220] to-black">
+        <div className="overflow-hidden rounded-xl bg-well">
           <div className="custom-scrollbar max-h-[420px] overflow-y-auto">
             <table className="w-full min-w-[560px] border-collapse">
-              <thead className="sticky top-0 bg-[#0a1220]/95 backdrop-blur-sm">
+              <thead className="sticky top-0 bg-well">
                 <tr>
                   {['When', 'Type', 'Severity', 'Detail'].map((h) => (
                     <th
                       key={h}
-                      className="border-b border-white/8 px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500"
+                      className="border-b border-white/8 px-4 py-2.5 text-left text-sm font-semibold text-slate-400"
                     >
                       {h}
                     </th>
@@ -88,16 +89,16 @@ export default function AnomalyLog({ forecast, risk, thresholds }) {
               <tbody>
                 {anomalies.slice(0, 50).map((a, i) => (
                   <tr key={i} className="transition hover:bg-white/[0.03]">
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs tabular-nums text-slate-300">
+                    <td className="border-b border-white/6 px-4 py-2.5 text-sm tabular-nums text-slate-300">
                       {a.when}
                     </td>
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-300">
+                    <td className="border-b border-white/6 px-4 py-2.5 text-sm text-slate-300">
                       {a.type}
                     </td>
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs">
+                    <td className="border-b border-white/6 px-4 py-2.5 text-sm">
                       <Badge tone={a.severity}>{a.severity}</Badge>
                     </td>
-                    <td className="border-b border-white/6 px-4 py-2.5 text-xs text-slate-400">
+                    <td className="border-b border-white/6 px-4 py-2.5 text-sm text-slate-400">
                       {a.detail}
                     </td>
                   </tr>

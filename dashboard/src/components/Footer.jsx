@@ -6,7 +6,7 @@ function Link({ href, children }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-slate-300 underline decoration-white/20 underline-offset-2 hover:text-sky-300 hover:decoration-sky-300/50"
+      className="text-slate-300 underline decoration-white/20 underline-offset-2 hover:text-solar hover:decoration-solar/50"
     >
       {children}
     </a>
@@ -16,9 +16,7 @@ function Link({ href, children }) {
 function Column({ title, children }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-        {title}
-      </div>
+      <div className="mb-3 font-display text-lg font-semibold text-slate-50">{title}</div>
       <div className="space-y-1.5">{children}</div>
     </div>
   )
@@ -26,8 +24,8 @@ function Column({ title, children }) {
 
 export default function Footer() {
   return (
-    <footer className="mt-4 rounded-3xl border border-white/5 bg-[#0d1016]/60 px-6 py-5 text-xs leading-relaxed text-slate-500 sm:px-8">
-      <div className="grid gap-5 sm:grid-cols-3 sm:gap-8">
+    <footer className="mt-10 border-t border-white/10 px-5 pb-8 pt-9 text-sm leading-relaxed text-slate-300 sm:px-8 lg:px-10">
+      <div className="grid gap-9 lg:grid-cols-[1fr_1.9fr_1fr] lg:gap-16">
         <Column title="About">
           <p>
             Tracks India's national grid from NLDC's daily reports, with forecasts scored against
@@ -101,23 +99,15 @@ export default function Footer() {
           </p>
         </Column>
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-y-1 border-t border-white/5 pt-4 text-slate-500">
+      <div className="mt-9 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-white/10 pt-5">
         <span>
           Built by <strong className="font-semibold text-slate-300">Sagnik</strong> (
           <Link href="https://github.com/HalcyonVector">@HalcyonVector</Link>) and{' '}
           <strong className="font-semibold text-slate-300">Abhirami</strong> (
           <Link href="https://github.com/menaegerie">@menaegerie</Link>)
         </span>
-        {/* On a phone the links take their own line, so no separator dot is
-            left dangling at the start of it. */}
-        <span className="mx-2.5 hidden text-slate-600 sm:inline" aria-hidden="true">
-          ·
-        </span>
-        <span className="w-full sm:w-auto">
+        <span className="flex gap-6">
           <Link href={REPO}>Repository</Link>
-          <span className="mx-2.5 text-slate-600" aria-hidden="true">
-            ·
-          </span>
           <Link href={`${REPO}/blob/main/LICENSE`}>MIT License</Link>
         </span>
       </div>

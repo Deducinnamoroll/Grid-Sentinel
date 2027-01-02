@@ -1,13 +1,13 @@
-import { SectionCard, Pills, Empty, LazyMount } from '../components/ui'
+import { SectionCard, Stage, Pills, Empty, LazyMount } from '../components/ui'
 import { useState, useMemo } from 'react'
-import StatePanel from '../components/StatePanel'
+import DemandMosaic from '../components/DemandMosaic'
 import RegionsPanel from '../components/RegionsPanel'
 import CompareStates from '../components/CompareStates'
-import { fmtNum, fmtMW } from '../lib/format'
+import { fmtNum, fmtMW, fmtDateLong } from '../lib/format'
 import { METRICS, useScale } from './stateMetrics'
 import { IndiaMap, RegionFilter } from './StateMap'
-import { RankList } from './StateRanking'
-import { StateTrend } from './StateTrend'
+import { StateSkyline } from './StateRanking'
+import { StateForecast, StateTrend } from './StateTrend'
 
 function OtherEntities({ entities }) {
   const others = entities.filter((e) => !e.isState)
@@ -19,26 +19,26 @@ function OtherEntities({ entities }) {
       accent="emerald"
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] whitespace-nowrap text-xs">
-          <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+        <table className="w-full min-w-[420px] whitespace-nowrap text-sm">
+          <thead className="text-left text-sm text-slate-400">
             <tr>
-              <th className="py-1.5 font-medium">Entity</th>
-              <th className="py-1.5 font-medium">Region</th>
-              <th className="py-1.5 text-right font-medium">Energy, 365d</th>
-              <th className="py-1.5 text-right font-medium">Peak, 365d</th>
-              <th className="py-1.5 text-right font-medium">Latest day</th>
+              <th className="py-2 font-medium">Entity</th>
+              <th className="py-2 font-medium">Region</th>
+              <th className="py-2 text-right font-medium">Energy, 365d</th>
+              <th className="py-2 text-right font-medium">Peak, 365d</th>
+              <th className="py-2 text-right font-medium">Latest day</th>
             </tr>
           </thead>
           <tbody>
             {others.map((e) => (
               <tr key={e.name} className="border-t border-white/5">
-                <td className="py-1.5 text-slate-300">{e.name}</td>
-                <td className="py-1.5 text-slate-400">{e.region}</td>
-                <td className="py-1.5 text-right tabular-nums text-slate-300">
+                <td className="py-2 text-slate-300">{e.name}</td>
+                <td className="py-2 text-slate-400">{e.region}</td>
+                <td className="py-2 text-right tabular-nums text-slate-300">
                   {fmtNum(e.energyMu)} MU
                 </td>
-                <td className="py-1.5 text-right tabular-nums text-slate-300">{fmtMW(e.peakMw)}</td>
-                <td className="py-1.5 text-right tabular-nums text-slate-400">
+                <td className="py-2 text-right tabular-nums text-slate-300">{fmtMW(e.peakMw)}</td>
+                <td className="py-2 text-right tabular-nums text-slate-400">
                   {e.latestDemandMw === null ? 'not reported' : fmtMW(e.latestDemandMw)}
                 </td>
               </tr>
@@ -65,69 +65,69 @@ export default function StatesTab({ data }) {
     return c
   }, [states])
 
-  // Same shape the original single-page StatePanel was written against.
-  const snapshot = useMemo(
-    () => ({
-      totals: { ...data.totals, date: data.asOf },
-      states: data.entities
-        .filter((e) => e.latestDemandMw !== null)
-        .map((e) => ({
-          state: e.name,
-          region: e.region,
-          max_demand_met_mw: e.latestDemandMw,
-          shortage_max_demand_mw: e.latestShortageMw || 0,
-        }))
-        .sort((a, b) => b.max_demand_met_mw - a.max_demand_met_mw),
-    }),
-    [data],
-  )
-
+  // Beside the map on a wide screen, below it on a narrow one: 'nearest' only
+  // scrolls when the state's own figures are out of sight.
   const pick = (name) => {
     setSelected(name)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document
       .getElementById('state-trend-select')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      ?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' })
   }
+  const shown = region === 'all' ? states : states.filter((e) => e.region === region)
 
   return (
     <>
-      <SectionCard
-        title="India map"
-        subtitle={`Per-state figures over the 365 days to ${data.asOf}. Growth compares with the 365 days before that, and is shown only where both years are complete. Click a state for its trend.`}
-        accent="emerald"
+      <Stage
+        mood="land"
+        title="Power use, state by state"
+        subtitle={`The 365 days to ${fmtDateLong(data.asOf)}. Choose a state on the map to see its own record beside it.`}
       >
-        <div className="mb-5 space-y-3">
-          <Pills options={METRICS} value={metricId} onChange={setMetricId} />
-          <RegionFilter value={region} onChange={setRegion} counts={regionCounts} />
-        </div>
         {states.length ? (
-          <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-            <IndiaMap
-              states={states}
-              metric={metric}
-              scale={scale}
-              region={region}
-              selected={selected}
-              onSelect={pick}
-            />
-            <RankList
-              states={region === 'all' ? states : states.filter((e) => e.region === region)}
-              metric={metric}
-              scale={scale}
-              selected={selected}
-              onSelect={pick}
-            />
-          </div>
+          <>
+            <div className="grid items-start gap-x-12 gap-y-10 md:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+              <div className="min-w-0 xl:row-span-2">
+                <div className="mb-5 flex flex-col items-start gap-3">
+                  <Pills options={METRICS} value={metricId} onChange={setMetricId} />
+                  <RegionFilter value={region} onChange={setRegion} counts={regionCounts} />
+                </div>
+                <IndiaMap
+                  states={states}
+                  metric={metric}
+                  scale={scale}
+                  region={region}
+                  selected={selected}
+                  onSelect={pick}
+                />
+              </div>
+              <StateTrend data={data} selected={selected} onSelect={setSelected} />
+              <StateForecast
+                className="md:col-span-2 xl:col-span-1"
+                fc={data.stateForecast?.[selected]}
+                entity={data.entities.find((e) => e.name === selected)}
+              />
+            </div>
+            <div className="mt-10">
+              <StateSkyline
+                states={shown}
+                metric={metric}
+                scale={scale}
+                selected={selected}
+                onSelect={pick}
+              />
+            </div>
+          </>
         ) : (
           <Empty>No state data.</Empty>
         )}
-        <p className="mt-4 text-[11px] leading-relaxed text-slate-600">
+        <p className="mt-4 max-w-5xl text-sm leading-relaxed text-slate-300">
+          Growth compares with the 365 days before, and is shown only where both years are complete.
           J&amp;K and Ladakh report as one entity and are drawn as one shape. Map:{' '}
           <a
             href="https://github.com/VictorCazanave/svg-maps/tree/master/packages/india"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-white/20 hover:text-slate-400"
+            className="underline decoration-white/30 hover:text-slate-50"
           >
             @svg-maps/india
           </a>{' '}
@@ -136,24 +136,23 @@ export default function StatesTab({ data }) {
             href="https://creativecommons.org/licenses/by/4.0/"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-white/20 hover:text-slate-400"
+            className="underline decoration-white/30 hover:text-slate-50"
           >
             CC BY 4.0
           </a>
           , recoloured. Boundaries are illustrative.
         </p>
-      </SectionCard>
-      <LazyMount minHeight={760}>
+      </Stage>
+      <LazyMount heights={[1000, 821, 757]}>
+        <DemandMosaic data={data} />
+      </LazyMount>
+      <LazyMount heights={[1040, 957, 608]}>
         {data.regions && <RegionsPanel regions={data.regions} />}
       </LazyMount>
-      <StateTrend data={data} selected={selected} onSelect={setSelected} />
-      <LazyMount minHeight={640}>
+      <LazyMount heights={[1290, 1125, 708]}>
         <CompareStates data={data} />
       </LazyMount>
-      <LazyMount minHeight={520}>
-        <StatePanel study3Latest={snapshot} />
-      </LazyMount>
-      <LazyMount minHeight={300}>
+      <LazyMount heights={[740, 697, 697]}>
         <OtherEntities entities={data.entities} />
       </LazyMount>
     </>

@@ -2,7 +2,7 @@ import { LazyMount } from '../components/ui'
 import { useMemo } from 'react'
 import LiveStatus from '../components/LiveStatus'
 import HistoricalExplorer from '../components/HistoricalExplorer'
-import DayView from '../components/DayView'
+import DayScene from '../components/DayScene'
 import RecordsBoard from '../components/RecordsBoard'
 import { zipColumns } from '../lib/data'
 
@@ -10,12 +10,12 @@ export default function OverviewTab({ data }) {
   const history = useMemo(() => zipColumns(data.history), [data.history])
   return (
     <>
+      {data.dayIndex && <DayScene index={data.dayIndex} />}
       <LiveStatus dailySlim={data.latest || []} summary={data.summary} />
-      <LazyMount minHeight={1100}>
+      <LazyMount heights={[1700, 1020, 1007]}>
         <RecordsBoard records={data.records} asOf={data.asOf} />
       </LazyMount>
-      <LazyMount minHeight={900}>{data.dayIndex && <DayView index={data.dayIndex} />}</LazyMount>
-      <LazyMount minHeight={760}>
+      <LazyMount heights={[1000, 920, 875]}>
         <HistoricalExplorer
           history={history}
           era1Monthly={data.era1Monthly || []}
