@@ -1,5 +1,6 @@
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import Hero from './components/Hero'
+import Masthead from './components/Masthead'
+import TabBar from './components/TabBar'
 import Footer from './components/Footer'
 import { TabActiveContext } from './components/ui'
 import { loadData, peekData } from './lib/data'
@@ -7,14 +8,11 @@ import { loadData, peekData } from './lib/data'
 // Each tab is its own JS chunk and its own JSON file (public/data/<id>.json),
 // so opening the site only downloads what the first tab needs. The rest are
 // fetched in the background once it is on screen.
-// Each tab carries the same accent as its section cards, plus a short hint
-// shown on wide screens so the bar spans its width with something useful.
 const TABS = [
   {
     id: 'overview',
     label: 'Overview',
     hint: "Today's grid",
-    color: '#38bdf8',
     icon: 'M3 12h4l3-8 4 16 3-8h4',
     load: () => import('./tabs/OverviewTab'),
   },
@@ -22,7 +20,6 @@ const TABS = [
     id: 'states',
     label: 'States',
     hint: 'Map and trends',
-    color: '#34d399',
     icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     load: () => import('./tabs/StatesTab'),
   },
@@ -30,7 +27,6 @@ const TABS = [
     id: 'flows',
     label: 'Power flows',
     hint: 'Regions, borders',
-    color: '#22d3ee',
     icon: 'M4 8h13l-3-3M20 16H7l3 3',
     load: () => import('./tabs/FlowsTab'),
   },
@@ -38,7 +34,6 @@ const TABS = [
     id: 'renewables',
     label: 'Renewables',
     hint: 'Solar, wind, duck',
-    color: '#fbbf24',
     icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
     load: () => import('./tabs/RenewablesTab'),
   },
@@ -46,7 +41,6 @@ const TABS = [
     id: 'reliability',
     label: 'Reliability',
     hint: 'Frequency, outages',
-    color: '#fb7185',
     icon: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3zM9 12l2 2 4-4',
     load: () => import('./tabs/ReliabilityTab'),
   },
@@ -54,7 +48,6 @@ const TABS = [
     id: 'models',
     label: 'Models',
     hint: 'Forecasts, risk',
-    color: '#a78bfa',
     icon: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
     load: () => import('./tabs/ModelsTab'),
   },
@@ -114,129 +107,29 @@ function useTabView(active) {
   return { shown, pending: !error && shown?.id !== active, error }
 }
 
-function TabIcon({ d, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0 transition-colors duration-300"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  )
-}
-
-function TabBar({ active, pending, onSelect }) {
-  const btnRefs = useRef({})
-  const [pill, setPill] = useState(null)
-  const activeTab = TABS.find((t) => t.id === active)
-
-  // One highlight that slides between tabs instead of each tab toggling its own.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = btnRefs.current[active]
-      if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth })
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [active])
-
-  return (
-    <nav
-      aria-label="Dashboard sections"
-      className="custom-scrollbar sticky top-3 z-20 -mx-1 overflow-x-auto rounded-2xl border border-white/8 bg-[#0b0e14]/85 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md"
-    >
-      <div role="tablist" className="relative grid min-w-[720px] grid-cols-6 gap-1">
-        {pill && (
-          <span
-            aria-hidden="true"
-            className="tab-pill pointer-events-none absolute inset-y-0 left-0 rounded-xl"
-            style={{
-              width: pill.w,
-              transform: `translateX(${pill.x}px)`,
-              background: `${activeTab.color}1f`,
-              boxShadow: `inset 0 0 0 1px ${activeTab.color}59`,
-            }}
-          >
-            <span
-              className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full"
-              style={{ background: `${activeTab.color}e6` }}
-            >
-              {pending && <span className="tab-progress absolute inset-y-0 w-1/3 bg-white/80" />}
-            </span>
-          </span>
-        )}
-        {TABS.map((t) => {
-          const on = active === t.id
-          return (
-            <button
-              key={t.id}
-              ref={(el) => (btnRefs.current[t.id] = el)}
-              role="tab"
-              type="button"
-              aria-selected={on}
-              aria-busy={on && pending}
-              onClick={() => onSelect(t.id)}
-              onMouseEnter={() => loadTab(t).catch(() => {})}
-              onFocus={() => loadTab(t).catch(() => {})}
-              className={`group relative flex items-center gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left transition-colors duration-300 ${
-                on ? 'text-slate-50' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-              }`}
-            >
-              <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-[background-color,transform] duration-300 group-active:scale-90"
-                style={{ background: on ? `${t.color}33` : `${t.color}14` }}
-              >
-                <TabIcon d={t.icon} color={on ? t.color : `${t.color}b3`} />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{t.label}</span>
-                <span
-                  className={`hidden truncate text-[11px] transition-colors duration-300 lg:block ${on ? 'text-slate-400' : 'text-slate-600 group-hover:text-slate-500'}`}
-                >
-                  {t.hint}
-                </span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </nav>
-  )
-}
-
-// Shown only on the very first load, shaped like the cards it stands in for.
+// Shown only on the very first load, shaped like the chart it stands in for.
 function Skeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading">
-      {[0, 1].map((i) => (
-        <div key={i} className="rounded-3xl border border-white/6 bg-[#0d1016]/76 p-6 sm:p-8">
-          <div className="skeleton h-5 w-48 rounded-md" />
-          <div className="skeleton mt-3 h-3 w-80 max-w-full rounded" />
-          {i === 0 ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-              {[0, 1, 2, 3].map((j) => (
-                <div key={j} className="skeleton h-20 rounded-2xl" />
-              ))}
-            </div>
-          ) : (
-            <div className="skeleton mt-6 h-64 rounded-2xl" />
-          )}
-        </div>
-      ))}
+    <div aria-busy="true" aria-label="Loading">
+      <div className="space-y-6 px-5 pt-6 sm:px-8 lg:px-10">
+        <div className="skeleton h-[34rem] rounded-xl" />
+        <div className="skeleton h-72 rounded-xl" />
+      </div>
     </div>
   )
 }
 
 // A visited tab that is not on screen: kept mounted at full width (so its
-// charts never re-measure or redraw) but with no height and not painted.
-const HIDDEN = { height: 0, overflow: 'hidden', visibility: 'hidden', contain: 'layout paint' }
+// charts need no redraw on return) but with no height and not painted. Its
+// content is skipped too: turning a phone or resizing the window used to redraw
+// the charts of every visited tab at once and froze the page for about a second.
+const HIDDEN = {
+  height: 0,
+  overflow: 'hidden',
+  visibility: 'hidden',
+  contentVisibility: 'hidden',
+  contain: 'layout paint',
+}
 
 // The tab being left, during the crossfade: laid over the new one and moved up
 // by the distance the page was scrolled, so it stays still on screen while it
@@ -273,8 +166,8 @@ function useCrossfade(id, navAnchor) {
     prev.current = id
     if (!from || !id || from === id) return
     const before = scrollY.current
-    // Where the tab bar sits exactly at its sticky position (top-3, 12 px).
-    const top = navAnchor.current.getBoundingClientRect().top + window.scrollY - 12
+    // Where the tab bar reaches its sticky position at the top of the window.
+    const top = navAnchor.current.getBoundingClientRect().top + window.scrollY
     const after = Math.min(before, Math.round(top))
     if (window.scrollY !== after) window.scrollTo({ top: after, behavior: 'instant' })
     scrollY.current = after
@@ -347,16 +240,20 @@ function App() {
   }
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.16),_transparent_60%),linear-gradient(180deg,_#0a0d13_0%,_#06070a_78%,_#030304_100%)] px-5 py-10 text-slate-200 sm:px-8 lg:px-14">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6">
-        <div className="fade-in">
-          <Hero asOfDate={asOf} />
-        </div>
-        <div ref={navAnchor} className="-mb-6 h-0" aria-hidden="true" />
-        <TabBar active={active} pending={pending} onSelect={select} />
+    <main className="page min-h-screen text-slate-200">
+      <Masthead asOfDate={asOf} />
+      <div ref={navAnchor} className="h-0" aria-hidden="true" />
+      <TabBar
+        tabs={TABS}
+        active={active}
+        pending={pending}
+        onSelect={select}
+        onPreload={(t) => loadTab(t).catch(() => {})}
+      />
 
+      <div className="flex flex-col">
         {error && (
-          <div className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] px-5 py-3 text-center text-sm text-amber-300">
+          <div className="m-5 rounded-xl bg-amber-400/10 px-5 py-3 text-center text-sm text-amber-300">
             Couldn't load this tab ({error}). Run{' '}
             <code className="rounded bg-white/10 px-1.5 py-0.5">
               python Pipeline/build_dashboard_data.py
@@ -374,13 +271,15 @@ function App() {
                 <TabActiveContext.Provider key={v.id} value={on}>
                   <div
                     role="tabpanel"
+                    id={`panel-${v.id}`}
+                    aria-labelledby={`tab-${v.id}`}
                     aria-hidden={!on}
                     inert={!on}
                     onAnimationEnd={
                       out ? (e) => e.target === e.currentTarget && endLeaving() : undefined
                     }
                     style={on ? undefined : out ? leavingStyle(leaving.shift) : HIDDEN}
-                    className={`flex flex-col gap-6 ${on ? 'tab-in' : out ? 'tab-out' : ''}`}
+                    className={`tab-view flex flex-col gap-6 ${on ? 'tab-in' : out ? 'tab-out' : ''}`}
                   >
                     <TabContent Component={v.Component} data={v.data} />
                   </div>

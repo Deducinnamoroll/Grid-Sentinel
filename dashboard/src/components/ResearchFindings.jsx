@@ -10,6 +10,7 @@ import {
   Legend,
   Cell,
 } from 'recharts'
+import { LEGEND } from '../lib/chart'
 import { SectionCard } from './ui'
 import { ChartTooltip } from './ui'
 import HourDowHeatmap from './HourDowHeatmap'
@@ -38,22 +39,20 @@ function MonthSeasonality({ monthSeasonality }) {
   }))
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-        <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
-          Violation rate by month
-        </div>
-        <div className="h-52">
+      <div className="border-t border-slate-700 pt-4">
+        <div className="mb-3 text-sm font-medium text-slate-400">Violation rate by month</div>
+        <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis
                 dataKey="month"
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
               />
               <YAxis
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 tickFormatter={pctTick}
                 width={34}
               />
@@ -73,22 +72,20 @@ function MonthSeasonality({ monthSeasonality }) {
           </ResponsiveContainer>
         </div>
       </div>
-      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-        <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
-          Ramp-shock rate by month
-        </div>
-        <div className="h-52">
+      <div className="border-t border-slate-700 pt-4">
+        <div className="mb-3 text-sm font-medium text-slate-400">Ramp-shock rate by month</div>
+        <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis
                 dataKey="month"
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
               />
               <YAxis
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 tickFormatter={pctTick}
                 width={34}
               />
@@ -97,7 +94,7 @@ function MonthSeasonality({ monthSeasonality }) {
                 {data.map((_, i) => (
                   <Cell
                     key={i}
-                    fill="#38bdf8"
+                    fill="#5bb9cb"
                     fillOpacity={0.5 + (0.5 * data[i].ramp) / Math.max(...data.map((d) => d.ramp))}
                   />
                 ))}
@@ -124,27 +121,27 @@ function SolarHourRates({ solarHourRates }) {
     },
   ]
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
+    <div className="border-t border-slate-700 pt-4">
+      <div className="mb-3 text-sm font-medium text-slate-400">
         Event rate: solar vs non-solar hour
       </div>
-      <div className="h-52">
+      <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
             <XAxis
               dataKey="label"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 11 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
             />
             <YAxis
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
               tickFormatter={pctTick}
               width={34}
             />
             <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(2) + '%'} />} />
-            <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
+            <Legend {...LEGEND} />
             <Bar
               dataKey="violation"
               name="Violation rate"
@@ -155,7 +152,7 @@ function SolarHourRates({ solarHourRates }) {
             <Bar
               dataKey="ramp"
               name="Ramp rate"
-              fill="#38bdf8"
+              fill="#5bb9cb"
               radius={2}
               isAnimationActive={false}
             />
@@ -173,22 +170,22 @@ function ResShareViolation({ pooledViolationByResShare }) {
   }))
   const max = Math.max(...data.map((d) => d.violation))
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
+    <div className="border-t border-slate-700 pt-4">
+      <div className="mb-3 text-sm font-medium text-slate-400">
         Violation rate rises with RES share (pooled)
       </div>
-      <div className="h-52">
+      <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
             <XAxis
               dataKey="quintile"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
             />
             <YAxis
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
               tickFormatter={pctTick}
               width={34}
             />
@@ -212,29 +209,29 @@ function RampReversal({ rampReversal }) {
     'Within-month': r.withinMonth * 100,
   }))
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
+    <div className="border-t border-slate-700 pt-4">
+      <div className="mb-3 text-sm font-medium text-slate-400">
         RES share vs. ramp-shock rate: pooled sign reverses once season is controlled for
       </div>
-      <div className="h-52">
+      <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
             <XAxis
               dataKey="quintile"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
             />
             <YAxis
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
               tickFormatter={pctTick}
               width={34}
             />
             <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(2) + '%'} />} />
-            <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
+            <Legend {...LEGEND} />
             <Bar dataKey="Pooled" fill="#9085e9" radius={2} isAnimationActive={false} />
-            <Bar dataKey="Within-month" fill="#38bdf8" radius={2} isAnimationActive={false} />
+            <Bar dataKey="Within-month" fill="#5bb9cb" radius={2} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -260,20 +257,22 @@ export default function ResearchFindings({
 
   return (
     <SectionCard
-      title="Research Findings"
-      subtitle="The full set of verified findings, not just the live operational panels above."
+      title="What the study found"
+      subtitle="The findings behind the models, from the full record rather than the last few months."
       accent="violet"
     >
-      <div className="space-y-6">
+      <div className="space-y-10">
         <div>
-          <div className="mb-3 text-sm font-medium text-slate-300">
+          <div className="mb-4 max-w-4xl font-display text-xl font-semibold text-slate-50">
             Day-of-week decoupling: violations peak on Sunday, ramp-shocks are lowest on Sunday
           </div>
           <HourDowHeatmap heatmap={hourDowHeatmap} />
         </div>
 
         <div>
-          <div className="mb-3 text-sm font-medium text-slate-300">Seasonality</div>
+          <div className="mb-4 max-w-4xl font-display text-xl font-semibold text-slate-50">
+            Seasonality
+          </div>
           <MonthSeasonality monthSeasonality={monthSeasonality} />
         </div>
 
@@ -285,7 +284,7 @@ export default function ResearchFindings({
         </div>
 
         <div>
-          <div className="mb-3 text-sm font-medium text-slate-300">
+          <div className="mb-4 max-w-4xl font-display text-xl font-semibold text-slate-50">
             The season-confounding finding: RES share vs. ramp rate flips sign once season is
             controlled for
           </div>
@@ -293,7 +292,7 @@ export default function ResearchFindings({
         </div>
 
         <div>
-          <div className="mb-3 text-sm font-medium text-slate-300">
+          <div className="mb-4 max-w-4xl font-display text-xl font-semibold text-slate-50">
             What drives each model: the 10 inputs that improve its fit most, as a share of the total
             (freshly retrained)
           </div>

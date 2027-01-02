@@ -1,101 +1,86 @@
-/** The ranked list of states. */
+/** Every state as one column, tallest first, in the same colours as the map. */
 import { Empty } from '../components/ui'
 import { REGION_NAMES } from '../lib/format'
-import { REGION_COLORS } from '../lib/colors'
 
-// Gold, silver, bronze for the top three.
-const MEDALS = ['#fbbf24', '#cbd5e1', '#fb923c']
+const AXIS_SPLIT = 0.62 // share of the height above zero when values can be negative
 
-export function RankList({ states, metric, scale, selected, onSelect }) {
-  const ranked = [...states]
+function short(v, signed) {
+  const sign = signed && v > 0 ? '+' : ''
+  if (Math.abs(v) >= 10000) return `${sign}${Math.round(v / 1000)}k`
+  if (Math.abs(v) >= 1000) return `${sign}${(v / 1000).toFixed(1)}k`
+  if (signed || Math.abs(v) < 10) return `${sign}${v.toFixed(1)}`
+  return `${sign}${Math.round(v)}`
+}
+
+function Column({ state, metric, scale, selected, onSelect }) {
+  const value = state[metric.id]
+  const signed = metric.kind === 'div'
+  const up = signed ? AXIS_SPLIT : 1
+  const room = value < 0 ? 1 - AXIS_SPLIT : up
+  const size = Math.max(0.6, scale.frac(value) * (signed ? 0.8 : 0.9) * room * 100)
+  const base = signed ? (1 - AXIS_SPLIT) * 100 : 0
+  const place = value < 0 ? { top: `${up * 100}%` } : { bottom: `${base}%` }
+  const label = value < 0 ? { top: `${up * 100 + size}%` } : { bottom: `${base + size}%` }
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(state.name)}
+      aria-pressed={selected}
+      title={`${state.name}, ${REGION_NAMES[state.region]} region: ${metric.fmt(value)}`}
+      className={`group flex min-w-[2.6rem] flex-1 flex-col rounded-md px-[2px] transition-colors ${
+        selected ? 'bg-white/10' : 'hover:bg-white/5'
+      }`}
+    >
+      <span className="relative block h-56 w-full">
+        <span
+          className="absolute inset-x-0 rounded-sm"
+          style={{ ...place, height: `${size}%`, background: scale.color(value) }}
+        />
+        <span
+          className="absolute inset-x-0 py-0.5 text-center text-[13px] tabular-nums text-slate-100"
+          style={label}
+        >
+          {short(value, signed)}
+        </span>
+      </span>
+      <span
+        className={`mx-auto mt-2 h-36 rotate-180 whitespace-nowrap text-right text-sm [writing-mode:vertical-rl] ${
+          selected ? 'font-semibold text-slate-50' : 'text-slate-200'
+        }`}
+      >
+        {state.name}
+      </span>
+    </button>
+  )
+}
+
+export function StateSkyline({ states, metric, scale, selected, onSelect }) {
+  const ranked = states
     .filter((e) => e[metric.id] !== null && e[metric.id] !== undefined)
     .sort((a, b) => b[metric.id] - a[metric.id])
-  const isDiv = metric.kind === 'div'
-  const showTotal = metric.id === 'energyMu' || metric.id === 'shortageMu'
-  const total = showTotal ? ranked.reduce((a, e) => a + e[metric.id], 0) : null
-
+  if (!ranked.length) return <Empty>No state in this region has a value for this metric.</Empty>
+  const summed = metric.id === 'energyMu' || metric.id === 'shortageMu'
+  const total = summed ? ranked.reduce((sum, e) => sum + e[metric.id], 0) : null
   return (
-    <div className="flex flex-col rounded-2xl border border-white/8 bg-black/20">
-      <div className="flex items-baseline justify-between gap-2 border-b border-white/6 px-4 py-3">
-        <div className="text-xs font-medium uppercase tracking-wider text-slate-500">Ranking</div>
-        <div className="text-[11px] tabular-nums text-slate-500">
-          {ranked.length} states{total !== null ? ` · total ${metric.fmt(total)}` : ''}
+    <div>
+      <p className="mb-3 text-base text-slate-200">
+        {ranked.length} states and territories, highest first
+        {total !== null ? `. Together: ${metric.fmt(total)}.` : '.'}
+      </p>
+      <div className="custom-scrollbar overflow-x-auto pb-2">
+        <div className="flex gap-px">
+          {ranked.map((e) => (
+            <Column
+              key={e.name}
+              state={e}
+              metric={metric}
+              scale={scale}
+              selected={selected === e.name}
+              onSelect={onSelect}
+            />
+          ))}
         </div>
       </div>
-      {ranked.length ? (
-        <ol className="custom-scrollbar max-h-[520px] space-y-0.5 overflow-y-auto p-2">
-          {ranked.map((e, i) => {
-            const v = e[metric.id]
-            const pct = Math.max(2, scale.frac(v) * 100)
-            const isSel = selected === e.name
-            const regionColor = REGION_COLORS[e.region]
-            const valueClass = isDiv
-              ? v >= 0
-                ? 'text-sky-300'
-                : 'text-rose-300'
-              : 'text-slate-100'
-            return (
-              <li key={e.name}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(e.name)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
-                    isSel ? 'bg-white/[0.07] ring-1 ring-white/15' : 'hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                      i < 3 ? 'text-[#0d1016]' : 'bg-white/[0.04] text-slate-500'
-                    }`}
-                    style={i < 3 ? { background: MEDALS[i] } : undefined}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-[13px] text-slate-200">{e.name}</span>
-                        <span
-                          className="shrink-0 rounded-md px-1.5 py-px text-[10px] font-semibold tracking-wide text-slate-100"
-                          style={{
-                            background: `${regionColor}40`,
-                            boxShadow: `inset 0 0 0 1px ${regionColor}90`,
-                          }}
-                          title={`${REGION_NAMES[e.region]} region`}
-                        >
-                          {e.region}
-                        </span>
-                      </span>
-                      <span className={`shrink-0 text-xs font-medium tabular-nums ${valueClass}`}>
-                        {metric.fmt(v)}
-                      </span>
-                    </span>
-                    <span className="relative mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
-                      {isDiv && <span className="absolute inset-y-0 left-1/2 w-px bg-white/20" />}
-                      <span
-                        className="absolute inset-y-0 rounded-full"
-                        style={
-                          isDiv
-                            ? {
-                                background: scale.color(v),
-                                width: `${pct / 2}%`,
-                                left: v >= 0 ? '50%' : `${50 - pct / 2}%`,
-                              }
-                            : { background: scale.color(v), width: `${pct}%`, left: 0 }
-                        }
-                      />
-                    </span>
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      ) : (
-        <div className="p-4">
-          <Empty>No state in this region has a value for this metric.</Empty>
-        </div>
-      )}
     </div>
   )
 }

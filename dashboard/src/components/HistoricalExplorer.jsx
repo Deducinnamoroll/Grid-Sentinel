@@ -16,8 +16,8 @@ import {
   ReferenceLine,
   Brush,
 } from 'recharts'
-import { SectionCard, Empty, ChartTooltip } from './ui'
-import { DATE_AXIS } from '../lib/chart'
+import { SectionCard, Empty, ChartTooltip, Pills } from './ui'
+import { DATE_AXIS, LEGEND } from '../lib/chart'
 import { fmtDateShort, index0to100, shortCorridorName, pctTick } from '../lib/format'
 
 const TABS = [
@@ -33,32 +33,30 @@ function FullHistory({ history }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-        <div className="mb-3 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500">
+      <div className="border-t border-slate-700 pt-4">
+        <div className="mb-3 flex items-center justify-between text-[15px] font-medium text-slate-300">
           <span>National peak demand met (MW)</span>
-          <span className="normal-case tracking-normal text-slate-600">
-            Drag the strip below to zoom
-          </span>
+          <span className="text-slate-300">Drag the strip below to zoom</span>
         </div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={demandData} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="demandHistGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#38bdf8" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#5bb9cb" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#5bb9cb" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis
                 dataKey="date"
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 10 }}
                 {...DATE_AXIS}
               />
               <YAxis
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 tickFormatter={(v) => Math.round(v / 1000) + 'k'}
                 width={44}
               />
@@ -70,7 +68,7 @@ function FullHistory({ history }) {
               <Area
                 type="monotone"
                 dataKey="Demand"
-                stroke="#38bdf8"
+                stroke="#5bb9cb"
                 strokeWidth={1.5}
                 fill="url(#demandHistGrad)"
                 dot={false}
@@ -80,8 +78,8 @@ function FullHistory({ history }) {
                 dataKey="date"
                 height={24}
                 travellerWidth={8}
-                stroke="#38bdf8"
-                fill="rgba(56,189,248,0.05)"
+                stroke="#5bb9cb"
+                fill="rgba(91,185,203,0.05)"
                 tickFormatter={() => ''}
               />
             </AreaChart>
@@ -89,12 +87,10 @@ function FullHistory({ history }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-        <div className="mb-3 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500">
+      <div className="border-t border-slate-700 pt-4">
+        <div className="mb-3 flex items-center justify-between text-[15px] font-medium text-slate-300">
           <span>RES share of generation (%)</span>
-          <span className="normal-case tracking-normal text-slate-600">
-            Drag the strip below to zoom
-          </span>
+          <span className="text-slate-300">Drag the strip below to zoom</span>
         </div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -109,12 +105,12 @@ function FullHistory({ history }) {
               <XAxis
                 dataKey="date"
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 10 }}
+                tick={{ fill: '#bcc1bb', fontSize: 10 }}
                 {...DATE_AXIS}
               />
               <YAxis
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 tickFormatter={pctTick}
                 width={40}
               />
@@ -165,7 +161,7 @@ function Era1Tab({ era1Monthly }) {
         against rising RES share, both indexed to a common 0–100 scale (each series' own min-max),
         never a dual-axis chart.
       </p>
-      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
+      <div className="border-t border-slate-700 pt-4">
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -173,21 +169,21 @@ function Era1Tab({ era1Monthly }) {
               <XAxis
                 dataKey="month"
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 {...DATE_AXIS}
               />
               <YAxis
                 domain={[0, 100]}
                 stroke="rgba(255,255,255,0.3)"
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: '#bcc1bb', fontSize: 13 }}
                 width={30}
               />
               <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(0)} />} />
-              <Legend wrapperStyle={{ fontSize: 12, color: '#94a3b8' }} />
+              <Legend {...LEGEND} />
               <Line
                 type="monotone"
                 dataKey="Ramp magnitude (indexed)"
-                stroke="#38bdf8"
+                stroke="#5bb9cb"
                 strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}
@@ -211,10 +207,8 @@ function Era1Tab({ era1Monthly }) {
 function CorrBar({ title, bars }) {
   const data = bars.map((b) => ({ name: shortCorridorName(b.name), corr: b.corr }))
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
-        {title}
-      </div>
+    <div className="border-t border-slate-700 pt-4">
+      <div className="mb-3 text-[15px] font-medium text-slate-300">{title}</div>
       <div style={{ height: Math.max(160, data.length * 34) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -227,20 +221,20 @@ function CorrBar({ title, bars }) {
               type="number"
               domain={[-0.5, 0.5]}
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 11 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
             />
             <YAxis
               type="category"
               dataKey="name"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              tick={{ fill: '#b2b6b0', fontSize: 13 }}
               width={90}
             />
             <ReferenceLine x={0} stroke="rgba(255,255,255,0.25)" />
             <Tooltip content={<ChartTooltip formatter={(v) => v.toFixed(3)} />} />
             <Bar dataKey="corr" radius={3} isAnimationActive={false}>
               {data.map((d, i) => (
-                <Cell key={i} fill={d.corr >= 0 ? '#fb7185' : '#38bdf8'} />
+                <Cell key={i} fill={d.corr >= 0 ? '#fb7185' : '#5bb9cb'} />
               ))}
             </Bar>
           </BarChart>
@@ -279,20 +273,8 @@ export default function HistoricalExplorer({ history, era1Monthly, era2CorridorC
 
   return (
     <SectionCard title="Historical Explorer" accent="amber">
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition ${
-              tab === t.id
-                ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
-                : 'border-white/8 bg-white/[0.02] text-slate-400 hover:border-white/20 hover:text-slate-200'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mb-5">
+        <Pills options={TABS} value={tab} onChange={setTab} />
       </div>
 
       {tab === 'overview' && <FullHistory history={history} />}

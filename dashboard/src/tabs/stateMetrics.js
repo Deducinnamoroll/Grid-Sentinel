@@ -46,7 +46,7 @@ export const MAP_IDS = {
 export const METRICS = [
   {
     id: 'energyMu',
-    label: 'Energy, last 365 days',
+    label: 'Energy used',
     kind: 'log',
     ramp: 'sky',
     tone: 'sky',
@@ -54,7 +54,7 @@ export const METRICS = [
   },
   {
     id: 'peakMw',
-    label: 'Peak demand, last 365 days',
+    label: 'Highest peak',
     kind: 'log',
     ramp: 'violet',
     tone: 'violet',
@@ -62,14 +62,14 @@ export const METRICS = [
   },
   {
     id: 'growthPct',
-    label: 'Energy growth vs prior year',
+    label: 'Growth in a year',
     kind: 'div',
     tone: 'rose',
     fmt: (v) => (v >= 0 ? '+' : '') + v.toFixed(1) + '%',
   },
   {
     id: 'shortageMu',
-    label: 'Energy shortage, last 365 days',
+    label: 'Shortage',
     kind: 'log1p',
     ramp: 'amber',
     tone: 'amber',

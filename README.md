@@ -9,11 +9,11 @@ Built with Python, LightGBM, React and Recharts on public NLDC data, with GitHub
 **Live dashboard:** [grid-sentinel-vm.vercel.app](https://grid-sentinel-vm.vercel.app/)
 **Dataset on Kaggle:** [halcyonvector/india-power-grid-nldc-daily-psp-reports](https://www.kaggle.com/datasets/halcyonvector/india-power-grid-nldc-daily-psp-reports)
 
-![Overview tab: header with the three data eras and update date, latest grid status and generation mix](docs/screenshots/overview.png)
+![Overview tab: the title and data eras, then 31 December 2026 on the grid, with each source stacked every 15 minutes under that day's sky](docs/screenshots/overview.png)
 
-![States tab: India map of energy by state over the last 365 days, with a ranking by region](docs/screenshots/states.png)
+![States tab: India map of energy by state over the last 365 days, with Maharashtra's record and monthly peaks beside it](docs/screenshots/states.png)
 
-<sub>Screenshots taken from the live dashboard on 9 November 2026, with data through 7 November 2026.</sub>
+<sub>Screenshots taken on 2 January 2027, with data through 31 December 2026.</sub>
 
 ---
 
@@ -65,17 +65,19 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 - A plain-English summary of the latest day: the peak and how it compares with earlier days, the generation mix, any record set, time in the frequency band against the past year, and demand left unserved
 - Latest published peak demand, renewable share, time in the normal frequency band and generation mix
 - Records since 2019 for peak demand, energy, solar, wind and renewable share, plus the worst days for shortage and frequency, each with the days the record was broken and where the latest day ranks
-- A day on the grid: generation by source, demand and frequency every 15 minutes for any day since November 2024
+- A day on the grid, which opens the tab: generation by source, demand, frequency and storage every 15 minutes for any day since November 2024, drawn under a sky that follows that day's solar output
 - Historical explorer from 2019 on, with the three research eras: ramp trend against renewable share (2019 to 2022) and corridor stress correlation (2023 to Oct 2024)
 
 ### States
-- India map coloured by energy, peak demand, growth against the prior year or shortage, with a ranking by region
+- India map coloured by energy, peak demand, growth against the prior year or shortage, with the chosen state's own record beside it and every state ranked below
+- The latest day's demand as tiles sized by state, grouped by region
 - The five regional grids: share of energy, growth, peaks and evening-peak shortage, with monthly history since 2019
 - Monthly trend for any state, UT or grid entity since 2019, plus entities that have no map shape (DVC, Railways, bulk consumers)
 - Two states compared head to head over the last 365 days, and month by month as actual values or indexed to 2019
 
 ### Power flows
-- Daily net energy over each inter-regional corridor since 2023, and the latest day's flows
+- A map of the latest day's flows between the five regions and with the neighbours, each band drawn to scale
+- Daily net energy over each inter-regional corridor since 2023
 - Cross-border exchange with Bhutan, Nepal, Bangladesh and Myanmar by month
 
 ### Renewables
@@ -103,7 +105,8 @@ Grid-Sentinel is an independent student project. It is **not affiliated with NLD
 
 ### Dashboard UX
 - Each tab is its own code chunk and data file; the first tab loads alone and the others prefetch while the browser is idle
-- The current tab stays on screen while the next one loads, with a sliding tab highlight and staggered card entrance, and motion respects reduced-motion settings
+- The current tab stays on screen while the next one loads, with a sliding highlight and a crossfade that holds the page still, and motion respects reduced-motion settings
+- Lower sections are built as they near the screen, in cards already close to their final height, so the page does not jump
 
 ---
 

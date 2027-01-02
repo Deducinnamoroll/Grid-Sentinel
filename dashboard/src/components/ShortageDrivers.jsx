@@ -47,7 +47,7 @@ function EffectRows({ group, min, max }) {
   return (
     <div>
       <p className="text-sm font-medium text-slate-200">{group.label}</p>
-      <p className="text-[11px] text-slate-500">{group.sub}</p>
+      <p className="text-sm text-slate-400">{group.sub}</p>
       <ul className="mt-3 space-y-2.5">
         {group.rows.map((r) => {
           const clear = r.lo > 0 || r.hi < 0
@@ -55,11 +55,11 @@ function EffectRows({ group, min, max }) {
           return (
             <li
               key={r.name}
-              className="grid grid-cols-[minmax(0,8.5rem)_1fr_3.5rem] items-center gap-3 text-xs"
+              className="grid grid-cols-[minmax(0,8.5rem)_1fr_3.5rem] items-center gap-3 text-sm"
             >
-              <span className={clear ? 'text-slate-200' : 'text-slate-500'}>
+              <span className={clear ? 'text-slate-200' : 'text-slate-400'}>
                 {r.name}
-                {r.sd && <span className="block text-[10px] text-slate-500">per {r.sd}</span>}
+                {r.sd && <span className="block text-sm text-slate-400">per {r.sd}</span>}
               </span>
               <span className="relative h-4" aria-hidden="true">
                 <span
@@ -76,7 +76,7 @@ function EffectRows({ group, min, max }) {
                 />
               </span>
               <span
-                className={`text-right tabular-nums ${clear ? 'text-slate-200' : 'text-slate-500'}`}
+                className={`text-right tabular-nums ${clear ? 'text-slate-200' : 'text-slate-400'}`}
               >
                 {r.eff > 0 ? '+' : ''}
                 {r.eff.toFixed(0)}%
@@ -163,7 +163,7 @@ export default function ShortageDrivers({ coal }) {
           </ResponsiveContainer>
         </div>
       </ChartBox>
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-2 text-sm text-slate-400">
         Coal axis on the right runs downward, so a falling pile rises toward the bars. Months CEA
         did not publish are gaps.
       </p>
@@ -172,7 +172,7 @@ export default function ShortageDrivers({ coal }) {
         <EffectRows group={MONTHLY} min={-65} max={60} />
         <EffectRows group={DAILY} min={-65} max={60} />
       </div>
-      <p className="mt-5 max-w-3xl text-xs leading-relaxed text-slate-500">
+      <p className="mt-5 max-w-3xl text-sm leading-relaxed text-slate-400">
         Change in energy not served for a one standard deviation rise in each driver, with its 90%
         interval; grey where the interval crosses zero. Month to month uses CEA&rsquo;s monthly coal
         statement; day to day compares each day with the rest of its month, so slow movers like coal

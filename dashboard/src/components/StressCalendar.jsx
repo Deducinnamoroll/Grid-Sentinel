@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react'
-import { SectionCard, Pills } from './ui'
+import { Stage, Pills } from './ui'
 import { sequentialRamp, NO_DATA } from '../lib/colors'
 import { fmtDateLong, fmtNum } from '../lib/format'
 
@@ -57,8 +57,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // every year and 29 February is simply empty in other years.
 const MONTH_START = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
 const COLS = 366
-const ROW = 14 // px per year row
-const GAP = 4
+const ROW = 34 // px per year row
+const GAP = 5
 
 function slot(date) {
   return MONTH_START[+date.slice(5, 7) - 1] + +date.slice(8, 10) - 1
@@ -100,7 +100,7 @@ const Stripes = memo(function Stripes({ days, years, measure }) {
   )
 })
 
-export default function StressCalendar({ calendar }) {
+export default function StressCalendar({ calendar, children }) {
   const [measureId, setMeasureId] = useState('demandPct')
   const [hover, setHover] = useState(null)
   const measure = MEASURES.find((m) => m.id === measureId)
@@ -143,10 +143,10 @@ export default function StressCalendar({ calendar }) {
   const last = days[days.length - 1]
 
   return (
-    <SectionCard
-      title="Stress calendar"
-      subtitle="Every day since 2019, one thin stripe each, a row per year. Read down a column to compare the same days across years."
-      accent="rose"
+    <Stage
+      mood="strain"
+      title="When the grid was under strain"
+      subtitle="Every day since 2019 as one thin stripe, a row for each year. Read down a column to compare the same days across years."
     >
       <Pills
         options={MEASURES}
@@ -156,25 +156,25 @@ export default function StressCalendar({ calendar }) {
           setHover(null)
         }}
       />
-      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-400">{measure.desc}</p>
+      <p className="mt-3 max-w-3xl text-base leading-relaxed text-slate-200">{measure.desc}</p>
 
-      <div className="mt-6 grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem] gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_7rem]">
+      <div className="mt-6 grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem] gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_6rem]">
         <div />
-        <div className="relative h-4 text-[10px] text-slate-500">
+        <div className="relative h-4 text-sm text-slate-400">
           {MONTHS.map((m, i) => (
             <span
               key={m}
-              className={`absolute top-0 ${i % 2 ? 'hidden sm:inline' : ''}`}
+              className={`absolute top-0 ${i % 3 ? 'hidden sm:inline' : ''}`}
               style={{ left: `${(MONTH_START[i] / COLS) * 100}%` }}
             >
               {m}
             </span>
           ))}
         </div>
-        <div className="text-right text-[10px] leading-tight text-slate-500">{measure.count}</div>
+        <div className="text-right text-sm leading-tight text-slate-400">{measure.count}</div>
 
         <div
-          className="flex flex-col text-right text-xs tabular-nums text-slate-400"
+          className="flex flex-col text-right text-sm tabular-nums text-slate-400"
           style={{ height, gap: GAP }}
         >
           {years.map((y) => (
@@ -193,7 +193,7 @@ export default function StressCalendar({ calendar }) {
           {MONTH_START.slice(1).map((s) => (
             <span
               key={s}
-              className="pointer-events-none absolute inset-y-0 w-px bg-[#0d1016]/70"
+              className="pointer-events-none absolute inset-y-0 w-px bg-[#2d2632]"
               style={{ left: `${(s / COLS) * 100}%` }}
             />
           ))}
@@ -208,13 +208,12 @@ export default function StressCalendar({ calendar }) {
                 style={{ height: ROW }}
                 title={`${y}: ${c.n} of ${c.days} reported days`}
               >
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.04]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${(c.n / maxCount) * 100}%`, background: ramp.color(0.85) }}
-                  />
-                </div>
-                <span className="w-7 text-right text-xs tabular-nums text-slate-300">{c.n}</span>
+                <span
+                  className="w-full text-right font-display text-xl font-semibold tabular-nums"
+                  style={{ color: ramp.color(0.45 + (0.55 * c.n) / maxCount) }}
+                >
+                  {c.n}
+                </span>
               </div>
             )
           })}
@@ -222,7 +221,7 @@ export default function StressCalendar({ calendar }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+        <div className="flex items-center gap-2 text-sm text-slate-400">
           <span>{measure.legend[0]}</span>
           <span className="h-2 w-28 rounded-full" style={{ background: ramp.gradient }} />
           <span>{measure.legend[1]}</span>
@@ -239,13 +238,14 @@ export default function StressCalendar({ calendar }) {
               </span>
             </>
           ) : (
-            <span className="text-slate-500">
+            <span className="text-slate-400">
               Point at a stripe for its day. Latest, {fmtDateLong(last.date)}:{' '}
               {last[measure.id] === null ? 'no figure' : measure.fmt(last[measure.id])}
             </span>
           )}
         </div>
       </div>
-    </SectionCard>
+      {children}
+    </Stage>
   )
 }

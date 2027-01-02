@@ -13,10 +13,8 @@ function Grid({ title, hours, values, colorFrom, colorTo, formatter }) {
   }
 
   return (
-    <div className="min-w-0 rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
-        {title}
-      </div>
+    <div className="min-w-0 border-t border-slate-700 pt-4">
+      <div className="mb-3 text-sm font-medium text-slate-400">{title}</div>
       {/* Cells shrink with the card (minmax(0, 1fr)), so the 24 columns fit a
           phone instead of pushing past the card's edge. */}
       <div>
@@ -28,14 +26,14 @@ function Grid({ title, hours, values, colorFrom, colorTo, formatter }) {
           {hours.map((h) => (
             <div
               key={h}
-              className="overflow-visible whitespace-nowrap text-center text-[10px] tabular-nums text-slate-600"
+              className="overflow-visible whitespace-nowrap text-center text-sm tabular-nums text-slate-400"
             >
               {h % 3 === 0 ? h : ''}
             </div>
           ))}
           {values.map((row, i) => (
             <Fragment key={i}>
-              <div className="flex items-center text-[10px] text-slate-500">{DOW_LABELS[i]}</div>
+              <div className="flex items-center text-sm text-slate-400">{DOW_LABELS[i]}</div>
               {row.map((v, j) => (
                 <div
                   key={`${i}-${j}`}
@@ -69,7 +67,7 @@ export default function HourDowHeatmap({ heatmap }) {
         hours={heatmap.hours}
         values={heatmap.ramp}
         colorFrom="#08131f"
-        colorTo="#38bdf8"
+        colorTo="#5bb9cb"
         formatter={(v) => (v * 100).toFixed(2) + '%'}
       />
     </div>

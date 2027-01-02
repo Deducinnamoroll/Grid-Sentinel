@@ -11,6 +11,8 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^6.0.3",
+    "@fontsource-variable/public-sans": "^6.0.2",
     "@svg-maps/india": "^2.0.0",
     "autoprefixer": "^10.5.4",
     "postcss": "^8.5.19",

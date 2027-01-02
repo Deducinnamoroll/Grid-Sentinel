@@ -51,14 +51,14 @@ function RecordSteps({ steps, latest, asOf, color }) {
       </svg>
       {dotY !== null && (
         <span
-          className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0d1016] bg-slate-100"
+          className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#202a2f] bg-slate-100"
           style={{ left: '100%', top: `${dotY}%` }}
         />
       )}
-      <span className="absolute -bottom-4 left-0 text-[10px] text-slate-600">
+      <span className="absolute -bottom-4 left-0 text-sm text-slate-300">
         {fmtDateShort(steps.date[0])}
       </span>
-      <span className="absolute -bottom-4 right-0 text-[10px] text-slate-600">
+      <span className="absolute -bottom-4 right-0 text-sm text-slate-300">
         {fmtDateShort(asOf)}
       </span>
     </div>
@@ -84,7 +84,7 @@ function RecordRow({ r, asOf }) {
         >
           {fmtValue(r.value, r.unit)}
         </div>
-        <div className="mt-0.5 text-xs text-slate-500">
+        <div className="mt-0.5 text-sm text-slate-300">
           {fmtDateLong(r.date)}
           {isToday && <span className="text-slate-300"> (latest day)</span>}
         </div>
@@ -93,11 +93,11 @@ function RecordRow({ r, asOf }) {
         <RecordSteps steps={r.steps} latest={r.latest} asOf={asOf} color={color} />
       </div>
       <div className="self-end text-sm sm:self-auto">
-        <div className="text-slate-500">Latest day</div>
+        <div className="text-slate-300">Latest day</div>
         <div className="mt-0.5 font-medium tabular-nums text-slate-100">
           {fmtValue(r.latest, r.unit)}
         </div>
-        <div className="mt-0.5 text-xs text-slate-500">{latestText}</div>
+        <div className="mt-0.5 text-sm text-slate-300">{latestText}</div>
       </div>
     </li>
   )
@@ -121,7 +121,7 @@ export default function RecordsBoard({ records, asOf }) {
       {bad.length > 0 && (
         <>
           <h3 className="mt-10 text-sm font-semibold text-slate-200">The worst days</h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-300">
             Records nobody wants: the most demand left unserved, and the most time with frequency
             outside 49.9 to 50.05 Hz.
           </p>

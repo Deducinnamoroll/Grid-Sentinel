@@ -8,24 +8,124 @@ html {
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  background: #06070a;
+  font-family: 'Public Sans Variable', system-ui, sans-serif;
+  background: #182125;
 }
 
-/* Tab bar: one highlight that glides to the selected tab. */
-.tab-pill {
-  transition:
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 300ms ease,
-    box-shadow 300ms ease;
+/* Dusk at the foot of the page, night above it. */
+.page {
+  background: linear-gradient(180deg, #182125 0%, #1b2429 55%, #2a2431 82%, #3b2a33 100%);
 }
 
-/* Runs along the highlight's underline while the next tab is loading. */
+/* The opening card: the grid hangs from its top edge, where a thin line of
+   light runs, and fades out below the name. */
+.opening {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(214, 236, 238, 0.12);
+  background:
+    radial-gradient(ellipse 52% 62% at 50% 0%, rgba(122, 196, 204, 0.24), transparent 100%),
+    linear-gradient(180deg, #111b21 0%, #141e24 100%);
+}
+.opening::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(190, 220, 224, 0.13) 1px, transparent 1px) center top / 44px 44px,
+    linear-gradient(90deg, rgba(190, 220, 224, 0.13) 1px, transparent 1px) center top / 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 85% at 50% 0%, black 30%, transparent 78%);
+}
+.opening::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 8%, #c4ecee 50%, transparent 92%);
+}
+
+.panel {
+  background: linear-gradient(160deg, #263238 0%, #202a2f 45%, #1f272c 100%);
+}
+
+/* Each tab's first card has its own light. */
+.stage-day {
+  background: linear-gradient(170deg, #1f3440 0%, #20303a 40%, #212a30 100%);
+}
+.stage-land {
+  background: linear-gradient(168deg, #1d4148 0%, #1b3036 48%, #212a30 100%);
+}
+.stage-power {
+  background: linear-gradient(192deg, #4a3532 0%, #322b30 42%, #212a30 100%);
+}
+.stage-sun {
+  background: linear-gradient(180deg, #1a2b3c 0%, #40394a 52%, #63453d 100%);
+}
+.stage-strain {
+  background: linear-gradient(165deg, #43273a 0%, #2d2632 50%, #212a30 100%);
+}
+.stage-ahead {
+  background: linear-gradient(172deg, #2e2f52 0%, #242a3c 50%, #212a30 100%);
+}
+
+/* Every section of a tab is a card on the same page margin. */
+.tab-view > * {
+  margin-inline: 1.25rem;
+}
+.tab-view > :first-child {
+  margin-top: 1.5rem;
+}
+@media (min-width: 640px) {
+  .tab-view > * {
+    margin-inline: 2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .tab-view > * {
+    margin-inline: 2.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .flow-text {
+    font-size: 23px;
+  }
+}
+
+/* Map labels keep a dark edge so they read over any colour. */
+.flow-text {
+  paint-order: stroke;
+  stroke: #1b2024;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+button,
+a,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid #f2b632;
+  outline-offset: 2px;
+}
+
+.tab-highlight {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Runs along the foot of the chosen tab while the next tab is loading. */
 .tab-progress {
   animation: tab-progress 900ms ease-in-out infinite;
 }
@@ -57,14 +157,28 @@ body {
   }
 }
 
-/* A section built as it nears the screen fades up instead of popping into
-   its placeholder. */
-.lazy-in {
+/* A section not built yet: an empty card of about its final height. */
+.lazy-slot {
+  min-height: var(--phone);
+}
+@media (min-width: 640px) {
+  .lazy-slot {
+    min-height: var(--tablet);
+  }
+}
+@media (min-width: 1280px) {
+  .lazy-slot {
+    min-height: var(--desktop);
+  }
+}
+
+/* Once built, its content fades in; the card itself stays as it was. */
+.lazy-in > .panel > * {
   animation: lazy-in 360ms ease-out backwards;
 }
 @keyframes lazy-in {
   from {
-    opacity: 0.35;
+    opacity: 0;
   }
   to {
     opacity: 1;
@@ -106,11 +220,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab-pill,
+  .tab-highlight,
   .tab-progress,
   .tab-in,
   .tab-out,
-  .lazy-in,
+  .lazy-in > .panel > *,
   .fade-in,
   .skeleton {
     animation: none !important;
@@ -119,12 +233,12 @@ body {
 }
 
 ::selection {
-  background: rgba(56, 189, 248, 0.3);
+  background: rgba(242, 182, 50, 0.3);
 }
 
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(56, 189, 248, 0.35) rgba(255, 255, 255, 0.03);
+  scrollbar-color: rgba(242, 182, 50, 0.35) rgba(255, 255, 255, 0.03);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -137,10 +251,10 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.35);
+  background: rgba(242, 182, 50, 0.35);
   border-radius: 8px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.55);
+  background: rgba(242, 182, 50, 0.55);
 }

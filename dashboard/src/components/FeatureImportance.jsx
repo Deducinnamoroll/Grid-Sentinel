@@ -114,10 +114,8 @@ const named = (rows, label) => rows.map((d) => ({ ...d, feature: label(d.feature
 function ImportanceBar({ title, data, color }) {
   const max = Math.max(...data.map((d) => d.importance))
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">
-        {title}
-      </div>
+    <div className="border-t border-slate-700 pt-4">
+      <div className="mb-3 text-sm font-medium text-slate-400">{title}</div>
       <div style={{ height: Math.max(180, data.length * 26) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -129,14 +127,15 @@ function ImportanceBar({ title, data, color }) {
             <XAxis
               type="number"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#bcc1bb', fontSize: 13 }}
             />
             <YAxis
               type="category"
               dataKey="feature"
               stroke="rgba(255,255,255,0.3)"
-              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              tick={{ fill: '#b2b6b0', fontSize: 13 }}
               width={130}
+              interval={0}
             />
             <Tooltip content={<ChartTooltip formatter={(v) => v + '% of gain'} />} />
             <Bar dataKey="importance" radius={3} isAnimationActive={false}>
@@ -168,7 +167,7 @@ export default function FeatureImportance({ featureImportance }) {
       <ImportanceBar
         title="Ramp-shock classifier"
         data={named(featureImportance.study2Ramp, riskLabel)}
-        color="#38bdf8"
+        color="#5bb9cb"
       />
     </div>
   )

@@ -12,13 +12,13 @@ import {
 import { SectionCard, ChartBox, Pills, Select, ChartTooltip, Empty } from './ui'
 import { AXIS, GRID, LEGEND, DATE_AXIS } from '../lib/chart'
 import { zipColumns } from '../lib/data'
-import { fmtMonth, fmtMW, fmtNum } from '../lib/format'
+import { fmtDateLong, fmtMonth, fmtMW, fmtNum } from '../lib/format'
 
 // Two states side by side: a head-to-head of their last 365 days, then their
 // monthly histories on one chart, as actual values or indexed to 2019 so a
 // small state's growth can be read against a large one's.
 
-const A = '#38bdf8'
+const A = '#5bb9cb'
 const B = '#fbbf24'
 
 const METRICS = [
@@ -78,7 +78,7 @@ function Bar({ value, max, side, color }) {
 
 function HeadToHead({ a, b }) {
   return (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4 sm:p-5">
+    <div className="border-t border-slate-700 pt-4 sm:p-5">
       <div className="mb-4 grid grid-cols-2 gap-4 text-sm font-semibold">
         <div className="truncate text-right" style={{ color: A }}>
           {a.name}
@@ -96,7 +96,7 @@ function HeadToHead({ a, b }) {
             va === null || vb === null || va === vb ? null : (r.bad ? va < vb : va > vb) ? 'a' : 'b'
           return (
             <div key={r.key}>
-              <div className="mb-1.5 text-center text-[11px] text-slate-500">{r.label}</div>
+              <div className="mb-1.5 text-center text-sm text-slate-400">{r.label}</div>
               <div className="grid grid-cols-2 items-center gap-x-4 gap-y-1">
                 <div
                   className={`text-right text-sm tabular-nums ${winner === 'a' ? 'font-semibold text-slate-50' : 'text-slate-400'}`}
@@ -115,7 +115,7 @@ function HeadToHead({ a, b }) {
           )
         })}
       </div>
-      <p className="mt-5 text-[11px] leading-relaxed text-slate-600">
+      <p className="mt-5 text-sm leading-relaxed text-slate-400">
         Bold marks the larger figure (the smaller, for shortage days). Growth is shown only where
         both years are complete; a paler bar is a fall.
       </p>
@@ -182,12 +182,12 @@ export default function CompareStates({ data }) {
   return (
     <SectionCard
       title="Compare two states"
-      subtitle={`Head to head over the 365 days to ${data.asOf}, then month by month since 2019.`}
+      subtitle={`Head to head over the 365 days to ${fmtDateLong(data.asOf)}, then month by month since 2019.`}
       accent="emerald"
     >
       <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Select id="compare-a" label="State" value={nameA} onChange={setNameA} options={options} />
-        <span className="text-xs text-slate-500">against</span>
+        <span className="text-sm text-slate-400">against</span>
         <Select id="compare-b" value={nameB} onChange={setNameB} options={options} />
       </div>
       {nameA === nameB ? (
